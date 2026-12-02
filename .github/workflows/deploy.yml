@@ -1,0 +1,55 @@
+name: deploy
+
+# NOTE (bản khoahuynhanh/pptist): repo này là bản sao mã nguồn của
+# pipipi-pikachu/PPTist (AGPL-3.0 — giữ nguyên LICENSE, không đổi tác giả).
+# Khác với upstream ở 2 điểm, cả hai đều chỉ nằm trong file CI này,
+# không sửa code app:
+# 1. Trigger trên nhánh main (repo mới dùng main làm nhánh mặc định)
+#    thay vì master như upstream.
+# 2. Thêm bước "Fetch binary assets": các file nhị phân (fonts .woff2,
+#    favicon.ico, logo.png, ảnh template .webp) không thể push qua
+#    GitHub connector (chỉ nhận file UTF-8), nên CI tải chúng từ repo
+#    upstream công khai trước khi build. App build ra đầy đủ
+#    font/ảnh như bản gốc.
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch binary assets from upstream
+        run: |
+          mkdir -p src/assets/fonts public/imgs
+          for f in SourceHanSans SourceHanSerif WenDingPLSongTi AlibabaPuHuiTi ZhuQueFangSong LXGWWenKai LXGWNeoZhiSong LXGWNeoXiHei WenDingPLKaiTi DeYiHei MiSans SourceSerif4 Inter JetBrainsMono Literata Roboto OpenSans Montserrat SourceSansPro Merriweather Lato; do
+            curl -fsSL "https://raw.githubusercontent.com/pipipi-pikachu/PPTist/master/src/assets/fonts/$f.woff2" -o "src/assets/fonts/$f.woff2"
+          done
+          curl -fsSL "https://raw.githubusercontent.com/pipipi-pikachu/PPTist/master/public/favicon.ico" -o public/favicon.ico
+          curl -fsSL "https://raw.githubusercontent.com/pipipi-pikachu/PPTist/master/public/logo.png" -o public/logo.png
+          for i in 1 2 3 4 5 6 7 8; do
+            curl -fsSL "https://raw.githubusercontent.com/pipipi-pikachu/PPTist/master/public/imgs/template_$i.webp" -o "public/imgs/template_$i.webp"
+          done
+
+      - name: Build
+        run: npm run build
+
+      - name: Deploy to github pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          commit_message: deploy to github pages
+          publish_dir: ./dist
