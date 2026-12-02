@@ -114,6 +114,7 @@ const onClickMask = () => {
   top: 16px;
   right: 16px;
   cursor: pointer;
+  z-index: 10;
 }
 
 .modal-fade-enter-active {

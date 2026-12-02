@@ -41,6 +41,7 @@
     closeButton
     :wrapStyle="{ opacity: showAIPPTDialog === 'running' ? 0 : 1 }"
     @closed="closeAIPPTDialog()"
+    @update:visible="(visible) => { if (!visible) closeAIPPTDialog() }"
   >
     <AIPPTDialog />
   </Modal>
