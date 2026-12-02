@@ -126,6 +126,10 @@
       <div class="canvas-size">Kích thước khung vẽ:{{  viewportSize  }} × {{ toFixed(viewportSize * viewportRatio) }}</div>
     </div>
 
+    <div class="row" v-if="currentMaster">
+      <div class="master-name">Master: {{ currentMaster.name }}<span v-if="currentMaster.id === defaultMasterId"> (Mặc định)</span></div>
+    </div>
+
     <div class="row" v-if="hasMaster">
       <div style="width: 70%;">Ẩn phần tử master ở slide này</div>
       <Switch :value="!!currentSlide.hideMaster" @update:value="value => updateHideMaster(value)" />
@@ -355,6 +359,7 @@ import { FONTS } from '@/configs/font'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useSlideTheme from '@/hooks/useSlideTheme'
 import { getImageDataURL } from '@/utils/image'
+import { getMasterForSlide } from '@/utils/master'
 import { toFixed } from '@/utils/common'
 
 import ThemeStylesExtract from './ThemeStylesExtract.vue'
@@ -378,7 +383,7 @@ import Modal from '@/components/Modal.vue'
 import GradientBar from '@/components/GradientBar.vue'
 
 const slidesStore = useSlidesStore()
-const { slides, currentSlide, slideIndex, viewportRatio, viewportSize, theme, masterElements } = storeToRefs(slidesStore)
+const { slides, currentSlide, slideIndex, viewportRatio, viewportSize, theme, masters, defaultMasterId } = storeToRefs(slidesStore)
 
 const moreThemeConfigsVisible = ref(false)
 const themeStylesExtractVisible = ref(false)
@@ -405,8 +410,10 @@ const {
   applyFontToAllSlides,
 } = useSlideTheme()
 
-// Chỉ hiện công tắc ẩn master khi deck đang có phần tử master
-const hasMaster = computed(() => masterElements.value.length > 0)
+// Master đang áp cho slide hiện tại (theo masterId của slide, nếu không có thì
+// dùng master mặc định); chỉ hiện công tắc ẩn master khi master đó có phần tử
+const currentMaster = computed(() => getMasterForSlide(masters.value, defaultMasterId.value, currentSlide.value))
+const hasMaster = computed(() => !!currentMaster.value && (currentMaster.value.elements || []).length > 0)
 const updateHideMaster = (value: boolean) => {
   slidesStore.updateSlide({ hideMaster: value })
   addHistorySnapshot()
@@ -571,6 +578,11 @@ const updateViewportRatio = (value: string | number) => {
   color: #888;
   font-size: 12px;
   text-align: center;
+}
+.master-name {
+  width: 100%;
+  color: #888;
+  font-size: 12px;
 }
 
 .theme-list {

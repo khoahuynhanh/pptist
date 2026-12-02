@@ -85,6 +85,7 @@ import { useMainStore, useSlidesStore, useKeyboardStore } from '@/store'
 import type { Slide, SlideTheme } from '@/types/slides'
 import type { DraggableEvent } from '@/types/draggable'
 import { fillDigit } from '@/utils/common'
+import { getMasterForSlide } from '@/utils/master'
 import { isElementInViewport } from '@/utils/element'
 import type { ContextmenuItem } from '@/components/Contextmenu/types'
 import useSlideHandler from '@/hooks/useSlideHandler'
@@ -102,7 +103,7 @@ const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
 const keyboardStore = useKeyboardStore()
 const { selectedSlidesIndex: _selectedSlidesIndex, thumbnailsFocus } = storeToRefs(mainStore)
-const { slides, slideIndex, currentSlide } = storeToRefs(slidesStore)
+const { slides, slideIndex, currentSlide, masters, defaultMasterId } = storeToRefs(slidesStore)
 const { ctrlKeyState, shiftKeyState } = storeToRefs(keyboardStore)
 
 const { slidesLoadLimit } = useLoadSlides()
@@ -362,6 +363,16 @@ const contextmenusThumbnails = (): ContextmenuItem[] => {
 }
 
 const contextmenusThumbnailItem = (): ContextmenuItem[] => {
+  // Master đang áp cho slide hiện tại (để đánh dấu tick); khi chọn nhiều slide
+  // thì tick theo slide đang đứng, còn lệnh áp sẽ áp cho tất cả slide đang chọn.
+  const effectiveMaster = getMasterForSlide(masters.value, defaultMasterId.value, currentSlide.value)
+  const applyMasterChildren: ContextmenuItem[] = masters.value.length
+    ? masters.value.map(master => ({
+        text: `${master.id === effectiveMaster?.id ? '✓ ' : ''}${master.name}${master.id === defaultMasterId.value ? ' (Mặc định)' : ''}`,
+        handler: () => applyMasterToSelectedSlides(master.id),
+      }))
+    : [{ text: 'Chưa có master nào', disable: true }]
+
   return [
     {
       text: 'Cắt',
@@ -400,6 +411,10 @@ const contextmenusThumbnailItem = (): ContextmenuItem[] => {
       handler: () => deleteSlide(),
     },
     {
+      text: 'Áp dụng Master',
+      children: applyMasterChildren,
+    },
+    {
       text: 'Thêm mục',
       handler: createSection,
       disable: !!currentSlide.value.sectionTag,
@@ -411,6 +426,17 @@ const contextmenusThumbnailItem = (): ContextmenuItem[] => {
       handler: enterScreening,
     },
   ]
+}
+
+// Áp master cho slide vừa chuột phải; nếu nhiều slide đang được chọn thì áp cho
+// tất cả slide đang chọn. Không tự áp cho cả deck.
+const applyMasterToSelectedSlides = (masterId: string) => {
+  const indices = selectedSlidesIndex.value.length > 1 ? selectedSlidesIndex.value : [slideIndex.value]
+  const slideIds = indices
+    .map(index => slides.value[index]?.id)
+    .filter((id): id is string => !!id)
+  if (!slideIds.length) return
+  slidesStore.applyMasterToSlides(slideIds, masterId)
 }
 </script>
 

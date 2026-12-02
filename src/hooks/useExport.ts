@@ -8,7 +8,7 @@ import { useSlidesStore } from '@/store'
 import { CLIPPATHS, ClipPathTypes } from '@/configs/imageClip'
 import type { PPTElementOutline, PPTElementShadow, PPTElementLink, Slide } from '@/types/slides'
 import { getElementRange, getLineElementPath, getTableSubThemeColor } from '@/utils/element'
-import { resolveMasterElements } from '@/utils/master'
+import { resolveMasterElements, getMasterForSlide } from '@/utils/master'
 import { type AST, toAST } from '@/utils/htmlParser'
 import { type SvgPoints, toPoints } from '@/utils/svgPathParser'
 import { encrypt } from '@/utils/crypto'
@@ -128,7 +128,11 @@ export default () => {
       width: viewportSize.value,
       height: viewportSize.value * viewportRatio.value,
       theme: theme.value,
+      // `master` (mảng phần tử của master đang sửa) giữ lại để bản cũ đọc được;
+      // `masters` + `defaultMasterId` là dạng mới (nhiều master).
       master: slidesStore.masterElements,
+      masters: slidesStore.masters,
+      defaultMasterId: slidesStore.defaultMasterId,
       slides: _slides,
     }
     const blob = new Blob([encrypt(JSON.stringify(json))], { type: '' })
@@ -143,6 +147,8 @@ export default () => {
       height: viewportSize.value * viewportRatio.value,
       theme: theme.value,
       master: slidesStore.masterElements,
+      masters: slidesStore.masters,
+      defaultMasterId: slidesStore.defaultMasterId,
       slides: slides.value,
     }
     const blob = new Blob([JSON.stringify(json)], { type: '' })
@@ -545,9 +551,11 @@ export default () => {
         pptxSlide.addNotes(text.join('\n'))
       }
 
-      // Slide Master: xuất phần tử master (đã thay token theo số trang)
+      // Slide Master: trộn phần tử master CỦA SLIDE ĐÓ (theo slide.masterId,
+      // nếu không có thì dùng master mặc định; đã thay token theo số trang)
       // TRƯỚC phần tử của slide, trừ khi slide đó ẩn master.
-      const resolvedMaster = slide.hideMaster ? [] : resolveMasterElements(slidesStore.masterElements, i, _slides.length)
+      const slideMaster = getMasterForSlide(slidesStore.masters, slidesStore.defaultMasterId, slide)
+      const resolvedMaster = (slide.hideMaster || !slideMaster) ? [] : resolveMasterElements(slideMaster.elements, i, _slides.length)
       const allElements = [...resolvedMaster, ...(slide.elements || [])]
       if (!allElements.length) continue
 

@@ -32,7 +32,7 @@ import { storeToRefs } from 'pinia'
 import { useSlidesStore } from '@/store'
 import type { Slide } from '@/types/slides'
 import { injectKeySlideId } from '@/types/injectKey'
-import { resolveMasterElements } from '@/utils/master'
+import { resolveMasterElements, getMasterForSlide } from '@/utils/master'
 import useSlideBackgroundStyle from '@/hooks/useSlideBackgroundStyle'
 
 import ScreenElement from './ScreenElement.vue'
@@ -47,16 +47,19 @@ const props = defineProps<{
   slideIndex?: number
 }>()
 
-const { viewportRatio, viewportSize, masterElements, slides } = storeToRefs(useSlidesStore())
+const { viewportRatio, viewportSize, masters, defaultMasterId, slides } = storeToRefs(useSlidesStore())
 
 const background = computed(() => props.slide.background)
 const { backgroundStyle } = useSlideBackgroundStyle(background)
 
-// Lớp master chỉ đọc dưới nội dung slide khi trình chiếu, tôn trọng hideMaster
+// Lớp master của đúng slide đang chiếu (theo masterId của slide, nếu không có
+// thì dùng master mặc định), chỉ đọc dưới nội dung slide, tôn trọng hideMaster
 const resolvedMasterElements = computed(() => {
   if (props.slideIndex === undefined) return []
-  if (props.slide.hideMaster || !masterElements.value.length) return []
-  return resolveMasterElements(masterElements.value, props.slideIndex, slides.value.length)
+  if (props.slide.hideMaster) return []
+  const master = getMasterForSlide(masters.value, defaultMasterId.value, props.slide)
+  if (!master || !master.elements || !master.elements.length) return []
+  return resolveMasterElements(master.elements, props.slideIndex, slides.value.length)
 })
 
 const slideId = computed(() => props.slide.id)

@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { databaseId } from '@/store/main'
-import type { PPTElement, Slide } from '@/types/slides'
+import type { Master, PPTElement, Slide } from '@/types/slides'
 import { LOCALSTORAGE_KEY_DISCARDED_DB } from '@/configs/storage'
 
 export interface writingBoardImg {
@@ -12,7 +12,12 @@ export interface Snapshot {
   id: number
   index: number
   slides: Slide[]
+  // Dạng cũ (1 master): phần tử của master đang sửa lúc chụp snapshot, giữ lại
+  // để đọc được snapshot tạo trước đợt nhiều master.
   master?: PPTElement[]
+  // Dạng mới (nhiều master).
+  masters?: Master[]
+  defaultMasterId?: string
 }
 
 const databaseNamePrefix = 'PPTist'

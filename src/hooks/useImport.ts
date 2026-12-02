@@ -6,6 +6,7 @@ import tinycolor from 'tinycolor2'
 import { SVGPathData } from 'svg-pathdata'
 import { useSlidesStore } from '@/store'
 import { decrypt } from '@/utils/crypto'
+import { migrateLegacyMaster } from '@/utils/master'
 import { isFloatEqual } from '@/utils/common'
 import { type ShapePoolItem, SHAPE_LIST, SHAPE_PATH_FORMULAS } from '@/configs/shapes'
 import useAddSlidesOrElements from '@/hooks/useAddSlidesOrElements'
@@ -469,22 +470,26 @@ export default () => {
     const reader = new FileReader()
     reader.addEventListener('load', () => {
       try {
-        const { title, slides, theme, width, height, master } = JSON.parse(reader.result as string)
+        const parsed = JSON.parse(reader.result as string)
+        const { title, slides, theme, width, height } = parsed
         const aspectRatio = getAspectRatio(width, height)
-        const masterElements = Array.isArray(master) ? master : []
+        // File cũ chỉ có `master` (1 master) thì migrate sang danh sách 1 master;
+        // file mới đã có `masters` thì giữ nguyên. Nhánh nối thêm (addSlidesFromData)
+        // giữ nguyên masters hiện tại nên không động vào đây.
+        const migrated = migrateLegacyMaster(parsed)
 
         if (cover) {
           slidesStore.updateSlideIndex(0)
+          slidesStore.setMasters(migrated.masters, migrated.defaultMasterId)
           slidesStore.setSlides(slides, (theme || {}))
-          slidesStore.setMasterElements(masterElements)
           if (title) slidesStore.setTitle(title)
           if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
           if (width && width !== viewportSize) slidesStore.setViewportSize(width)
           addHistorySnapshot()
         }
         else if (isEmptySlide.value) {
+          slidesStore.setMasters(migrated.masters, migrated.defaultMasterId)
           slidesStore.setSlides(slides, (theme || {}))
-          slidesStore.setMasterElements(masterElements)
           if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
           if (width && width !== viewportSize) slidesStore.setViewportSize(width)
           addHistorySnapshot()
@@ -505,22 +510,23 @@ export default () => {
     const reader = new FileReader()
     reader.addEventListener('load', () => {
       try {
-        const { title, slides, theme, width, height, master } = JSON.parse(decrypt(reader.result as string))
+        const parsed = JSON.parse(decrypt(reader.result as string))
+        const { title, slides, theme, width, height } = parsed
         const aspectRatio = getAspectRatio(width, height)
-        const masterElements = Array.isArray(master) ? master : []
+        const migrated = migrateLegacyMaster(parsed)
 
         if (cover) {
           slidesStore.updateSlideIndex(0)
+          slidesStore.setMasters(migrated.masters, migrated.defaultMasterId)
           slidesStore.setSlides(slides, (theme || {}))
-          slidesStore.setMasterElements(masterElements)
           if (title) slidesStore.setTitle(title)
           if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
           if (width && width !== viewportSize) slidesStore.setViewportSize(width)
           addHistorySnapshot()
         }
         else if (isEmptySlide.value) {
+          slidesStore.setMasters(migrated.masters, migrated.defaultMasterId)
           slidesStore.setSlides(slides, (theme || {}))
-          slidesStore.setMasterElements(masterElements)
           if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
           if (width && width !== viewportSize) slidesStore.setViewportSize(width)
           addHistorySnapshot()

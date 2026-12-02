@@ -1,6 +1,7 @@
 import { defineStore, getActivePinia } from 'pinia'
+import { nanoid } from 'nanoid'
 import { omit } from 'lodash'
-import type { Slide, SlideTheme, PPTElement, PPTAnimation, SlideTemplate } from '@/types/slides'
+import type { Master, Slide, SlideTheme, PPTElement, PPTAnimation, SlideTemplate } from '@/types/slides'
 import { detachMovedLineConnections, hasLineConnectionChanges, resolveLineConnections } from '@/utils/element'
 
 interface RemovePropData {
@@ -27,7 +28,9 @@ export interface SlidesState {
   viewportSize: number
   viewportRatio: number
   templates: SlideTemplate[]
-  masterElements: PPTElement[]
+  masters: Master[]
+  defaultMasterId: string
+  editingMasterId: string
 }
 
 // Đọc cờ chế độ chỉnh sửa Slide Master qua registry của Pinia thay vì import
@@ -40,42 +43,63 @@ const isEditingMaster = (): boolean => {
   return !!pinia?.state.value.main?.isEditingMaster
 }
 
+// Tên tự động cho master mới: "Master N" với N lớn hơn mọi số đã có
+// (xóa rồi tạo lại cũng không trùng tên với master còn lại).
+const nextMasterName = (masters: Master[]): string => {
+  let max = 0
+  for (const master of masters) {
+    const match = /^Master (\d+)$/.exec(master.name)
+    if (match) max = Math.max(max, parseInt(match[1], 10))
+  }
+  return `Master ${Math.max(max, masters.length) + 1}`
+}
+
+const cloneElements = (elements: PPTElement[]): PPTElement[] => {
+  return JSON.parse(JSON.stringify(elements || []))
+}
+
 export const useSlidesStore = defineStore('slides', {
-  state: (): SlidesState => ({
-    title: 'Bản trình bày chưa đặt tên', // 幻灯片标题
-    theme: {
-      themeColors: ['#5b9bd5', '#ed7d31', '#a5a5a5', '#ffc000', '#4472c4', '#70ad47'],
-      fontColor: '#333',
-      fontName: '',
-      backgroundColor: '#fff',
-      shadow: {
-        h: 3,
-        v: 3,
-        blur: 2,
-        color: '#808080',
-      },
-      outline: {
-        width: 2,
-        color: '#525252',
-        style: 'solid',
-      },
-    }, // 主题样式
-    slides: [], // 幻灯片页面数据
-    slideIndex: 0, // 当前页面索引
-    viewportSize: 1000, // 可视区域宽度基数
-    viewportRatio: 0.5625, // 可视区域比例，默认16:9
-    masterElements: [], // Slide Master（母版）元素：显示在所有未 ẩn母版的页面之下
-    templates: [
-      { name: 'Sơn hà ánh đỏ', id: 'template_1', cover: './imgs/template_1.webp', origin: 'Chính thức' },
-      { name: 'Nhịp điệu xanh đô thị', id: 'template_2', cover: './imgs/template_2.webp', origin: 'Chính thức' },
-      { name: 'Hình học thông minh', id: 'template_3', cover: './imgs/template_3.webp', origin: 'Chính thức' },
-      { name: 'Ánh sáng dịu Morandi', id: 'template_4', cover: './imgs/template_4.webp', origin: 'Chính thức' },
-      { name: 'Xanh lá giản dị', id: 'template_5', cover: './imgs/template_5.webp', origin: 'Cộng đồng đóng góp + chính thức hoàn thiện chuyên sâu' },
-      { name: 'Hoài cổ tông ấm', id: 'template_6', cover: './imgs/template_6.webp', origin: 'Cộng đồng đóng góp + chính thức hoàn thiện chuyên sâu' },
-      { name: 'Trầm lắng sâu sắc', id: 'template_7', cover: './imgs/template_7.webp', origin: 'Cộng đồng đóng góp + chính thức hoàn thiện chuyên sâu' },
-      { name: 'Xanh nhạt tươi mát', id: 'template_8', cover: './imgs/template_8.webp', origin: 'Cộng đồng đóng góp + chính thức hoàn thiện chuyên sâu' },
-    ], // 模板
-  }),
+  state: (): SlidesState => {
+    // Deck mới luôn có sẵn 1 master trống để slide mới có master mặc định áp vào.
+    const firstMasterId = nanoid(10)
+    return {
+      title: 'Bản trình bày chưa đặt tên', // 幻灯片标题
+      theme: {
+        themeColors: ['#5b9bd5', '#ed7d31', '#a5a5a5', '#ffc000', '#4472c4', '#70ad47'],
+        fontColor: '#333',
+        fontName: '',
+        backgroundColor: '#fff',
+        shadow: {
+          h: 3,
+          v: 3,
+          blur: 2,
+          color: '#808080',
+        },
+        outline: {
+          width: 2,
+          color: '#525252',
+          style: 'solid',
+        },
+      }, // 主题样式
+      slides: [], // 幻灯片页面数据
+      slideIndex: 0, // 当前页面索引
+      viewportSize: 1000, // 可视区域宽度基数
+      viewportRatio: 0.5625, // 可视区域比例，默认16:9
+      masters: [{ id: firstMasterId, name: 'Master 1', elements: [] }], // Danh sách Slide Master
+      defaultMasterId: firstMasterId, // Master mặc định áp cho slide mới / slide chưa chọn master
+      editingMasterId: firstMasterId, // Master đang được sửa ở chế độ master
+      templates: [
+        { name: 'Sơn hà ánh đỏ', id: 'template_1', cover: './imgs/template_1.webp', origin: 'Chính thức' },
+        { name: 'Nhịp điệu xanh đô thị', id: 'template_2', cover: './imgs/template_2.webp', origin: 'Chính thức' },
+        { name: 'Hình học thông minh', id: 'template_3', cover: './imgs/template_3.webp', origin: 'Chính thức' },
+        { name: 'Ánh sáng dịu Morandi', id: 'template_4', cover: './imgs/template_4.webp', origin: 'Chính thức' },
+        { name: 'Xanh lá giản dị', id: 'template_5', cover: './imgs/template_5.webp', origin: 'Cộng đồng đóng góp + chính thức hoàn thiện chuyên sâu' },
+        { name: 'Hoài cổ tông ấm', id: 'template_6', cover: './imgs/template_6.webp', origin: 'Cộng đồng đóng góp + chính thức hoàn thiện chuyên sâu' },
+        { name: 'Trầm lắng sâu sắc', id: 'template_7', cover: './imgs/template_7.webp', origin: 'Cộng đồng đóng góp + chính thức hoàn thiện chuyên sâu' },
+        { name: 'Xanh nhạt tươi mát', id: 'template_8', cover: './imgs/template_8.webp', origin: 'Cộng đồng đóng góp + chính thức hoàn thiện chuyên sâu' },
+      ], // 模板
+    }
+  },
 
   getters: {
     currentSlide(state) {
@@ -122,6 +146,29 @@ export const useSlidesStore = defineStore('slides', {
       }
       return formatedAnimations
     },
+
+    // Master đang sửa (theo editingMasterId, fallback về master mặc định rồi master đầu tiên).
+    editingMaster(state) {
+      return state.masters.find(master => master.id === state.editingMasterId)
+        || state.masters.find(master => master.id === state.defaultMasterId)
+        || state.masters[0]
+    },
+
+    // Master mặc định (fallback về master đầu tiên khi default không còn tồn tại).
+    defaultMaster(state) {
+      return state.masters.find(master => master.id === state.defaultMasterId) || state.masters[0]
+    },
+
+    // Tương thích ngược: phần tử của master ĐANG SỬA. Các code cũ (kể cả
+    // getter ở main.ts) đọc masterElements vẫn chạy được mà không cần sửa;
+    // ghi thì đi qua setMasterElements / setEditingMasterElements.
+    // Đây là getter (chỉ đọc) — không gán trực tiếp this.masterElements.
+    masterElements(state): PPTElement[] {
+      const editing = state.masters.find(master => master.id === state.editingMasterId)
+        || state.masters.find(master => master.id === state.defaultMasterId)
+        || state.masters[0]
+      return editing ? editing.elements : []
+    },
   },
 
   actions: {
@@ -143,7 +190,13 @@ export const useSlidesStore = defineStore('slides', {
     },
   
     setSlides(slides: Slide[], themeProps?: Partial<SlideTheme>) {
-      this.slides = slides.map(slide => ({ ...slide, elements: resolveLineConnections(slide.elements) }))
+      this.slides = slides.map(slide => {
+        // Slide chưa chọn master thì áp master mặc định (nếu có).
+        const withMaster = !slide.masterId && this.defaultMasterId && this.masters.some(master => master.id === this.defaultMasterId)
+          ? { ...slide, masterId: this.defaultMasterId }
+          : slide
+        return { ...withMaster, elements: resolveLineConnections(withMaster.elements) }
+      })
       if (themeProps) this.setTheme(themeProps)
     },
   
@@ -151,14 +204,147 @@ export const useSlidesStore = defineStore('slides', {
       this.templates = templates
     },
 
+    // Ghi toàn bộ phần tử vào master ĐANG SỬA (fallback về master mặc định).
+    // Chưa có master nào thì tạo 1 master mới chứa các phần tử này.
+    setEditingMasterElements(elements: PPTElement[]) {
+      const target = this.editingMaster || this.defaultMaster
+      if (!target) {
+        const id = nanoid(10)
+        this.masters = [{ id, name: 'Master 1', elements }]
+        this.defaultMasterId = id
+        this.editingMasterId = id
+        return
+      }
+      const index = this.masters.findIndex(master => master.id === target.id)
+      if (index === -1) return
+      this.masters.splice(index, 1, { ...target, elements })
+    },
+
+    // Tương thích ngược với code cũ: ghi phần tử vào master đang sửa.
     setMasterElements(elements: PPTElement[]) {
-      this.masterElements = elements
+      this.setEditingMasterElements(elements)
+    },
+
+    // Khôi phục toàn bộ danh sách master (dùng khi nạp deck / hoàn tác).
+    // defaultMasterId không hợp lệ thì về master đầu tiên; masters rỗng thì
+    // default và editing đều về rỗng.
+    setMasters(masters: Master[], defaultMasterId?: string) {
+      const seen = new Set<string>()
+      const list: Master[] = []
+      for (const [index, raw] of (Array.isArray(masters) ? masters : []).entries()) {
+        const id = typeof raw?.id === 'string' && raw.id ? raw.id : nanoid(10)
+        if (seen.has(id)) continue
+        seen.add(id)
+        list.push({
+          id,
+          name: typeof raw?.name === 'string' && raw.name.trim() ? raw.name : `Master ${index + 1}`,
+          elements: Array.isArray(raw?.elements) ? raw.elements : [],
+        })
+      }
+      this.masters = list
+      this.defaultMasterId = defaultMasterId && list.some(master => master.id === defaultMasterId)
+        ? defaultMasterId
+        : list[0]?.id || ''
+      this.editingMasterId = list.some(master => master.id === this.editingMasterId)
+        ? this.editingMasterId
+        : this.defaultMasterId
+    },
+
+    // Tạo master trống tên "Master N", chuyển sang sửa nó ngay. Trả về id mới.
+    addMaster(): string {
+      const id = nanoid(10)
+      this.masters.push({ id, name: nextMasterName(this.masters), elements: [] })
+      this.editingMasterId = id
+      return id
+    },
+
+    // Nhân bản 1 master (sao chép sâu phần tử), chuyển sang sửa bản sao. Trả về id mới, '' nếu không tìm thấy.
+    duplicateMaster(id: string): string {
+      const source = this.masters.find(master => master.id === id)
+      if (!source) return ''
+      const newId = nanoid(10)
+      let name = `${source.name} (bản sao)`
+      let n = 2
+      while (this.masters.some(master => master.name === name)) {
+        name = `${source.name} (bản sao ${n})`
+        n++
+      }
+      this.masters.push({ id: newId, name, elements: cloneElements(source.elements) })
+      this.editingMasterId = newId
+      return newId
+    },
+
+    // Đổi tên master; tên rỗng (sau trim) thì bỏ qua.
+    renameMaster(id: string, name: string) {
+      const trimmed = (name || '').trim()
+      if (!trimmed) return
+      const master = this.masters.find(master => master.id === id)
+      if (master) master.name = trimmed
+    },
+
+    // Xóa master. Từ chối (trả về false) khi chỉ còn 1 master hoặc không tìm thấy.
+    // Xóa master mặc định thì default chuyển sang master còn lại đầu tiên;
+    // xóa master đang sửa thì editing chuyển sang master mặc định mới.
+    deleteMaster(id: string): boolean {
+      if (this.masters.length <= 1) return false
+      const index = this.masters.findIndex(master => master.id === id)
+      if (index === -1) return false
+      const wasDefault = id === this.defaultMasterId
+      const wasEditing = id === this.editingMasterId
+      this.masters.splice(index, 1)
+      if (wasDefault) this.defaultMasterId = this.masters[0].id
+      if (wasEditing) this.editingMasterId = this.defaultMasterId
+      return true
+    },
+
+    setDefaultMaster(id: string) {
+      if (this.masters.some(master => master.id === id)) this.defaultMasterId = id
+    },
+
+    // Chuyển master đang sửa; truyền '' để xóa lựa chọn (khi không còn master nào).
+    setEditingMaster(id: string) {
+      if (!id) {
+        this.editingMasterId = ''
+        return
+      }
+      if (this.masters.some(master => master.id === id)) this.editingMasterId = id
+    },
+
+    // Áp 1 master cho các slide chỉ định. Trả về false khi master không tồn tại.
+    applyMasterToSlides(slideIds: string[], masterId: string): boolean {
+      if (!this.masters.some(master => master.id === masterId)) return false
+      const ids = new Set(slideIds)
+      for (const slide of this.slides) {
+        if (ids.has(slide.id)) slide.masterId = masterId
+      }
+      return true
+    },
+
+    // Về deck mới: đúng 1 slide trắng trống (nền trắng, không có phần tử nào),
+    // masterId = master mặc định nếu đã có master. Không động vào danh sách master.
+    // Dùng trong luồng khởi động (chưa có draft) và nút "Bài mới".
+    resetToSingleBlankSlide() {
+      const blankSlide: Slide = {
+        id: nanoid(10),
+        elements: [],
+        background: {
+          type: 'solid',
+          color: '#fff',
+        },
+        ...(this.defaultMasterId ? { masterId: this.defaultMasterId } : {}),
+      }
+      this.setSlides([blankSlide])
+      this.updateSlideIndex(0)
     },
   
     addSlide(slide: Slide | Slide[]) {
       const slides = Array.isArray(slide) ? slide : [slide]
       for (const slide of slides) {
         if (slide.sectionTag) delete slide.sectionTag
+        // Slide mới chưa chọn master thì áp master mặc định.
+        if (!slide.masterId && this.defaultMasterId && this.masters.some(master => master.id === this.defaultMasterId)) {
+          slide.masterId = this.defaultMasterId
+        }
         slide.elements = resolveLineConnections(slide.elements)
       }
 
@@ -168,11 +354,11 @@ export const useSlidesStore = defineStore('slides', {
     },
   
     updateSlide(props: Partial<Slide>, slideId?: string) {
-      // Chế độ master: trường elements thuộc về masterElements, không thuộc slide.
-      // Ghi elements vào master (qua setMasterElements + resolveLineConnections);
-      // các trường còn lại (nếu có) vẫn áp cho slide như cũ.
+      // Chế độ master: trường elements thuộc về master đang sửa, không thuộc slide.
+      // Ghi elements vào master đang sửa (qua setEditingMasterElements +
+      // resolveLineConnections); các trường còn lại (nếu có) vẫn áp cho slide như cũ.
       if (isEditingMaster() && props.elements) {
-        this.setMasterElements(resolveLineConnections(props.elements))
+        this.setEditingMasterElements(resolveLineConnections(props.elements))
         const { elements: _elements, ...restProps } = props
         if (Object.keys(restProps).length) {
           const slideIndex = slideId ? this.slides.findIndex(item => item.id === slideId) : this.slideIndex
@@ -231,7 +417,7 @@ export const useSlidesStore = defineStore('slides', {
       const elements = Array.isArray(element) ? element : [element]
       if (isEditingMaster()) {
         const newEls = [...this.masterElements, ...elements]
-        this.masterElements = resolveLineConnections(newEls)
+        this.setEditingMasterElements(resolveLineConnections(newEls))
         return
       }
       const currentSlideEls = this.slides[this.slideIndex].elements
@@ -243,7 +429,7 @@ export const useSlidesStore = defineStore('slides', {
       const elementIdList = Array.isArray(elementId) ? elementId : [elementId]
       if (isEditingMaster()) {
         const newEls = this.masterElements.filter(item => !elementIdList.includes(item.id))
-        this.masterElements = resolveLineConnections(newEls)
+        this.setEditingMasterElements(resolveLineConnections(newEls))
         return
       }
       const currentSlideEls = this.slides[this.slideIndex].elements
@@ -255,7 +441,7 @@ export const useSlidesStore = defineStore('slides', {
       const { id, props, slideId } = data
       const elIdList = typeof id === 'string' ? [id] : id
 
-      // Chế độ master: bỏ qua slideId, thao tác trên masterElements.
+      // Chế độ master: bỏ qua slideId, thao tác trên master đang sửa.
       if (isEditingMaster()) {
         const propNames = Object.keys(props)
         let connectionsChanged = false
@@ -266,7 +452,7 @@ export const useSlidesStore = defineStore('slides', {
         })
         const nextElements = 'left' in props || 'top' in props
           ? detachMovedLineConnections(elements as PPTElement[], this.masterElements) : elements as PPTElement[]
-        this.masterElements = connectionsChanged ? resolveLineConnections(nextElements) : nextElements
+        this.setEditingMasterElements(connectionsChanged ? resolveLineConnections(nextElements) : nextElements)
         return
       }
 
@@ -296,7 +482,7 @@ export const useSlidesStore = defineStore('slides', {
           if (hasLineConnectionChanges(el, propsNames)) connectionsChanged = true
           return omit(el, propsNames)
         })
-        this.masterElements = connectionsChanged ? resolveLineConnections(elements as PPTElement[]) : elements as PPTElement[]
+        this.setEditingMasterElements(connectionsChanged ? resolveLineConnections(elements as PPTElement[]) : elements as PPTElement[])
         return
       }
 

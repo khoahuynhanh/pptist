@@ -126,7 +126,7 @@ import type { PPTShapeElement, Slide } from '@/types/slides'
 import type { AlignmentLineProps, CreateCustomShapeData } from '@/types/edit'
 import { injectKeySlideScale } from '@/types/injectKey'
 import { removeAllRanges } from '@/utils/selection'
-import { resolveMasterElements } from '@/utils/master'
+import { resolveMasterElements, getMasterForSlide } from '@/utils/master'
 import { KEYS } from '@/configs/hotkey'
 
 import useViewportSize from './hooks/useViewportSize'
@@ -183,7 +183,7 @@ const {
   isEditingMaster,
 } = storeToRefs(mainStore)
 const slidesStore = useSlidesStore()
-const { currentSlide, slides, slideIndex, masterElements } = storeToRefs(slidesStore)
+const { currentSlide, slides, slideIndex, masterElements, masters, defaultMasterId } = storeToRefs(slidesStore)
 const { ctrlKeyState, spaceKeyState } = storeToRefs(useKeyboardStore())
 
 const viewportRef = useTemplateRef<HTMLElement>('viewportRef')
@@ -207,12 +207,14 @@ const editingSlide = computed(() => isEditingMaster.value ? masterSlide.value : 
 
 const { elementList } = useCanvasElementList(editingSlide)
 
-// Lớp master chỉ đọc ở chế độ thường: nằm dưới nội dung slide, tôn trọng hideMaster
+// Lớp master chỉ đọc ở chế độ thường: nằm dưới nội dung slide, tôn trọng hideMaster;
+// dùng đúng master của slide hiện tại (theo masterId hoặc mặc định), không phải master đang sửa
 const resolvedMasterElements = computed(() => {
   if (isEditingMaster.value) return []
   if (!currentSlide.value || currentSlide.value.hideMaster) return []
-  if (!masterElements.value.length) return []
-  return resolveMasterElements(masterElements.value, slideIndex.value, slides.value.length)
+  const master = getMasterForSlide(masters.value, defaultMasterId.value, currentSlide.value)
+  if (!master || !master.elements.length) return []
+  return resolveMasterElements(master.elements, slideIndex.value, slides.value.length)
 })
 
 // Thoát chế độ master thì xóa lựa chọn phần tử đang chọn

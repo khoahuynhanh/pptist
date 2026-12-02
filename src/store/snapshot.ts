@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import type { IndexableTypeArray } from 'dexie'
 import { db, type Snapshot } from '@/utils/database'
+import { migrateLegacyMaster } from '@/utils/master'
 
 import { useSlidesStore } from './slides'
 import { useMainStore } from './main'
@@ -40,6 +41,8 @@ export const useSnapshotStore = defineStore('snapshot', {
         index: slidesStore.slideIndex,
         slides: JSON.parse(JSON.stringify(slidesStore.slides)),
         master: JSON.parse(JSON.stringify(slidesStore.masterElements)),
+        masters: JSON.parse(JSON.stringify(slidesStore.masters)),
+        defaultMasterId: slidesStore.defaultMasterId,
       }
       await db.snapshots.add(newFirstSnapshot)
       this.setSnapshotCursor(0)
@@ -53,6 +56,8 @@ export const useSnapshotStore = defineStore('snapshot', {
         index: slidesStore.slideIndex,
         slides: JSON.parse(JSON.stringify(slidesStore.slides)),
         master: JSON.parse(JSON.stringify(slidesStore.masterElements)),
+        masters: JSON.parse(JSON.stringify(slidesStore.masters)),
+        defaultMasterId: slidesStore.defaultMasterId,
       }
 
       // 新建等防抖快照与排序快照按调用顺序写入，保留两个操作之间的状态。
@@ -96,6 +101,26 @@ export const useSnapshotStore = defineStore('snapshot', {
       })
     },
 
+    // Khôi phục masters từ snapshot vào store: snapshot mới có `masters`,
+    // snapshot cũ chỉ có `master` (mảng phần tử của 1 master) thì migrate sang
+    // 1 master; snapshot rất cũ không có gì thì giữ masters hiện tại, không crash.
+    // Khôi phục masters TRƯỚC setSlides để slide chưa có masterId được gán
+    // đúng master mặc định của snapshot đó.
+    restoreMastersFromSnapshot(snapshot: Snapshot) {
+      const slidesStore = useSlidesStore()
+      if (Array.isArray(snapshot.masters) && snapshot.masters.length) {
+        slidesStore.setMasters(snapshot.masters, snapshot.defaultMasterId)
+      }
+      else if (Array.isArray(snapshot.master)) {
+        const migrated = migrateLegacyMaster({ masterElements: snapshot.master })
+        if (migrated.masters.length) slidesStore.setMasters(migrated.masters, migrated.defaultMasterId)
+      }
+      // editingMasterId trỏ tới master không còn sau khi khôi phục thì về default.
+      if (slidesStore.masters.length && !slidesStore.masters.some(master => master.id === slidesStore.editingMasterId)) {
+        slidesStore.setEditingMaster(slidesStore.defaultMasterId)
+      }
+    },
+
     async unDo() {
       if (this.snapshotCursor <= 0) return
 
@@ -105,12 +130,12 @@ export const useSnapshotStore = defineStore('snapshot', {
       const snapshotCursor = this.snapshotCursor - 1
       const snapshots: Snapshot[] = await db.snapshots.orderBy('id').toArray()
       const snapshot = snapshots[snapshotCursor]
-      const { index, slides, master } = snapshot
+      const { index, slides } = snapshot
   
       const slideIndex = index > slides.length - 1 ? slides.length - 1 : index
   
+      this.restoreMastersFromSnapshot(snapshot)
       slidesStore.setSlides(slides)
-      slidesStore.setMasterElements(master || [])
       slidesStore.updateSlideIndex(slideIndex)
       this.setSnapshotCursor(snapshotCursor)
       mainStore.setActiveElementIdList([])
@@ -125,12 +150,12 @@ export const useSnapshotStore = defineStore('snapshot', {
       const snapshotCursor = this.snapshotCursor + 1
       const snapshots: Snapshot[] = await db.snapshots.orderBy('id').toArray()
       const snapshot = snapshots[snapshotCursor]
-      const { index, slides, master } = snapshot
+      const { index, slides } = snapshot
   
       const slideIndex = index > slides.length - 1 ? slides.length - 1 : index
   
+      this.restoreMastersFromSnapshot(snapshot)
       slidesStore.setSlides(slides)
-      slidesStore.setMasterElements(master || [])
       slidesStore.updateSlideIndex(slideIndex)
       this.setSnapshotCursor(snapshotCursor)
       mainStore.setActiveElementIdList([])

@@ -16,7 +16,6 @@ import { LOCALSTORAGE_KEY_DISCARDED_DB } from '@/configs/storage'
 import { deleteDiscardedDB } from '@/utils/database'
 import { loadDraft, saveDraft, saveDraftNow } from '@/utils/autosave'
 import { isPC } from '@/utils/common'
-import api from '@/services'
 
 import Editor from './views/Editor/index.vue'
 import Screen from './views/Screen/index.vue'
@@ -49,16 +48,21 @@ onMounted(async () => {
   }
   else {
     // Tự lưu: đọc bản nháp trước (DB tự lưu tên 'PPTAutosaveDB' không chứa
-    // chuỗi 'PPTist' nên deleteDiscardedDB() không xóa nó), chỉ nạp slide mẫu khi chưa có draft.
+    // chuỗi 'PPTist' nên deleteDiscardedDB() không xóa nó).
+    // Có draft thì khôi phục draft (kể cả masters đã migrate từ dạng cũ);
+    // chưa có draft thì mở deck mặc định là 1 slide trắng trống, không nạp
+    // slide mẫu nữa (file mocks/slides.json vẫn giữ trong code).
     const draft = await loadDraft()
     if (draft) {
       slidesStore.setTitle(draft.title || '')
+      // Khôi phục masters TRƯỚC setSlides để slide chưa có masterId được gán
+      // đúng master mặc định của draft. Draft không có master thì giữ master
+      // mặc định sẵn có của store (Master 1 trống).
+      if (draft.masters?.length) slidesStore.setMasters(draft.masters, draft.defaultMasterId)
       slidesStore.setSlides(draft.slides)
-      slidesStore.setMasterElements(draft.master || [])
     }
     else {
-      const slides = await api.getMockData('slides')
-      slidesStore.setSlides(slides)
+      slidesStore.resetToSingleBlankSlide()
     }
 
     await deleteDiscardedDB()
@@ -66,13 +70,15 @@ onMounted(async () => {
 
     // Ghi lại draft vừa đọc để đóng trang không sửa gì cũng không mất bài;
     // giữ nguyên giờ lưu gốc.
-    if (draft) await saveDraftNow(draft.slides, draft.title, draft.updatedAt, draft.master || [])
+    if (draft) await saveDraftNow(draft.slides, draft.title, draft.updatedAt, draft.master || [], slidesStore.masters, slidesStore.defaultMasterId)
 
     // Đăng ký tự lưu SAU khi nạp xong, để lần nạp đầu không tự ghi đè.
     // Mọi thay đổi sau đó (sửa tay, AIPPT, nhập file, đổi template, hoàn tác...)
     // đều đi qua store nên đều được tự lưu.
+    // Lưu ý: masterElements là getter (phần tử của master đang sửa), không nằm
+    // trong state nên đọc qua slidesStore, còn masters/defaultMasterId là state.
     slidesStore.$subscribe((_mutation, state) => {
-      saveDraft(state.slides, state.title, state.masterElements)
+      saveDraft(state.slides, state.title, slidesStore.masterElements, state.masters, state.defaultMasterId)
     })
   }
 })

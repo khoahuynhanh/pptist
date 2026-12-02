@@ -798,6 +798,8 @@ export type SlideType = 'cover' | 'contents' | 'transition' | 'content' | 'end'
  * slideType?: 页面类型
  * 
  * hideMaster?: Ẩn các phần tử Slide Master trên trang này
+ * 
+ * masterId?: ID của Slide Master áp cho trang này；không có thì dùng master mặc định
  */
 export interface Slide {
   id: string
@@ -810,6 +812,22 @@ export interface Slide {
   sectionTag?: SectionTag
   type?: SlideType
   hideMaster?: boolean
+  masterId?: string
+}
+
+/**
+ * Slide Master（母版）
+ * 
+ * id: 母版ID
+ * 
+ * name: 母版名（hiển thị trong danh sách master）
+ * 
+ * elements: 母版元素集合
+ */
+export interface Master {
+  id: string
+  name: string
+  elements: PPTElement[]
 }
 
 /**

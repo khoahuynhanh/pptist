@@ -99,7 +99,7 @@
       >
         <div class="new-deck-confirm">
           <div class="new-deck-title">Bài mới</div>
-          <div class="new-deck-text">Tạo bài thuyết trình mới? Bản nháp đã tự lưu sẽ bị xóa và deck hiện tại sẽ trở về trống.</div>
+          <div class="new-deck-text">Tạo bài thuyết trình mới? Bản nháp đã tự lưu sẽ bị xóa và deck hiện tại sẽ trở về 1 slide trắng.</div>
           <div class="new-deck-actions">
             <Button @click="newDeckConfirmVisible = false">Hủy</Button>
             <Button type="primary" @click="confirmNewDeck()">Tạo bài mới</Button>
@@ -229,9 +229,14 @@ const openAIPPTDialog = () => {
   mainStore.setAIPPTDialogState(true)
 }
 
-// Mở chế độ sửa Slide Master: xóa lựa chọn hiện tại rồi bật cờ
+// Mở chế độ sửa Slide Master: xóa lựa chọn hiện tại, nếu master đang sửa
+// trống/không còn tồn tại thì về master mặc định, rồi bật cờ
 const openMasterEdit = () => {
   mainStore.setActiveElementIdList([])
+  const masters = slidesStore.masters || []
+  if (!masters.some(master => master.id === slidesStore.editingMasterId)) {
+    slidesStore.setEditingMaster(slidesStore.defaultMasterId)
+  }
   mainStore.setMasterEditState(true)
 }
 
@@ -247,11 +252,11 @@ const savedLabel = computed(() => {
 const confirmNewDeck = async () => {
   newDeckConfirmVisible.value = false
   mainMenuVisible.value = false
-  // Xóa draft trước (hủy luôn lần lưu đang chờ), rồi về deck trống.
-  // Lần tự lưu sau đó sẽ ghi lại deck trống nên tải lại trang vẫn trống.
+  // Xóa draft trước (hủy luôn lần lưu đang chờ), rồi về deck 1 slide trắng.
+  // Lần tự lưu sau đó sẽ ghi lại deck 1 slide trắng nên tải lại trang vẫn là 1 slide trắng.
   await clearDraft()
   slidesStore.setTitle('')
-  resetSlides()
+  slidesStore.resetToSingleBlankSlide()
 }
 </script>
 
