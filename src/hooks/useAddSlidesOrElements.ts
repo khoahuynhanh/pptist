@@ -8,7 +8,8 @@ import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 export default () => {
   const mainStore = useMainStore()
   const slidesStore = useSlidesStore()
-  const { currentSlide } = storeToRefs(slidesStore)
+  const { currentSlide, masterElements } = storeToRefs(slidesStore)
+  const { isEditingMaster } = storeToRefs(mainStore)
 
   const { addHistorySnapshot } = useHistorySnapshot()
 
@@ -22,9 +23,11 @@ export default () => {
     const firstElement = elements[0]
     let offset = 0
     let lastSameElement: PPTElement | undefined
+    // Chế độ master: tính độ lệch dán/nhân bản dựa trên phần tử master, không dựa trên slide hiện tại.
+    const editingElements = isEditingMaster.value ? masterElements.value : (currentSlide.value?.elements || [])
     
     do {
-      lastSameElement = currentSlide.value.elements.find(el => {
+      lastSameElement = editingElements.find(el => {
         if (el.type !== firstElement.type) return false
   
         const { minX: oMinX, maxX: oMaxX, minY: oMinY, maxY: oMaxY } = getElementRange(el)

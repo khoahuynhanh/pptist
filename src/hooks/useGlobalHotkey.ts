@@ -27,8 +27,9 @@ export default () => {
     editorAreaFocus,
     thumbnailsFocus,
     showSearchPanel,
+    isEditingMaster,
   } = storeToRefs(mainStore)
-  const { currentSlide } = storeToRefs(useSlidesStore())
+  const { currentSlide, masterElements } = storeToRefs(useSlidesStore())
   const { ctrlKeyState, shiftKeyState, spaceKeyState } = storeToRefs(keyboardStore)
 
   const {
@@ -112,15 +113,17 @@ export default () => {
   }
 
   const tabActiveElement = () => {
-    if (!currentSlide.value.elements.length) return
+    // Chế độ master: Tab duyệt phần tử master, không duyệt phần tử của slide hiện tại.
+    const elements = isEditingMaster.value ? masterElements.value : (currentSlide.value?.elements || [])
+    if (!elements.length) return
     if (!handleElementId.value) {
-      const firstElement = currentSlide.value.elements[0]
+      const firstElement = elements[0]
       mainStore.setActiveElementIdList([firstElement.id])
       return
     }
-    const currentIndex = currentSlide.value.elements.findIndex(el => el.id === handleElementId.value)
-    const nextIndex = currentIndex >= currentSlide.value.elements.length - 1 ? 0 : currentIndex + 1
-    const nextElementId = currentSlide.value.elements[nextIndex].id
+    const currentIndex = elements.findIndex(el => el.id === handleElementId.value)
+    const nextIndex = currentIndex >= elements.length - 1 ? 0 : currentIndex + 1
+    const nextElementId = elements[nextIndex].id
 
     mainStore.setActiveElementIdList([nextElementId])
   }

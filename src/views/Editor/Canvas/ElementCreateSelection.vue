@@ -48,8 +48,8 @@ const emit = defineEmits<{
 }>()
 
 const mainStore = useMainStore()
-const { creatingElement, canvasScale, hiddenElementIdList } = storeToRefs(mainStore)
-const { currentSlide } = storeToRefs(useSlidesStore())
+const { creatingElement, canvasScale, hiddenElementIdList, isEditingMaster } = storeToRefs(mainStore)
+const { currentSlide, masterElements } = storeToRefs(useSlidesStore())
 const { ctrlOrShiftKeyActive } = storeToRefs(useKeyboardStore())
 
 const start = ref<[number, number]>()
@@ -57,7 +57,7 @@ const end = ref<[number, number]>()
 const startBinding = ref<LineBinding>()
 const endBinding = ref<LineBinding>()
 const connectionPoint = ref<{ x: number; y: number }>()
-const connectionPoints = computed(() => getLineConnectionPoints(currentSlide.value.elements, hiddenElementIdList.value))
+const connectionPoints = computed(() => getLineConnectionPoints(isEditingMaster.value ? masterElements.value : currentSlide.value.elements, hiddenElementIdList.value))
 
 const getConnection = (pageX: number, pageY: number, direction?: 'horizontal' | 'vertical') => {
   if (!props.viewport) return undefined

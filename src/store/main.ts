@@ -89,16 +89,18 @@ export const useMainStore = defineStore('main', {
   getters: {
     activeElementList(state) {
       const slidesStore = useSlidesStore()
-      const currentSlide = slidesStore.currentSlide
-      if (!currentSlide || !currentSlide.elements) return []
-      return currentSlide.elements.filter(element => state.activeElementIdList.includes(element.id))
+      // Chế độ master: phần tử đang chọn nằm trong masterElements, không nằm trong slide.
+      const elements = state.isEditingMaster ? slidesStore.masterElements : slidesStore.currentSlide?.elements
+      if (!elements) return []
+      return elements.filter(element => state.activeElementIdList.includes(element.id))
     },
   
     handleElement(state) {
       const slidesStore = useSlidesStore()
-      const currentSlide = slidesStore.currentSlide
-      if (!currentSlide || !currentSlide.elements) return null
-      return currentSlide.elements.find(element => state.handleElementId === element.id) || null
+      // Chế độ master: phần tử đang thao tác nằm trong masterElements, không nằm trong slide.
+      const elements = state.isEditingMaster ? slidesStore.masterElements : slidesStore.currentSlide?.elements
+      if (!elements) return null
+      return elements.find(element => state.handleElementId === element.id) || null
     },
   },
 

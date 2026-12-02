@@ -14,7 +14,7 @@ interface AdsorptionPoint {
 export default (elementList: Ref<PPTElement[]>) => {
   const slidesStore = useSlidesStore()
   const { canvasScale, hiddenElementIdList } = storeToRefs(useMainStore())
-  const { currentSlide, viewportSize, viewportRatio } = storeToRefs(slidesStore)
+  const { viewportSize, viewportRatio } = storeToRefs(slidesStore)
   const { ctrlOrShiftKeyActive } = storeToRefs(useKeyboardStore())
   const { addHistorySnapshot } = useHistorySnapshot()
   const lineConnectionPoint = ref<LineConnectionPoint>()
@@ -29,7 +29,9 @@ export default (elementList: Ref<PPTElement[]>) => {
     const startPageX = e.pageX
     const startPageY = e.pageY
     // 预览只改变本地线条，从 store 读取目标形状可避免每帧重算锚点。
-    const connectionPoints = computed(() => getLineConnectionPoints(currentSlide.value.elements, hiddenElementIdList.value))
+    // elementList là danh sách đang sửa trên canvas (phần tử master khi ở chế độ master),
+    // nên điểm neo bám đúng phần tử đang sửa thay vì phần tử của slide hiện tại.
+    const connectionPoints = computed(() => getLineConnectionPoints(elementList.value, hiddenElementIdList.value))
 
     const adsorptionPoints: AdsorptionPoint[] = []
     const canvasWidth = viewportSize.value
