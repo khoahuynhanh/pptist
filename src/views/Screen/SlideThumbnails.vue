@@ -11,7 +11,7 @@
         :key="slide.id"
         @click="turnSlide(index)"
       >
-        <ThumbnailSlide :slide="slide" :size="150" :visible="index < slidesLoadLimit" />
+        <ThumbnailSlide :slide="slide" :size="150" :visible="index < slidesLoadLimit" :slideIndex="index" showMaster />
       </div>
     </div>
   </div>

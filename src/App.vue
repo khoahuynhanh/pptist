@@ -54,6 +54,7 @@ onMounted(async () => {
     if (draft) {
       slidesStore.setTitle(draft.title || '')
       slidesStore.setSlides(draft.slides)
+      slidesStore.setMasterElements(draft.master || [])
     }
     else {
       const slides = await api.getMockData('slides')
@@ -65,13 +66,13 @@ onMounted(async () => {
 
     // Ghi lại draft vừa đọc để đóng trang không sửa gì cũng không mất bài;
     // giữ nguyên giờ lưu gốc.
-    if (draft) await saveDraftNow(draft.slides, draft.title, draft.updatedAt)
+    if (draft) await saveDraftNow(draft.slides, draft.title, draft.updatedAt, draft.master || [])
 
     // Đăng ký tự lưu SAU khi nạp xong, để lần nạp đầu không tự ghi đè.
     // Mọi thay đổi sau đó (sửa tay, AIPPT, nhập file, đổi template, hoàn tác...)
     // đều đi qua store nên đều được tự lưu.
     slidesStore.$subscribe((_mutation, state) => {
-      saveDraft(state.slides, state.title)
+      saveDraft(state.slides, state.title, state.masterElements)
     })
   }
 })

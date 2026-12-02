@@ -1,3 +1,4 @@
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { PPTElement } from '@/types/slides'
@@ -12,7 +13,13 @@ interface RangeMap {
 export default () => {
   const slidesStore = useSlidesStore()
   const { activeElementIdList, activeElementList } = storeToRefs(useMainStore())
-  const { currentSlide } = storeToRefs(slidesStore)
+  const { currentSlide, masterElements } = storeToRefs(slidesStore)
+  const { isEditingMaster } = storeToRefs(useMainStore())
+
+  // Nguồn phần tử đang sửa: phần tử master khi ở chế độ master, phần tử của
+  // slide hiện tại khi ở chế độ thường. Ghi lại qua updateSlide (đã rẽ nhánh
+  // sang master khi isEditingMaster).
+  const editingElements = computed(() => isEditingMaster.value ? masterElements.value : currentSlide.value.elements)
 
   const { addHistorySnapshot } = useHistorySnapshot()
 
@@ -22,7 +29,7 @@ export default () => {
    */
   const alignActiveElement = (command: ElementAlignCommands) => {
     const { minX, maxX, minY, maxY } = getElementListRange(activeElementList.value)
-    const elementList: PPTElement[] = JSON.parse(JSON.stringify(currentSlide.value.elements))
+    const elementList: PPTElement[] = JSON.parse(JSON.stringify(editingElements.value))
 
     // 如果所选择的元素为组合元素的成员，需要计算该组合的整体范围
     const groupElementRangeMap: RangeMap = {}
@@ -167,7 +174,7 @@ export default () => {
       })
     }
 
-    slidesStore.updateSlide({ elements: detachMovedLineConnections(elementList, currentSlide.value.elements) })
+    slidesStore.updateSlide({ elements: detachMovedLineConnections(elementList, editingElements.value) })
     addHistorySnapshot()
   }
 

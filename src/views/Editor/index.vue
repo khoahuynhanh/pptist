@@ -5,7 +5,14 @@
       <Thumbnails class="layout-content-left" />
       <div class="layout-content-center">
         <CanvasTool class="center-top" />
-        <Canvas class="center-body" :style="{ height: `calc(100% - ${remarkHeight + 40}px)` }" />
+        <div class="master-banner" v-if="isEditingMaster">
+          <span class="master-banner-text">Đang sửa Slide Master</span>
+          <Button size="small" @click="insertMasterField('page')">＋ Số trang</Button>
+          <Button size="small" @click="insertMasterField('date')">＋ Ngày tháng</Button>
+          <span class="master-banner-spacer"></span>
+          <Button size="small" type="primary" @click="closeMasterEdit">Đóng Master</Button>
+        </div>
+        <Canvas class="center-body" :style="{ height: `calc(100% - ${remarkHeight + 40 + (isEditingMaster ? 40 : 0)}px)` }" />
         <Remark
           class="center-bottom" 
           v-model:height="remarkHeight" 
@@ -50,9 +57,13 @@
 <script lang="ts" setup>
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useMainStore } from '@/store'
+import { nanoid } from 'nanoid'
+import { useMainStore, useSlidesStore } from '@/store'
+import { MASTER_DATE_TOKEN, MASTER_PAGE_TOKEN } from '@/utils/master'
+import type { PPTTextElement } from '@/types/slides'
 import useGlobalHotkey from '@/hooks/useGlobalHotkey'
 import usePasteEvent from '@/hooks/usePasteEvent'
+import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 import EditorHeader from './EditorHeader/index.vue'
 import Canvas from './Canvas/index.vue'
@@ -71,8 +82,10 @@ import MarkupPanel from './MarkupPanel.vue'
 import ImageLibPanel from './ImageLibPanel.vue'
 import AIPPTDialog from './AIPPTDialog.vue'
 import Modal from '@/components/Modal.vue'
+import Button from '@/components/Button.vue'
 
 const mainStore = useMainStore()
+const slidesStore = useSlidesStore()
 const {
   dialogForExport,
   showSelectPanel,
@@ -82,10 +95,43 @@ const {
   showMarkupPanel,
   showImageLibPanel,
   showAIPPTDialog,
+  isEditingMaster,
 } = storeToRefs(mainStore)
+const { viewportSize, viewportRatio, theme } = storeToRefs(slidesStore)
+const { addHistorySnapshot } = useHistorySnapshot()
 
 const closeExportDialog = () => mainStore.setDialogForExport('')
 const closeAIPPTDialog = () => mainStore.setAIPPTDialogState(false)
+
+// Thoát chế độ sửa master: xóa lựa chọn rồi tắt cờ
+const closeMasterEdit = () => {
+  mainStore.setActiveElementIdList([])
+  mainStore.setMasterEditState(false)
+}
+
+// Chèn một ô chữ chứa token số trang / ngày tháng vào master, rồi chọn luôn để kéo/thả
+const insertMasterField = (kind: 'page' | 'date') => {
+  const isPage = kind === 'page'
+  const token = isPage ? MASTER_PAGE_TOKEN : MASTER_DATE_TOKEN
+  const slideHeight = viewportSize.value * viewportRatio.value
+  const element: PPTTextElement = {
+    type: 'text',
+    id: nanoid(10),
+    left: isPage ? (viewportSize.value - 200) / 2 : viewportSize.value - 260,
+    top: slideHeight - 50,
+    width: 200,
+    height: 40,
+    rotate: 0,
+    defaultFontName: theme.value.fontName,
+    defaultColor: theme.value.fontColor,
+    content: `<p style="text-align: ${isPage ? 'center' : 'right'};"><span style="font-size: 18px;">${token}</span></p>`,
+    lineHeight: 1.2,
+    textType: 'content',
+  }
+  slidesStore.addElement(element)
+  mainStore.setActiveElementIdList([element.id])
+  addHistorySnapshot()
+}
 
 const remarkHeight = ref(40)
 
@@ -114,6 +160,27 @@ usePasteEvent()
 
   .center-top {
     height: 40px;
+  }
+}
+.master-banner {
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  background-color: #fff8e6;
+  border-bottom: 1px solid #f0d9a0;
+  font-size: 13px;
+  color: #8a6d1b;
+  user-select: none;
+
+  .master-banner-text {
+    font-weight: 700;
+    margin-right: 4px;
+  }
+  .master-banner-spacer {
+    flex: 1;
   }
 }
 .layout-content-right {

@@ -74,6 +74,14 @@
         ref="viewportRef"
         :style="{ transform: `scale(${canvasScale})` }"
       >
+        <div class="master-layer" v-if="resolvedMasterElements.length">
+          <ThumbnailElement
+            v-for="(element, index) in resolvedMasterElements"
+            :key="'master-' + element.id"
+            :elementInfo="element"
+            :elementIndex="index + 1"
+          />
+        </div>
         <MouseSelection 
           v-if="mouseSelectionVisible"
           :top="mouseSelection.top" 
@@ -109,15 +117,16 @@
 </template>
 
 <script lang="ts" setup>
-import { nextTick, onMounted, onUnmounted, provide, ref, watch, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch, useTemplateRef } from 'vue'
 import { throttle } from 'lodash'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore, useKeyboardStore } from '@/store'
 import type { ContextmenuItem } from '@/components/Contextmenu/types'
-import type { PPTShapeElement } from '@/types/slides'
+import type { PPTShapeElement, Slide } from '@/types/slides'
 import type { AlignmentLineProps, CreateCustomShapeData } from '@/types/edit'
 import { injectKeySlideScale } from '@/types/injectKey'
 import { removeAllRanges } from '@/utils/selection'
+import { resolveMasterElements } from '@/utils/master'
 import { KEYS } from '@/configs/hotkey'
 
 import useViewportSize from './hooks/useViewportSize'
@@ -142,6 +151,7 @@ import useCreateElement from '@/hooks/useCreateElement'
 import useCanvasElementList from '@/hooks/useCanvasElementList'
 
 import EditableElement from './EditableElement.vue'
+import ThumbnailElement from '@/views/components/ThumbnailSlide/ThumbnailElement.vue'
 import MouseSelection from './MouseSelection.vue'
 import ViewportBackground from './ViewportBackground.vue'
 import ElementFloatLayer from './ElementFloatLayer/index.vue'
@@ -170,8 +180,10 @@ const {
   creatingCustomShape,
   canvasScale,
   textFormatPainter,
+  isEditingMaster,
 } = storeToRefs(mainStore)
-const { currentSlide } = storeToRefs(useSlidesStore())
+const slidesStore = useSlidesStore()
+const { currentSlide, slides, slideIndex, masterElements } = storeToRefs(slidesStore)
 const { ctrlKeyState, spaceKeyState } = storeToRefs(useKeyboardStore())
 
 const viewportRef = useTemplateRef<HTMLElement>('viewportRef')
@@ -184,7 +196,29 @@ watch(handleElementId, () => {
   mainStore.setActiveGroupElementId('')
 })
 
-const { elementList } = useCanvasElementList(currentSlide)
+// Chế độ sửa master: canvas làm việc trên một slide giả chứa phần tử master,
+// để toàn bộ công cụ canvas (chọn/kéo/xoay/tạo/xóa/sao chép) sửa thẳng master
+// qua các action của slides store (đã rẽ nhánh khi isEditingMaster = true).
+const masterSlide = computed<Slide | undefined>(() => {
+  if (!isEditingMaster.value) return undefined
+  return { id: 'master', elements: masterElements.value } as Slide
+})
+const editingSlide = computed(() => isEditingMaster.value ? masterSlide.value : currentSlide.value)
+
+const { elementList } = useCanvasElementList(editingSlide)
+
+// Lớp master chỉ đọc ở chế độ thường: nằm dưới nội dung slide, tôn trọng hideMaster
+const resolvedMasterElements = computed(() => {
+  if (isEditingMaster.value) return []
+  if (!currentSlide.value || currentSlide.value.hideMaster) return []
+  if (!masterElements.value.length) return []
+  return resolveMasterElements(masterElements.value, slideIndex.value, slides.value.length)
+})
+
+// Thoát chế độ master thì xóa lựa chọn phần tử đang chọn
+watch(isEditingMaster, (value) => {
+  if (!value) mainStore.setActiveElementIdList([])
+})
 
 const canvasRef = useTemplateRef<HTMLElement>('canvasRef')
 const { dragViewport, viewportStyles } = useViewportSize(canvasRef)
@@ -393,5 +427,8 @@ provide(injectKeySlideScale, canvasScale)
   top: 0;
   left: 0;
   transform-origin: 0 0;
+}
+.master-layer {
+  pointer-events: none;
 }
 </style>

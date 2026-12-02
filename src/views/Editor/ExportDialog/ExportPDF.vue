@@ -6,6 +6,8 @@
           class="thumbnail" 
           :slide="currentSlide" 
           :size="1600" 
+          :slideIndex="slideIndex"
+          showMaster
           v-if="rangeType === 'current'"
         />
         <template v-else>
@@ -16,6 +18,8 @@
             :key="slide.id" 
             :slide="slide" 
             :size="1600" 
+            :slideIndex="index"
+            showMaster
           />
         </template>
       </div>
@@ -78,7 +82,7 @@ const emit = defineEmits<{
   (event: 'close'): void
 }>()
 
-const { slides, currentSlide, viewportRatio } = storeToRefs(useSlidesStore())
+const { slides, currentSlide, slideIndex, viewportRatio } = storeToRefs(useSlidesStore())
 
 const pdfThumbnailsRef = useTemplateRef<HTMLElement>('pdfThumbnailsRef')
 const rangeType = ref<'all' | 'current'>('all')

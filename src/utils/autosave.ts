@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { ref } from 'vue'
-import type { Slide } from '@/types/slides'
+import type { PPTElement, Slide } from '@/types/slides'
 
 // Tự lưu dùng DB ổn định riêng, KHÔNG dùng DB theo phiên trong utils/database.ts
 // (DB theo phiên bị ghi hủy khi đóng trang và bị deleteDiscardedDB() dọn).
@@ -13,6 +13,7 @@ export interface AutosaveDraft {
   slides: Slide[]
   title: string
   updatedAt: number
+  master?: PPTElement[]
 }
 
 const DRAFT_ID = 'current' as const
@@ -30,14 +31,15 @@ autosaveDb.version(1).stores({
 export const lastSavedAt = ref<number | null>(null)
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null
-let pending: { slides: Slide[]; title: string } | null = null
+let pending: { slides: Slide[]; title: string; master?: PPTElement[] } | null = null
 
-const writeDraft = async (slides: Slide[], title: string, updatedAt = Date.now()) => {
+const writeDraft = async (slides: Slide[], title: string, updatedAt = Date.now(), master?: PPTElement[]) => {
   const draft: AutosaveDraft = {
     id: DRAFT_ID,
     slides: JSON.parse(JSON.stringify(slides)),
     title,
     updatedAt,
+    master: master ? JSON.parse(JSON.stringify(master)) : [],
   }
   await autosaveDb.draft.put(draft)
   lastSavedAt.value = draft.updatedAt
@@ -45,14 +47,14 @@ const writeDraft = async (slides: Slide[], title: string, updatedAt = Date.now()
 
 // Ghi ngay, không debounce — dùng để ghi lại draft sau khi deleteDiscardedDB()
 // đã dọn DB. Giữ nguyên updatedAt gốc để giờ hiển thị không bị đổi.
-export const saveDraftNow = async (slides: Slide[], title: string, updatedAt?: number) => {
+export const saveDraftNow = async (slides: Slide[], title: string, updatedAt?: number, master?: PPTElement[]) => {
   if (saveTimer) {
     clearTimeout(saveTimer)
     saveTimer = null
   }
   pending = null
   try {
-    await writeDraft(slides, title, updatedAt)
+    await writeDraft(slides, title, updatedAt, master)
   }
   catch (err) {
     console.error('[Tự lưu] Không ghi được bản nháp:', err)
@@ -60,8 +62,8 @@ export const saveDraftNow = async (slides: Slide[], title: string, updatedAt?: n
 }
 
 // Tự lưu có debounce ~1s: gom các thay đổi liên tiếp thành một lần ghi.
-export const saveDraft = (slides: Slide[], title: string) => {
-  pending = { slides, title }
+export const saveDraft = (slides: Slide[], title: string, master?: PPTElement[]) => {
+  pending = { slides, title, master }
   if (saveTimer) clearTimeout(saveTimer)
   saveTimer = setTimeout(async () => {
     saveTimer = null
@@ -69,7 +71,7 @@ export const saveDraft = (slides: Slide[], title: string) => {
     pending = null
     if (!data) return
     try {
-      await writeDraft(data.slides, data.title)
+      await writeDraft(data.slides, data.title, undefined, data.master)
     }
     catch (err) {
       console.error('[Tự lưu] Không ghi được bản nháp:', err)

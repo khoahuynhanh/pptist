@@ -469,12 +469,14 @@ export default () => {
     const reader = new FileReader()
     reader.addEventListener('load', () => {
       try {
-        const { title, slides, theme, width, height } = JSON.parse(reader.result as string)
+        const { title, slides, theme, width, height, master } = JSON.parse(reader.result as string)
         const aspectRatio = getAspectRatio(width, height)
+        const masterElements = Array.isArray(master) ? master : []
 
         if (cover) {
           slidesStore.updateSlideIndex(0)
           slidesStore.setSlides(slides, (theme || {}))
+          slidesStore.setMasterElements(masterElements)
           if (title) slidesStore.setTitle(title)
           if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
           if (width && width !== viewportSize) slidesStore.setViewportSize(width)
@@ -482,6 +484,7 @@ export default () => {
         }
         else if (isEmptySlide.value) {
           slidesStore.setSlides(slides, (theme || {}))
+          slidesStore.setMasterElements(masterElements)
           if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
           if (width && width !== viewportSize) slidesStore.setViewportSize(width)
           addHistorySnapshot()
@@ -502,12 +505,14 @@ export default () => {
     const reader = new FileReader()
     reader.addEventListener('load', () => {
       try {
-        const { title, slides, theme, width, height } = JSON.parse(decrypt(reader.result as string))
+        const { title, slides, theme, width, height, master } = JSON.parse(decrypt(reader.result as string))
         const aspectRatio = getAspectRatio(width, height)
+        const masterElements = Array.isArray(master) ? master : []
 
         if (cover) {
           slidesStore.updateSlideIndex(0)
           slidesStore.setSlides(slides, (theme || {}))
+          slidesStore.setMasterElements(masterElements)
           if (title) slidesStore.setTitle(title)
           if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
           if (width && width !== viewportSize) slidesStore.setViewportSize(width)
@@ -515,6 +520,7 @@ export default () => {
         }
         else if (isEmptySlide.value) {
           slidesStore.setSlides(slides, (theme || {}))
+          slidesStore.setMasterElements(masterElements)
           if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
           if (width && width !== viewportSize) slidesStore.setViewportSize(width)
           addHistorySnapshot()

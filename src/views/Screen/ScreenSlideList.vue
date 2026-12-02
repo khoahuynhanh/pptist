@@ -26,6 +26,7 @@
       >
         <ScreenSlide 
           :slide="slide" 
+          :slideIndex="index"
           :scale="scale"
           :animationIndex="animationIndex"
           :turnSlideToId="turnSlideToId"

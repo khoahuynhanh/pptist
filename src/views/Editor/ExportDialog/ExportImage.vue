@@ -8,6 +8,8 @@
           :key="slide.id" 
           :slide="slide" 
           :size="1600" 
+          :slideIndex="slides.indexOf(slide)"
+          showMaster
         />
       </div>
     </div>

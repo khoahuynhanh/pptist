@@ -1,4 +1,4 @@
-import { defineStore } from 'pinia'
+import { defineStore, getActivePinia } from 'pinia'
 import { omit } from 'lodash'
 import type { Slide, SlideTheme, PPTElement, PPTAnimation, SlideTemplate } from '@/types/slides'
 import { detachMovedLineConnections, hasLineConnectionChanges, resolveLineConnections } from '@/utils/element'
@@ -27,6 +27,17 @@ export interface SlidesState {
   viewportSize: number
   viewportRatio: number
   templates: SlideTemplate[]
+  masterElements: PPTElement[]
+}
+
+// Đọc cờ chế độ chỉnh sửa Slide Master qua registry của Pinia thay vì import
+// useMainStore trực tiếp: main.ts đã import useSlidesStore (dùng trong getters),
+// import ngược ở đầu file sẽ tạo import vòng tròn slides <-> main. Đọc qua
+// pinia.state thì không cần import main, action vẫn chạy đồng bộ như cũ,
+// và trả về false an toàn khi main store chưa được khởi tạo.
+const isEditingMaster = (): boolean => {
+  const pinia = getActivePinia()
+  return !!pinia?.state.value.main?.isEditingMaster
 }
 
 export const useSlidesStore = defineStore('slides', {
@@ -53,6 +64,7 @@ export const useSlidesStore = defineStore('slides', {
     slideIndex: 0, // 当前页面索引
     viewportSize: 1000, // 可视区域宽度基数
     viewportRatio: 0.5625, // 可视区域比例，默认16:9
+    masterElements: [], // Slide Master（母版）元素：显示在所有未 ẩn母版的页面之下
     templates: [
       { name: 'Sơn hà ánh đỏ', id: 'template_1', cover: './imgs/template_1.webp', origin: 'Chính thức' },
       { name: 'Nhịp điệu xanh đô thị', id: 'template_2', cover: './imgs/template_2.webp', origin: 'Chính thức' },
@@ -138,6 +150,10 @@ export const useSlidesStore = defineStore('slides', {
     setTemplates(templates: SlideTemplate[]) {
       this.templates = templates
     },
+
+    setMasterElements(elements: PPTElement[]) {
+      this.masterElements = elements
+    },
   
     addSlide(slide: Slide | Slide[]) {
       const slides = Array.isArray(slide) ? slide : [slide]
@@ -152,6 +168,18 @@ export const useSlidesStore = defineStore('slides', {
     },
   
     updateSlide(props: Partial<Slide>, slideId?: string) {
+      // Chế độ master: trường elements thuộc về masterElements, không thuộc slide.
+      // Ghi elements vào master (qua setMasterElements + resolveLineConnections);
+      // các trường còn lại (nếu có) vẫn áp cho slide như cũ.
+      if (isEditingMaster() && props.elements) {
+        this.setMasterElements(resolveLineConnections(props.elements))
+        const { elements: _elements, ...restProps } = props
+        if (Object.keys(restProps).length) {
+          const slideIndex = slideId ? this.slides.findIndex(item => item.id === slideId) : this.slideIndex
+          this.slides[slideIndex] = { ...this.slides[slideIndex], ...restProps }
+        }
+        return
+      }
       const slideIndex = slideId ? this.slides.findIndex(item => item.id === slideId) : this.slideIndex
       const newProps = props.elements ? { ...props, elements: resolveLineConnections(props.elements) } : props
       this.slides[slideIndex] = { ...this.slides[slideIndex], ...newProps }
@@ -201,6 +229,11 @@ export const useSlidesStore = defineStore('slides', {
   
     addElement(element: PPTElement | PPTElement[]) {
       const elements = Array.isArray(element) ? element : [element]
+      if (isEditingMaster()) {
+        const newEls = [...this.masterElements, ...elements]
+        this.masterElements = resolveLineConnections(newEls)
+        return
+      }
       const currentSlideEls = this.slides[this.slideIndex].elements
       const newEls = [...currentSlideEls, ...elements]
       this.slides[this.slideIndex].elements = resolveLineConnections(newEls)
@@ -208,6 +241,11 @@ export const useSlidesStore = defineStore('slides', {
 
     deleteElement(elementId: string | string[]) {
       const elementIdList = Array.isArray(elementId) ? elementId : [elementId]
+      if (isEditingMaster()) {
+        const newEls = this.masterElements.filter(item => !elementIdList.includes(item.id))
+        this.masterElements = resolveLineConnections(newEls)
+        return
+      }
       const currentSlideEls = this.slides[this.slideIndex].elements
       const newEls = currentSlideEls.filter(item => !elementIdList.includes(item.id))
       this.slides[this.slideIndex].elements = resolveLineConnections(newEls)
@@ -216,6 +254,21 @@ export const useSlidesStore = defineStore('slides', {
     updateElement(data: UpdateElementData) {
       const { id, props, slideId } = data
       const elIdList = typeof id === 'string' ? [id] : id
+
+      // Chế độ master: bỏ qua slideId, thao tác trên masterElements.
+      if (isEditingMaster()) {
+        const propNames = Object.keys(props)
+        let connectionsChanged = false
+        const elements = this.masterElements.map(el => {
+          if (!elIdList.includes(el.id)) return el
+          if (hasLineConnectionChanges(el, propNames)) connectionsChanged = true
+          return { ...el, ...props }
+        })
+        const nextElements = 'left' in props || 'top' in props
+          ? detachMovedLineConnections(elements as PPTElement[], this.masterElements) : elements as PPTElement[]
+        this.masterElements = connectionsChanged ? resolveLineConnections(nextElements) : nextElements
+        return
+      }
 
       const slideIndex = slideId ? this.slides.findIndex(item => item.id === slideId) : this.slideIndex
       const slide = this.slides[slideIndex]
@@ -236,6 +289,17 @@ export const useSlidesStore = defineStore('slides', {
       const { id, propName } = data
       const propsNames = typeof propName === 'string' ? [propName] : propName
   
+      if (isEditingMaster()) {
+        let connectionsChanged = false
+        const elements = this.masterElements.map(el => {
+          if (el.id !== id) return el
+          if (hasLineConnectionChanges(el, propsNames)) connectionsChanged = true
+          return omit(el, propsNames)
+        })
+        this.masterElements = connectionsChanged ? resolveLineConnections(elements as PPTElement[]) : elements as PPTElement[]
+        return
+      }
+
       const slideIndex = this.slideIndex
       const slide = this.slides[slideIndex]
       let connectionsChanged = false

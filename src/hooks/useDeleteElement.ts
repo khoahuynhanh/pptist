@@ -1,3 +1,4 @@
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { PPTElement } from '@/types/slides'
@@ -7,7 +8,13 @@ export default () => {
   const mainStore = useMainStore()
   const slidesStore = useSlidesStore()
   const { activeElementIdList, activeGroupElementId } = storeToRefs(mainStore)
-  const { currentSlide } = storeToRefs(slidesStore)
+  const { currentSlide, masterElements } = storeToRefs(slidesStore)
+  const { isEditingMaster } = storeToRefs(mainStore)
+
+  // Nguồn phần tử đang sửa: phần tử master khi ở chế độ master, phần tử của
+  // slide hiện tại khi ở chế độ thường. Ghi lại qua updateSlide (đã rẽ nhánh
+  // sang master khi isEditingMaster).
+  const editingElements = computed(() => isEditingMaster.value ? masterElements.value : currentSlide.value.elements)
 
   const { addHistorySnapshot } = useHistorySnapshot()
 
@@ -18,10 +25,10 @@ export default () => {
 
     let newElementList: PPTElement[] = []
     if (activeGroupElementId.value) {
-      newElementList = currentSlide.value.elements.filter(el => el.id !== activeGroupElementId.value)
+      newElementList = editingElements.value.filter(el => el.id !== activeGroupElementId.value)
     }
     else {
-      newElementList = currentSlide.value.elements.filter(el => !activeElementIdList.value.includes(el.id))
+      newElementList = editingElements.value.filter(el => !activeElementIdList.value.includes(el.id))
     }
 
     mainStore.setActiveElementIdList([])
@@ -31,7 +38,7 @@ export default () => {
 
   // 删除内面内全部元素(无论是否选中)
   const deleteAllElements = () => {
-    if (!currentSlide.value.elements.length) return
+    if (!editingElements.value.length) return
     mainStore.setActiveElementIdList([])
     slidesStore.updateSlide({ elements: [] })
     addHistorySnapshot()

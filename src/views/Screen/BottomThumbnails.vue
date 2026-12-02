@@ -11,7 +11,7 @@
         :key="slide.id"
         @click="turnSlideToIndex(index)"
       >
-        <ThumbnailSlide :slide="slide" :size="100 / viewportRatio" :visible="index < slidesLoadLimit" />
+        <ThumbnailSlide :slide="slide" :size="100 / viewportRatio" :visible="index < slidesLoadLimit" :slideIndex="index" showMaster />
       </div>
     </div>
   </div>

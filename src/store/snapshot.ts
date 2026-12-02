@@ -39,6 +39,7 @@ export const useSnapshotStore = defineStore('snapshot', {
       const newFirstSnapshot = {
         index: slidesStore.slideIndex,
         slides: JSON.parse(JSON.stringify(slidesStore.slides)),
+        master: JSON.parse(JSON.stringify(slidesStore.masterElements)),
       }
       await db.snapshots.add(newFirstSnapshot)
       this.setSnapshotCursor(0)
@@ -51,6 +52,7 @@ export const useSnapshotStore = defineStore('snapshot', {
       const snapshot = {
         index: slidesStore.slideIndex,
         slides: JSON.parse(JSON.stringify(slidesStore.slides)),
+        master: JSON.parse(JSON.stringify(slidesStore.masterElements)),
       }
 
       // 新建等防抖快照与排序快照按调用顺序写入，保留两个操作之间的状态。
@@ -103,11 +105,12 @@ export const useSnapshotStore = defineStore('snapshot', {
       const snapshotCursor = this.snapshotCursor - 1
       const snapshots: Snapshot[] = await db.snapshots.orderBy('id').toArray()
       const snapshot = snapshots[snapshotCursor]
-      const { index, slides } = snapshot
+      const { index, slides, master } = snapshot
   
       const slideIndex = index > slides.length - 1 ? slides.length - 1 : index
   
       slidesStore.setSlides(slides)
+      slidesStore.setMasterElements(master || [])
       slidesStore.updateSlideIndex(slideIndex)
       this.setSnapshotCursor(snapshotCursor)
       mainStore.setActiveElementIdList([])
@@ -122,11 +125,12 @@ export const useSnapshotStore = defineStore('snapshot', {
       const snapshotCursor = this.snapshotCursor + 1
       const snapshots: Snapshot[] = await db.snapshots.orderBy('id').toArray()
       const snapshot = snapshots[snapshotCursor]
-      const { index, slides } = snapshot
+      const { index, slides, master } = snapshot
   
       const slideIndex = index > slides.length - 1 ? slides.length - 1 : index
   
       slidesStore.setSlides(slides)
+      slidesStore.setMasterElements(master || [])
       slidesStore.updateSlideIndex(slideIndex)
       this.setSnapshotCursor(snapshotCursor)
       mainStore.setActiveElementIdList([])

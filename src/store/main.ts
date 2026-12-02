@@ -27,6 +27,7 @@ export interface MainState {
   toolbarState: ToolbarStates
   clipingImageElementId: string
   isScaling: boolean
+  isEditingMaster: boolean
   richTextAttrs: TextAttrs
   tableTextAttrs: TableTextAttrs
   selectedTableCells: string[]
@@ -70,6 +71,7 @@ export const useMainStore = defineStore('main', {
     tableTextAttrs: defaultTableTextAttrs, // 表格文字状态
     selectedTableCells: [], // 选中的表格单元格
     isScaling: false, // 正在进行元素缩放
+    isEditingMaster: false, // 正在编辑 Slide Master（母版），而不是幻灯片当前页
     selectedSlidesIndex: [], // 当前被选中的页面索引集合
     dialogForExport: '', // 导出面板
     databaseId, // 标识当前应用的indexedDB数据库ID
@@ -186,6 +188,10 @@ export const useMainStore = defineStore('main', {
   
     setScalingState(isScaling: boolean) {
       this.isScaling = isScaling
+    },
+
+    setMasterEditState(state: boolean) {
+      this.isEditingMaster = state
     },
     
     updateSelectedSlidesIndex(selectedSlidesIndex: number[]) {

@@ -60,6 +60,7 @@
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; designQADialogVisible = true"><i-icon-park-outline:check-one class="icon" /> Kiểm tra lỗi</PopoverMenuItem>
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="resetSlides(); mainMenuVisible = false"><i-icon-park-outline:refresh class="icon" /> Đặt lại slide</PopoverMenuItem>
+          <PopoverMenuItem class="popover-menu-item" @click="openMasterEdit(); mainMenuVisible = false"><i-icon-park-outline:copy class="icon" /> Slide Master</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; newDeckConfirmVisible = true"><i-icon-park-outline:plus class="icon" /> Bài mới</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="openMarkupPanel(); mainMenuVisible = false"><i-icon-park-outline:mark class="icon" /> Gắn nhãn loại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; hotkeyDrawerVisible = true"><i-icon-park-outline:command class="icon" /> Thao tác nhanh</PopoverMenuItem>
@@ -226,6 +227,12 @@ const openMarkupPanel = () => {
 
 const openAIPPTDialog = () => {
   mainStore.setAIPPTDialogState(true)
+}
+
+// Mở chế độ sửa Slide Master: xóa lựa chọn hiện tại rồi bật cờ
+const openMasterEdit = () => {
+  mainStore.setActiveElementIdList([])
+  mainStore.setMasterEditState(true)
 }
 
 // "Đã lưu HH:MM" — cập nhật mỗi lần tự lưu xong (kể cả lúc vừa khôi phục draft).

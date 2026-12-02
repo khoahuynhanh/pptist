@@ -126,6 +126,11 @@
       <div class="canvas-size">Kích thước khung vẽ:{{  viewportSize  }} × {{ toFixed(viewportSize * viewportRatio) }}</div>
     </div>
 
+    <div class="row" v-if="hasMaster">
+      <div style="width: 70%;">Ẩn phần tử master ở slide này</div>
+      <Switch :value="!!currentSlide.hideMaster" @update:value="value => updateHideMaster(value)" />
+    </div>
+
     <Divider />
 
     <div class="title">
@@ -363,6 +368,7 @@ import FileInput from '@/components/FileInput.vue'
 import ColorPicker from '@/components/ColorPicker/index.vue'
 import Divider from '@/components/Divider.vue'
 import Slider from '@/components/Slider.vue'
+import Switch from '@/components/Switch.vue'
 import Button from '@/components/Button.vue'
 import Select from '@/components/Select.vue'
 import Popover from '@/components/Popover.vue'
@@ -372,7 +378,7 @@ import Modal from '@/components/Modal.vue'
 import GradientBar from '@/components/GradientBar.vue'
 
 const slidesStore = useSlidesStore()
-const { slides, currentSlide, slideIndex, viewportRatio, viewportSize, theme } = storeToRefs(slidesStore)
+const { slides, currentSlide, slideIndex, viewportRatio, viewportSize, theme, masterElements } = storeToRefs(slidesStore)
 
 const moreThemeConfigsVisible = ref(false)
 const themeStylesExtractVisible = ref(false)
@@ -398,6 +404,13 @@ const {
   applyThemeToAllSlides,
   applyFontToAllSlides,
 } = useSlideTheme()
+
+// Chỉ hiện công tắc ẩn master khi deck đang có phần tử master
+const hasMaster = computed(() => masterElements.value.length > 0)
+const updateHideMaster = (value: boolean) => {
+  slidesStore.updateSlide({ hideMaster: value })
+  addHistorySnapshot()
+}
 
 watch(slideIndex, () => {
   currentGradientIndex.value = 0

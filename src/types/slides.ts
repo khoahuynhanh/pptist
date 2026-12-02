@@ -796,6 +796,8 @@ export type SlideType = 'cover' | 'contents' | 'transition' | 'content' | 'end'
  * turningMode?: 翻页方式
  * 
  * slideType?: 页面类型
+ * 
+ * hideMaster?: Ẩn các phần tử Slide Master trên trang này
  */
 export interface Slide {
   id: string
@@ -807,6 +809,7 @@ export interface Slide {
   turningMode?: TurningMode
   sectionTag?: SectionTag
   type?: SlideType
+  hideMaster?: boolean
 }
 
 /**

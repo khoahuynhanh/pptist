@@ -9,7 +9,13 @@ export default () => {
   const mainStore = useMainStore()
   const slidesStore = useSlidesStore()
   const { activeElementIdList, activeElementList, handleElementId } = storeToRefs(mainStore)
-  const { currentSlide } = storeToRefs(slidesStore)
+  const { currentSlide, masterElements } = storeToRefs(slidesStore)
+  const { isEditingMaster } = storeToRefs(mainStore)
+
+  // Nguồn phần tử đang sửa: phần tử master khi ở chế độ master, phần tử của
+  // slide hiện tại khi ở chế độ thường. Ghi lại qua updateSlide (đã rẽ nhánh
+  // sang master khi isEditingMaster).
+  const editingElements = computed(() => isEditingMaster.value ? masterElements.value : currentSlide.value.elements)
 
   const { addHistorySnapshot } = useHistorySnapshot()
 
@@ -33,7 +39,7 @@ export default () => {
     if (!activeElementList.value.length) return
 
     // 生成一个新元素列表进行后续操作
-    let newElementList: PPTElement[] = JSON.parse(JSON.stringify(currentSlide.value.elements))
+    let newElementList: PPTElement[] = JSON.parse(JSON.stringify(editingElements.value))
 
     // 生成分组ID
     const groupId = nanoid(10)
@@ -69,7 +75,7 @@ export default () => {
     const hasElementInGroup = activeElementList.value.some(item => item.groupId)
     if (!hasElementInGroup) return
     
-    const newElementList: PPTElement[] = JSON.parse(JSON.stringify(currentSlide.value.elements))
+    const newElementList: PPTElement[] = JSON.parse(JSON.stringify(editingElements.value))
     for (const element of newElementList) {
       if (activeElementIdList.value.includes(element.id) && element.groupId) delete element.groupId
     }

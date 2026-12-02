@@ -125,6 +125,7 @@ onMounted(() => {
 }
 .catalogs {
   width: 175px;
+  flex-shrink: 0;
   margin-right: 10px;
   padding-right: 10px;
   border-right: 1px solid $borderColor;
@@ -155,6 +156,8 @@ onMounted(() => {
 .content {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .header {
   display: flex;
@@ -203,6 +206,7 @@ onMounted(() => {
 }
 .list {
   width: 100%;
+  min-width: 0;
   padding: 2px;
   margin-right: -10px;
   padding-right: 10px;

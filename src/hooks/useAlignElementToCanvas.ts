@@ -1,3 +1,4 @@
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { PPTElement } from '@/types/slides'
@@ -8,7 +9,13 @@ import useHistorySnapshot from './useHistorySnapshot'
 export default () => {
   const slidesStore = useSlidesStore()
   const { activeElementIdList, activeElementList } = storeToRefs(useMainStore())
-  const { currentSlide, viewportRatio, viewportSize } = storeToRefs(slidesStore)
+  const { currentSlide, masterElements, viewportRatio, viewportSize } = storeToRefs(slidesStore)
+  const { isEditingMaster } = storeToRefs(useMainStore())
+
+  // Nguồn phần tử đang sửa: phần tử master khi ở chế độ master, phần tử của
+  // slide hiện tại khi ở chế độ thường. Ghi lại qua updateSlide (đã rẽ nhánh
+  // sang master khi isEditingMaster).
+  const editingElements = computed(() => isEditingMaster.value ? masterElements.value : currentSlide.value.elements)
 
   const { addHistorySnapshot } = useHistorySnapshot()
 
@@ -21,7 +28,7 @@ export default () => {
     const viewportHeight = viewportSize.value * viewportRatio.value
     const { minX, maxX, minY, maxY } = getElementListRange(activeElementList.value)
   
-    const newElementList: PPTElement[] = JSON.parse(JSON.stringify(currentSlide.value.elements))
+    const newElementList: PPTElement[] = JSON.parse(JSON.stringify(editingElements.value))
     for (const element of newElementList) {
       if (!activeElementIdList.value.includes(element.id)) continue
       
@@ -70,7 +77,7 @@ export default () => {
       }
     }
 
-    slidesStore.updateSlide({ elements: detachMovedLineConnections(newElementList, currentSlide.value.elements) })
+    slidesStore.updateSlide({ elements: detachMovedLineConnections(newElementList, editingElements.value) })
     addHistorySnapshot()
   }
 

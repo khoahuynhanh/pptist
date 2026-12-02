@@ -1,3 +1,4 @@
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { PPTElement } from '@/types/slides'
@@ -8,7 +9,13 @@ import { detachMovedLineConnections } from '@/utils/element'
 export default () => {
   const slidesStore = useSlidesStore()
   const { activeElementIdList, activeGroupElementId } = storeToRefs(useMainStore())
-  const { currentSlide } = storeToRefs(slidesStore)
+  const { currentSlide, masterElements } = storeToRefs(slidesStore)
+  const { isEditingMaster } = storeToRefs(useMainStore())
+
+  // Nguồn phần tử đang sửa: phần tử master khi ở chế độ master, phần tử của
+  // slide hiện tại khi ở chế độ thường. Ghi lại qua updateSlide (đã rẽ nhánh
+  // sang master khi isEditingMaster).
+  const editingElements = computed(() => isEditingMaster.value ? masterElements.value : currentSlide.value.elements)
 
   const { addHistorySnapshot } = useHistorySnapshot()
 
@@ -42,17 +49,17 @@ export default () => {
     }
 
     if (activeGroupElementId.value) {
-      newElementList = currentSlide.value.elements.map(el => {
+      newElementList = editingElements.value.map(el => {
         return activeGroupElementId.value === el.id ? move(el) : el
       })
     }
     else {
-      newElementList = currentSlide.value.elements.map(el => {
+      newElementList = editingElements.value.map(el => {
         return activeElementIdList.value.includes(el.id) ? move(el) : el
       })
     }
 
-    slidesStore.updateSlide({ elements: detachMovedLineConnections(newElementList, currentSlide.value.elements) })
+    slidesStore.updateSlide({ elements: detachMovedLineConnections(newElementList, editingElements.value) })
     addHistorySnapshot()
   }
 

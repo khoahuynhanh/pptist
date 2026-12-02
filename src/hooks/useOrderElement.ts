@@ -1,12 +1,19 @@
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useSlidesStore } from '@/store'
+import { useMainStore, useSlidesStore } from '@/store'
 import type { PPTElement } from '@/types/slides'
 import { ElementOrderCommands } from '@/types/edit'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 export default () => {
   const slidesStore = useSlidesStore()
-  const { currentSlide } = storeToRefs(slidesStore)
+  const { currentSlide, masterElements } = storeToRefs(slidesStore)
+  const { isEditingMaster } = storeToRefs(useMainStore())
+
+  // Nguồn phần tử đang sửa: phần tử master khi ở chế độ master, phần tử của
+  // slide hiện tại khi ở chế độ thường. Ghi lại qua updateSlide (đã rẽ nhánh
+  // sang master khi isEditingMaster).
+  const editingElements = computed(() => isEditingMaster.value ? masterElements.value : currentSlide.value.elements)
 
   const { addHistorySnapshot } = useHistorySnapshot()
 
@@ -195,10 +202,10 @@ export default () => {
   const orderElement = (element: PPTElement, command: ElementOrderCommands) => {
     let newElementList
     
-    if (command === ElementOrderCommands.UP) newElementList = moveUpElement(currentSlide.value.elements, element)
-    else if (command === ElementOrderCommands.DOWN) newElementList = moveDownElement(currentSlide.value.elements, element)
-    else if (command === ElementOrderCommands.TOP) newElementList = moveTopElement(currentSlide.value.elements, element)
-    else if (command === ElementOrderCommands.BOTTOM) newElementList = moveBottomElement(currentSlide.value.elements, element)
+    if (command === ElementOrderCommands.UP) newElementList = moveUpElement(editingElements.value, element)
+    else if (command === ElementOrderCommands.DOWN) newElementList = moveDownElement(editingElements.value, element)
+    else if (command === ElementOrderCommands.TOP) newElementList = moveTopElement(editingElements.value, element)
+    else if (command === ElementOrderCommands.BOTTOM) newElementList = moveBottomElement(editingElements.value, element)
 
     if (!newElementList) return
 

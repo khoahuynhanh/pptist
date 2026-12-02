@@ -37,7 +37,13 @@ interface LastPos {
 export default () => {
   const slidesStore = useSlidesStore()
   const { activeElementIdList, activeElementList } = storeToRefs(useMainStore())
-  const { currentSlide } = storeToRefs(slidesStore)
+  const { currentSlide, masterElements } = storeToRefs(slidesStore)
+  const { isEditingMaster } = storeToRefs(useMainStore())
+
+  // Nguồn phần tử đang sửa: phần tử master khi ở chế độ master, phần tử của
+  // slide hiện tại khi ở chế độ thường. Ghi lại qua updateSlide (đã rẽ nhánh
+  // sang master khi isEditingMaster).
+  const editingElements = computed(() => isEditingMaster.value ? masterElements.value : currentSlide.value.elements)
 
   const { addHistorySnapshot } = useHistorySnapshot()
 
@@ -57,7 +63,7 @@ export default () => {
   const uniformHorizontalDisplay = () => {
     const { minX, maxX } = getElementListRange(activeElementList.value)
     const copyOfActiveElementList: PPTElement[] = JSON.parse(JSON.stringify(activeElementList.value))
-    const newElementList: PPTElement[] = JSON.parse(JSON.stringify(currentSlide.value.elements))
+    const newElementList: PPTElement[] = JSON.parse(JSON.stringify(editingElements.value))
 
     // 分别获取普通元素和组合元素集合，并记录下每一项的范围
     const singleElemetList: ElementItem[] = []
@@ -154,7 +160,7 @@ export default () => {
       }
     }
 
-    slidesStore.updateSlide({ elements: detachMovedLineConnections(newElementList, currentSlide.value.elements) })
+    slidesStore.updateSlide({ elements: detachMovedLineConnections(newElementList, editingElements.value) })
     addHistorySnapshot()
   }
 
@@ -162,7 +168,7 @@ export default () => {
   const uniformVerticalDisplay = () => {
     const { minY, maxY } = getElementListRange(activeElementList.value)
     const copyOfActiveElementList: PPTElement[] = JSON.parse(JSON.stringify(activeElementList.value))
-    const newElementList: PPTElement[] = JSON.parse(JSON.stringify(currentSlide.value.elements))
+    const newElementList: PPTElement[] = JSON.parse(JSON.stringify(editingElements.value))
 
     const singleElemetList: ElementItem[] = []
     let groupList: GroupItem[] = []
@@ -249,7 +255,7 @@ export default () => {
       }
     }
 
-    slidesStore.updateSlide({ elements: detachMovedLineConnections(newElementList, currentSlide.value.elements) })
+    slidesStore.updateSlide({ elements: detachMovedLineConnections(newElementList, editingElements.value) })
     addHistorySnapshot()
   }
 

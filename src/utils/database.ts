@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { databaseId } from '@/store/main'
-import type { Slide } from '@/types/slides'
+import type { PPTElement, Slide } from '@/types/slides'
 import { LOCALSTORAGE_KEY_DISCARDED_DB } from '@/configs/storage'
 
 export interface writingBoardImg {
@@ -12,6 +12,7 @@ export interface Snapshot {
   id: number
   index: number
   slides: Slide[]
+  master?: PPTElement[]
 }
 
 const databaseNamePrefix = 'PPTist'

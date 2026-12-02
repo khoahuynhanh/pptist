@@ -8,6 +8,7 @@ import { useSlidesStore } from '@/store'
 import { CLIPPATHS, ClipPathTypes } from '@/configs/imageClip'
 import type { PPTElementOutline, PPTElementShadow, PPTElementLink, Slide } from '@/types/slides'
 import { getElementRange, getLineElementPath, getTableSubThemeColor } from '@/utils/element'
+import { resolveMasterElements } from '@/utils/master'
 import { type AST, toAST } from '@/utils/htmlParser'
 import { type SvgPoints, toPoints } from '@/utils/svgPathParser'
 import { encrypt } from '@/utils/crypto'
@@ -127,6 +128,7 @@ export default () => {
       width: viewportSize.value,
       height: viewportSize.value * viewportRatio.value,
       theme: theme.value,
+      master: slidesStore.masterElements,
       slides: _slides,
     }
     const blob = new Blob([encrypt(JSON.stringify(json))], { type: '' })
@@ -140,6 +142,7 @@ export default () => {
       width: viewportSize.value,
       height: viewportSize.value * viewportRatio.value,
       theme: theme.value,
+      master: slidesStore.masterElements,
       slides: slides.value,
     }
     const blob = new Blob([JSON.stringify(json)], { type: '' })
@@ -496,7 +499,7 @@ export default () => {
       })
     }
 
-    for (const slide of _slides) {
+    for (const [i, slide] of _slides.entries()) {
       const pptxSlide = pptx.addSlide()
 
       if (slide.background) {
@@ -542,9 +545,13 @@ export default () => {
         pptxSlide.addNotes(text.join('\n'))
       }
 
-      if (!slide.elements) continue
+      // Slide Master: xuất phần tử master (đã thay token theo số trang)
+      // TRƯỚC phần tử của slide, trừ khi slide đó ẩn master.
+      const resolvedMaster = slide.hideMaster ? [] : resolveMasterElements(slidesStore.masterElements, i, _slides.length)
+      const allElements = [...resolvedMaster, ...(slide.elements || [])]
+      if (!allElements.length) continue
 
-      for (const el of slide.elements) {
+      for (const el of allElements) {
         if (el.type === 'text') {
           const textProps = formatHTML(el.content)
           const inset = el.inset || [10, 10, 10, 10]

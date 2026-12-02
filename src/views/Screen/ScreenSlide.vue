@@ -8,6 +8,12 @@
     }"
   >
     <div class="background" :style="{ ...backgroundStyle }"></div>
+    <ThumbnailElement
+      v-for="(element, index) in resolvedMasterElements"
+      :key="'master-' + element.id"
+      :elementInfo="element"
+      :elementIndex="index + 1"
+    />
     <ScreenElement
       v-for="(element, index) in slide.elements"
       :key="element.id"
@@ -26,9 +32,11 @@ import { storeToRefs } from 'pinia'
 import { useSlidesStore } from '@/store'
 import type { Slide } from '@/types/slides'
 import { injectKeySlideId } from '@/types/injectKey'
+import { resolveMasterElements } from '@/utils/master'
 import useSlideBackgroundStyle from '@/hooks/useSlideBackgroundStyle'
 
 import ScreenElement from './ScreenElement.vue'
+import ThumbnailElement from '@/views/components/ThumbnailSlide/ThumbnailElement.vue'
 
 const props = defineProps<{
   slide: Slide
@@ -36,12 +44,20 @@ const props = defineProps<{
   animationIndex: number
   turnSlideToId: (id: string) => void
   manualExitFullscreen: () => void
+  slideIndex?: number
 }>()
 
-const { viewportRatio, viewportSize } = storeToRefs(useSlidesStore())
+const { viewportRatio, viewportSize, masterElements, slides } = storeToRefs(useSlidesStore())
 
 const background = computed(() => props.slide.background)
 const { backgroundStyle } = useSlideBackgroundStyle(background)
+
+// Lớp master chỉ đọc dưới nội dung slide khi trình chiếu, tôn trọng hideMaster
+const resolvedMasterElements = computed(() => {
+  if (props.slideIndex === undefined) return []
+  if (props.slide.hideMaster || !masterElements.value.length) return []
+  return resolveMasterElements(masterElements.value, props.slideIndex, slides.value.length)
+})
 
 const slideId = computed(() => props.slide.id)
 provide(injectKeySlideId, slideId)
