@@ -193,7 +193,10 @@ export default () => {
     if (ctrlOrMetaKeyActive && key === KEYS.Z) {
       if (disableHotkeys.value) return
       e.preventDefault()
-      undo()
+      // Ctrl+Shift+Z = làm lại (redo); Ctrl+Z = hoàn tác (undo).
+      // Trước đây không phân biệt Shift nên Ctrl+Shift+Z lại chạy undo.
+      if (shiftKey) redo()
+      else undo()
     }
     if (ctrlOrMetaKeyActive && key === KEYS.Y) {
       if (disableHotkeys.value) return
