@@ -1,6 +1,10 @@
 <template>
   <div class="templates">
     <div class="catalogs">
+      <div class="catalog"
+        :class="{ 'active': activeCatalog === 'drive' }"
+        @click="changeCatalog('drive')"
+      >Từ Google Drive</div>
       <div class="catalog" 
         :class="{ 'active': activeCatalog === item.id }" 
         v-for="item in templates" 
@@ -9,6 +13,8 @@
       >{{ item.name }}</div>
     </div>
     <div class="content" v-loading="{ state: loading, text: 'Đang tải...' }">
+      <DriveTemplates v-if="activeCatalog === 'drive'" />
+      <template v-else>
       <div class="header">
         <div class="types">
           <div class="type" 
@@ -34,6 +40,7 @@
           </div>
         </template>
       </div>
+      </template>
     </div>
   </div>
 </template>
@@ -47,6 +54,7 @@ import api from '@/services'
 
 import ThumbnailSlide from '@/views/components/ThumbnailSlide/index.vue'
 import Button from '@/components/Button.vue'
+import DriveTemplates from './DriveTemplates.vue'
 
 const emit = defineEmits<{
   (event: 'select', payload: Slide): void
@@ -84,8 +92,12 @@ const insertTemplates = ({ slides, theme }: { slides: Slide[], theme: Partial<Sl
 }
 
 const changeCatalog = (id: string) => {
-  loading.value = true
   activeCatalog.value = id
+  if (id === 'drive') {
+    loading.value = false
+    return
+  }
+  loading.value = true
   api.getMockData(activeCatalog.value).then(ret => {
     slides.value = ret.slides
     if (ret.theme) theme.value = ret.theme

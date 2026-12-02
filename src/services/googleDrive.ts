@@ -1,0 +1,389 @@
+// Mẫu từ Google Drive: đăng nhập bằng Google Identity Services (GIS) rồi
+// liệt kê / tải file .pptx trong thư mục mẫu trên Drive.
+// Chỉ xin quyền ĐỌC Drive (drive.readonly). Access token chỉ giữ trong bộ nhớ,
+// hết hạn thì xin lại khi user thao tác tiếp — không dùng refresh token.
+// Client ID là định danh công khai của OAuth client "PPT Workflow" nên ghi sẵn
+// trong code được; không có secret nào khác.
+
+export interface DriveTemplateFile {
+  id: string
+  name: string
+  mimeType: string
+  modifiedTime: string
+}
+
+export interface DriveFolderTemplates {
+  folderName: string
+  files: DriveTemplateFile[]
+}
+
+export const DEFAULT_TEMPLATE_FOLDER_ID = '1rlhH1bkxC7ZbvfpUFCGl5i1yni0barhm'
+
+const GOOGLE_CLIENT_ID_DEFAULT = '275489509262-ujiomnu8fd2ci6oerj4bb81bj24rfb3o.apps.googleusercontent.com'
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly'
+const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3'
+const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client'
+
+const LS_CLIENT_ID = 'pptist_drive_client_id'
+const LS_FOLDER_ID = 'pptist_drive_folder_id'
+const LS_ACCOUNT_HINT = 'pptist_drive_account_hint'
+
+const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+
+interface TokenResponse {
+  access_token?: string
+  expires_in?: number | string
+  error?: string
+  error_description?: string
+}
+
+interface TokenError {
+  type?: string
+  message?: string
+}
+
+interface TokenClient {
+  requestAccessToken: (options?: { prompt?: string; hint?: string }) => void
+}
+
+interface GoogleOAuth2 {
+  initTokenClient: (config: {
+    client_id: string
+    scope: string
+    callback: (resp: TokenResponse) => void
+    error_callback: (err: TokenError) => void
+  }) => TokenClient
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        oauth2?: GoogleOAuth2
+      }
+    }
+  }
+}
+
+export class DriveError extends Error {
+  code: string
+  constructor(message: string, code = '') {
+    super(message)
+    this.name = 'DriveError'
+    this.code = code
+  }
+}
+
+function lsGet(key: string): string {
+  try {
+    return window.localStorage.getItem(key) || ''
+  }
+  catch {
+    return ''
+  }
+}
+
+function lsSet(key: string, value: string) {
+  try {
+    if (value) window.localStorage.setItem(key, value)
+    else window.localStorage.removeItem(key)
+  }
+  catch {
+    // Bộ nhớ trình duyệt không ghi được thì bỏ qua, lần sau nhập lại.
+  }
+}
+
+export function getDriveClientId(): string {
+  return lsGet(LS_CLIENT_ID) || GOOGLE_CLIENT_ID_DEFAULT
+}
+
+export function saveDriveClientId(id: string) {
+  lsSet(LS_CLIENT_ID, id.trim())
+}
+
+export function getTemplateFolderId(): string {
+  return lsGet(LS_FOLDER_ID) || DEFAULT_TEMPLATE_FOLDER_ID
+}
+
+export function saveTemplateFolderId(id: string) {
+  lsSet(LS_FOLDER_ID, id.trim())
+}
+
+export function getConnectedAccountEmail(): string {
+  return lsGet(LS_ACCOUNT_HINT)
+}
+
+export function clearDriveConnection() {
+  accessToken = ''
+  tokenExpiresAt = 0
+  lsSet(LS_ACCOUNT_HINT, '')
+}
+
+let accessToken = ''
+let tokenExpiresAt = 0
+let tokenClient: TokenClient | null = null
+let tokenClientFor = ''
+
+function tokenValid(): boolean {
+  return !!accessToken && tokenExpiresAt > Date.now() + 30000
+}
+
+export function hasDriveToken(): boolean {
+  return tokenValid()
+}
+
+let gisPromise: Promise<boolean> | null = null
+
+// Nạp thư viện GIS nếu trang chưa có (thẻ script trong index.html nạp sẵn,
+// đây là đường dự phòng khi tải lần đầu thất bại).
+function ensureGis(): Promise<boolean> {
+  if (window.google?.accounts?.oauth2) return Promise.resolve(true)
+  if (gisPromise) return gisPromise
+  gisPromise = new Promise<boolean>(resolve => {
+    const script = document.createElement('script')
+    script.src = GIS_SCRIPT_URL
+    script.async = true
+    script.defer = true
+    const timer = window.setTimeout(() => {
+      gisPromise = null
+      resolve(false)
+    }, 12000)
+    script.onload = () => {
+      window.clearTimeout(timer)
+      const ok = !!window.google?.accounts?.oauth2
+      if (!ok) gisPromise = null
+      resolve(ok)
+    }
+    script.onerror = () => {
+      window.clearTimeout(timer)
+      gisPromise = null
+      resolve(false)
+    }
+    document.head.appendChild(script)
+  })
+  return gisPromise
+}
+
+interface PendingToken {
+  promise: Promise<string>
+  resolve: (token: string) => void
+  reject: (err: Error) => void
+  timer: number | null
+}
+
+let pendingToken: PendingToken | null = null
+
+function settleToken(err: Error | null, token = '') {
+  const p = pendingToken
+  if (!p) return
+  pendingToken = null
+  if (p.timer !== null) window.clearTimeout(p.timer)
+  if (err) p.reject(err)
+  else p.resolve(token)
+}
+
+function gisErrorToMessage(err: TokenError): DriveError {
+  const type = err?.type || ''
+  if (type === 'popup_failed_to_open') {
+    return new DriveError('Trình duyệt đã chặn cửa sổ đăng nhập Google. Hãy cho phép cửa sổ bật lên (popup) cho trang này rồi thử lại.', 'popupblocked')
+  }
+  if (type === 'popup_closed') {
+    return new DriveError('Cửa sổ đăng nhập Google đã bị đóng trước khi cấp quyền xong. Bấm “Kết nối Google Drive” rồi chọn đúng tài khoản và bấm cho phép.', 'popupclosed')
+  }
+  if (type === 'access_denied') {
+    return new DriveError('Bạn đã từ chối cấp quyền truy cập Drive. Cần cho phép quyền chỉ đọc Drive thì app mới lấy được mẫu.', 'accessdenied')
+  }
+  return new DriveError('Cấp quyền Google thất bại: ' + (err?.message || 'lỗi không xác định từ Google Identity Services') + '.', 'authfail')
+}
+
+async function requestToken(interactive: boolean) {
+  try {
+    const ok = await ensureGis()
+    if (!ok) throw new DriveError('Chưa tải được thư viện Google Identity Services (cần kết nối mạng).', 'gisload')
+    const clientId = getDriveClientId()
+    if (!clientId) throw new DriveError('Chưa nhập Google OAuth Client ID.', 'noclientid')
+    const oauth2 = window.google?.accounts?.oauth2
+    if (!oauth2) throw new DriveError('Chưa tải được thư viện Google Identity Services (cần kết nối mạng).', 'gisload')
+
+    if (!tokenClient || tokenClientFor !== clientId) {
+      tokenClientFor = clientId
+      tokenClient = oauth2.initTokenClient({
+        client_id: clientId,
+        scope: DRIVE_SCOPE,
+        callback: resp => {
+          if (resp && resp.access_token) {
+            accessToken = resp.access_token
+            tokenExpiresAt = Date.now() + (Number(resp.expires_in) || 3600) * 1000
+            settleToken(null, accessToken)
+            void rememberAccountHint()
+          }
+          else {
+            settleToken(new DriveError('Google không cấp được quyền truy cập Drive' + (resp?.error ? ' — Google báo lỗi: ' + resp.error : '') + '. Kiểm tra lại Client ID và quyền của tài khoản.', 'authfail'))
+          }
+        },
+        error_callback: err => settleToken(gisErrorToMessage(err)),
+      })
+    }
+
+    if (pendingToken) {
+      pendingToken.timer = window.setTimeout(() => {
+        settleToken(new DriveError(interactive
+          ? 'Quá 2 phút mà Google chưa cấp quyền xong — cửa sổ đăng nhập có thể đã bị chặn popup hoặc chưa hoàn tất.'
+          : 'Xin lại quyền Google im lặng quá thời gian chờ — phiên đăng nhập Google có thể đã hết.', 'authtimeout'))
+      }, interactive ? 120000 : 20000)
+    }
+
+    const opts: { prompt?: string; hint?: string } = { prompt: interactive ? '' : 'none' }
+    const hint = lsGet(LS_ACCOUNT_HINT)
+    if (hint) opts.hint = hint
+    tokenClient.requestAccessToken(opts)
+  }
+  catch (e) {
+    settleToken(e instanceof Error ? e : new DriveError('Cấp quyền Google thất bại.', 'authfail'))
+  }
+}
+
+function getAccessToken(interactive: boolean): Promise<string> {
+  if (pendingToken) return pendingToken.promise
+  let resolveFn!: (token: string) => void
+  let rejectFn!: (err: Error) => void
+  const promise = new Promise<string>((resolve, reject) => {
+    resolveFn = resolve
+    rejectFn = reject
+  })
+  pendingToken = { promise, resolve: resolveFn, reject: rejectFn, timer: null }
+  void requestToken(interactive)
+  return promise
+}
+
+// Đảm bảo có token còn hạn: thử xin im lặng trước, thất bại mới mở popup
+// (chỉ khi interactive = true).
+export async function ensureDriveAuth(interactive: boolean): Promise<boolean> {
+  if (tokenValid()) return true
+  try {
+    await getAccessToken(false)
+  }
+  catch {
+    // Im lặng không lấy lại được token thì xuống đường tương tác bên dưới.
+  }
+  if (tokenValid()) return true
+  if (interactive) {
+    await getAccessToken(true)
+    return tokenValid()
+  }
+  return tokenValid()
+}
+
+let hintFetching = false
+
+// Lấy email tài khoản vừa cấp quyền (qua Drive API about) để lần xin token sau
+// truyền hint cho Google: có hint thì Google bỏ qua bảng chọn tài khoản.
+function rememberAccountHint(): Promise<void> {
+  if (hintFetching || !accessToken) return Promise.resolve()
+  hintFetching = true
+  return fetch(`${DRIVE_API_BASE}/about?fields=user`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
+    .then(res => (res.ok ? res.json() as Promise<{ user?: { emailAddress?: string } }> : null))
+    .then(data => {
+      hintFetching = false
+      const email = data?.user?.emailAddress?.trim() || ''
+      if (email) lsSet(LS_ACCOUNT_HINT, email)
+    })
+    .catch(() => {
+      hintFetching = false
+    })
+}
+
+async function driveFetchJson(path: string, timeoutMs = 20000): Promise<any> {
+  await ensureDriveAuth(true)
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const res = await fetch(`${DRIVE_API_BASE}/${path}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal,
+    })
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`
+      try {
+        const data = await res.json() as { error?: { message?: string } }
+        if (data?.error?.message) msg = data.error.message
+      }
+      catch {
+        // Giữ nguyên mã lỗi HTTP.
+      }
+      if (res.status === 401) {
+        accessToken = ''
+        tokenExpiresAt = 0
+        throw new DriveError('Phiên đăng nhập Google đã hết hạn. Hãy bấm “Ngắt kết nối” rồi kết nối lại.', 'expired')
+      }
+      if (res.status === 403) throw new DriveError('Tài khoản này không có quyền xem thư mục mẫu. Kiểm tra lại ID thư mục hoặc quyền chia sẻ. (Google báo: ' + msg + ')', 'forbidden')
+      if (res.status === 404) throw new DriveError('Không tìm thấy thư mục mẫu (sai ID hoặc thư mục đã bị xóa).', 'notfound')
+      throw new DriveError('Google Drive báo lỗi: ' + msg, 'driveapi')
+    }
+    return await res.json()
+  }
+  catch (e) {
+    if (e instanceof DriveError) throw e
+    if ((e as Error)?.name === 'AbortError') throw new DriveError('Google Drive không phản hồi trong ' + Math.round(timeoutMs / 1000) + ' giây (quá thời gian chờ).', 'timeout')
+    throw new DriveError('Không gọi được Google Drive. Kiểm tra mạng rồi thử lại.', 'network')
+  }
+  finally {
+    window.clearTimeout(timer)
+  }
+}
+
+// Liệt kê file .pptx trong thư mục mẫu (kèm tên thư mục để hiển thị).
+export async function listTemplateFiles(folderId: string): Promise<DriveFolderTemplates> {
+  const folder = await driveFetchJson(`files/${encodeURIComponent(folderId)}?fields=${encodeURIComponent('id,name')}`) as { id?: string; name?: string }
+  const files: DriveTemplateFile[] = []
+  let pageToken = ''
+  do {
+    const q = `'${folderId}' in parents and trashed = false and mimeType = '${PPTX_MIME}'`
+    const url = `files?q=${encodeURIComponent(q)}&pageSize=100&orderBy=${encodeURIComponent('name')}&fields=${encodeURIComponent('files(id,name,mimeType,modifiedTime),nextPageToken')}` + (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '')
+    const data = await driveFetchJson(url) as { files?: DriveTemplateFile[]; nextPageToken?: string }
+    for (const f of data.files || []) {
+      if (f && f.id) {
+        files.push({
+          id: String(f.id),
+          name: String(f.name || ''),
+          mimeType: String(f.mimeType || ''),
+          modifiedTime: String(f.modifiedTime || ''),
+        })
+      }
+    }
+    pageToken = data.nextPageToken || ''
+  } while (pageToken)
+  return { folderName: folder?.name || 'Thư mục Drive', files }
+}
+
+// Tải nội dung 1 file mẫu (files.get alt=media), giới hạn chờ 60 giây.
+export async function downloadTemplateFile(fileId: string): Promise<Blob> {
+  await ensureDriveAuth(true)
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 60000)
+  try {
+    const res = await fetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}?alt=media`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal,
+    })
+    if (!res.ok) {
+      if (res.status === 401) {
+        accessToken = ''
+        tokenExpiresAt = 0
+        throw new DriveError('Phiên đăng nhập Google đã hết hạn. Hãy bấm “Ngắt kết nối” rồi kết nối lại.', 'expired')
+      }
+      throw new DriveError(`Tải file từ Drive báo lỗi: HTTP ${res.status}.`, 'download')
+    }
+    return await res.blob()
+  }
+  catch (e) {
+    if (e instanceof DriveError) throw e
+    if ((e as Error)?.name === 'AbortError') throw new DriveError('Tải file từ Drive quá 60 giây nên đã dừng (quá thời gian chờ).', 'timeout')
+    throw new DriveError('Không gọi được Google Drive khi tải file. Kiểm tra mạng rồi thử lại.', 'network')
+  }
+  finally {
+    window.clearTimeout(timer)
+  }
+}
