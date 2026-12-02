@@ -10,7 +10,7 @@
       display: 'flex',
       flexDirection: 'column',
     }"
-    title="Thư viện ảnh (từ pexels.com)" 
+    title="Thư viện ảnh (từ Openverse)" 
     @close="close()"
   >
     <div class="container" v-loading="{ state: loading, text: 'Đang tải...' }">
@@ -113,7 +113,7 @@ const close = () => {
 }
 
 onMounted(() => {
-  search('风景')
+  search('phong cảnh')
 })
 
 const search = (q?: string) => {  
@@ -153,7 +153,7 @@ const loadMore = () => {
   page.value += 1
 
   api.searchImage({
-    query: searchWord.value || '风景',
+    query: searchWord.value || 'phong cảnh',
     per_page: perPage.value,
     page: page.value,
     orientation: orientation.value,

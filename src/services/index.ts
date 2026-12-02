@@ -188,8 +188,34 @@ export default {
     return axios.get(`./mocks/${filename}.json`)
   },
 
+  // Tìm ảnh qua Openverse (api.openverse.org) — miễn phí, không cần key.
+  // Server demo cũ của tác giả (server.pptist.cn) đã chết (403) nên chuyển sang đây.
+  // Trả về đúng hình dạng UI đang dùng: { data: [{id, width, height, src}], total }.
   searchImage(body: ImageSearchPayload): Promise<any> {
-    return axios.post(`${SERVER_URL}/tools/img_search`, body)
+    const pageSize = Math.min(body.per_page || 20, 50)
+    const page = body.page || 1
+    const params: Record<string, string | number> = {
+      q: body.query,
+      page_size: pageSize,
+      page,
+    }
+    // Openverse dùng aspect_ratio: wide (ngang) / tall (dọc) / square (vuông)
+    if (body.orientation === 'landscape') params.aspect_ratio = 'wide'
+    else if (body.orientation === 'portrait') params.aspect_ratio = 'tall'
+    else if (body.orientation === 'square') params.aspect_ratio = 'square'
+
+    return axios.get('https://api.openverse.org/v1/images/', { params }).then((res: any) => {
+      const results = (res.results || []).filter((item: any) => item.url)
+      return {
+        data: results.map((item: any, index: number) => ({
+          id: (page - 1) * pageSize + index,
+          width: item.width || 800,
+          height: item.height || 600,
+          src: item.url,
+        })),
+        total: res.result_count || 0,
+      }
+    })
   },
 
   AIPPT_Outline({
