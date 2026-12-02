@@ -6,7 +6,7 @@ export const SERVER_URL = (import.meta.env.MODE === 'development') ? '/api' : 'h
 // --- Gemini AI: thay cho server demo đã chết của tác giả (server.pptist.cn) ---
 // Key do user tự nhập trong hộp thoại AIPPT, chỉ lưu ở localStorage của trình duyệt.
 export const GEMINI_API_KEY_STORAGE_KEY = 'pptist_gemini_api_key'
-export const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash'
+export const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite'
 
 export const getGeminiApiKey = (): string => {
   try {
@@ -51,14 +51,28 @@ const geminiGenerateText = async (
   apiKey: string,
   model: string,
 ): Promise<string> => {
-  const res = await fetch(`${GEMINI_API_BASE}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.7 },
-    }),
-  })
+  // Timeout 90s: tránh trường hợp request treo khiến màn hình quay mãi không báo lỗi.
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 90000)
+  let res: Response
+  try {
+    res = await fetch(`${GEMINI_API_BASE}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.7 },
+      }),
+      signal: controller.signal,
+    })
+  }
+  catch (err: any) {
+    if (err?.name === 'AbortError') throw new Error('Gemini phản hồi quá lâu (hơn 90 giây), vui lòng thử lại')
+    throw err
+  }
+  finally {
+    clearTimeout(timer)
+  }
 
   const data = await res.json().catch(() => null)
   if (!res.ok) {

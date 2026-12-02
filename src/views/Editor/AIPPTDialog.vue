@@ -60,8 +60,8 @@
             style="width: 190px;"
             v-model:value="model"
             :options="[
+              { label: 'Gemini 3.5 Flash Lite', value: 'gemini-3.5-flash-lite' },
               { label: 'Gemini 3.5 Flash', value: 'gemini-3.5-flash' },
-              { label: 'Gemini 2.5 Flash', value: 'gemini-2.5-flash' },
               { label: 'Gemini Flash (mới nhất)', value: 'gemini-flash-latest' },
             ]"
           />
@@ -163,7 +163,7 @@ const loading = ref(false)
 const outlineCreating = ref(false)
 const overwrite = ref(true)
 const step = ref<'setup' | 'outline' | 'template'>('setup')
-const model = ref('gemini-3.5-flash')
+const model = ref('gemini-3.5-flash-lite')
 const outlineRef = useTemplateRef<HTMLElement>('outlineRef')
 const inputRef = useTemplateRef<InstanceType<typeof Input>>('inputRef')
 
