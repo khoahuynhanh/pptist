@@ -11,7 +11,7 @@
       <slot name="prefix"></slot>
     </span>
     <input
-      type="text"
+      :type="type"
       ref="inputRef"
       :disabled="disabled"
       :value="value" 
@@ -35,11 +35,13 @@ import { useTemplateRef, ref } from 'vue'
 
 withDefaults(defineProps<{
   value: string
+  type?: string
   disabled?: boolean
   placeholder?: string
   simple?: boolean
   maxlength?: number
 }>(), {
+  type: 'text',
   disabled: false,
   placeholder: '',
   simple: false,

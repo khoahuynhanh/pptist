@@ -347,12 +347,15 @@ const execAI = async (command: string) => {
 
   let resultText = ''
 
-  const stream = await api.AI_Writing({
-    content: htmlToText(content),
-    command,
-  })
-  if (typeof stream === 'object' && stream.state === -1) {
-    return message.error('Số lượng yêu cầu đồng thời tới API của mô hình này quá cao, vui lòng đổi mô hình khác và thử lại')
+  let stream
+  try {
+    stream = await api.AI_Writing({
+      content: htmlToText(content),
+      command,
+    })
+  }
+  catch (err: any) {
+    return message.error(err?.message || 'Gọi Gemini thất bại, vui lòng thử lại')
   }
 
   isAIWriting.value = true

@@ -31,6 +31,7 @@
             style="width: 80px;"
             v-model:value="language"
             :options="[
+              { label: 'Tiếng Việt', value: 'Tiếng Việt' },
               { label: 'Tiếng Trung', value: '中文' },
               { label: 'Tiếng Anh', value: 'English' },
               { label: 'Tiếng Nhật', value: '日本語' },
@@ -59,10 +60,9 @@
             style="width: 190px;"
             v-model:value="model"
             :options="[
-              { label: 'Qwen3.7-Flash', value: 'qwen:qwen3.7-flash' },
-              { label: 'Qwen3.8-Flash', value: 'qwen:qwen3.8-flash' },
-              { label: 'Doubao-Seed-2.0-mini', value: 'doubao:doubao-seed-2.0-mini' },
-              { label: 'DeepSeek-v4.1-Flash', value: 'qwen:deepseek-v4.1-flash' },
+              { label: 'Gemini 3.5 Flash', value: 'gemini-3.5-flash' },
+              { label: 'Gemini 2.5 Flash', value: 'gemini-2.5-flash' },
+              { label: 'Gemini Flash (mới nhất)', value: 'gemini-flash-latest' },
             ]"
           />
         </div>
@@ -80,6 +80,14 @@
             ]"
           />
         </div>
+      </div>
+      <div class="api-key">
+        <div class="api-key-row">
+          <div class="label">Key Gemini:</div>
+          <Input class="key-input" v-model:value="apiKey" type="password" placeholder="Dán key Gemini (AIza...)" />
+          <Button class="btn" @click="saveApiKey()">Lưu</Button>
+        </div>
+        <div class="hint">Lấy key miễn phí tại <a href="https://aistudio.google.com" target="_blank" rel="noopener">aistudio.google.com</a> — key chỉ lưu trên trình duyệt của bạn.</div>
       </div>
       <div class="configs" v-if="!isEmptySlide">
         <div class="config-item">
@@ -122,7 +130,7 @@
 import { ref, onMounted, useTemplateRef } from 'vue'
 import { storeToRefs } from 'pinia'
 import { jsonrepair } from 'jsonrepair'
-import api from '@/services'
+import api, { getGeminiApiKey, setGeminiApiKey } from '@/services'
 import useAIPPT from '@/hooks/useAIPPT'
 import useSlideHandler from '@/hooks/useSlideHandler'
 import type { AIPPTSlide } from '@/types/AIPPT'
@@ -144,17 +152,18 @@ const { templates } = storeToRefs(slidesStore)
 const { resetSlides, isEmptySlide } = useSlideHandler()
 const { AIPPT, presetImgPool, getMdContent } = useAIPPT()
 
-const language = ref('中文')
+const language = ref('Tiếng Việt')
 const style = ref('通用')
 const img = ref('')
 const keyword = ref('')
+const apiKey = ref('')
 const outline = ref('')
 const selectedTemplate = ref('template_1')
 const loading = ref(false)
 const outlineCreating = ref(false)
 const overwrite = ref(true)
 const step = ref<'setup' | 'outline' | 'template'>('setup')
-const model = ref('qwen:qwen3.7-flash')
+const model = ref('gemini-3.5-flash')
 const outlineRef = useTemplateRef<HTMLElement>('outlineRef')
 const inputRef = useTemplateRef<InstanceType<typeof Input>>('inputRef')
 
@@ -172,6 +181,7 @@ const recommends = ref([
 ]) 
 
 onMounted(() => {
+  apiKey.value = getGeminiApiKey()
   setTimeout(() => {
     inputRef.value!.focus()
   }, 500)
@@ -182,23 +192,31 @@ const setKeyword = (value: string) => {
   inputRef.value!.focus()
 }
 
+const saveApiKey = () => {
+  if (!apiKey.value.trim()) return message.error('Vui lòng dán key Gemini trước')
+  setGeminiApiKey(apiKey.value)
+  message.success('Đã lưu key Gemini')
+}
+
 const createOutline = async () => {
   if (!keyword.value) return message.error('Vui lòng nhập chủ đề PPT trước')
+  if (!getGeminiApiKey()) return message.error('Chưa nhập key Gemini — dán key ở mục Key Gemini bên dưới rồi bấm Lưu')
 
   loading.value = true
   outlineCreating.value = true
 
-  const [provider, _model] = model.value.split(':')
-  
-  const stream = await api.AIPPT_Outline({
-    content: keyword.value,
-    language: language.value,
-    provider,
-    model: _model,
-  })
-  if (typeof stream === 'object' && stream.state === -1) {
+  let stream
+  try {
+    stream = await api.AIPPT_Outline({
+      content: keyword.value,
+      language: language.value,
+      model: model.value,
+    })
+  }
+  catch (err: any) {
     loading.value = false
-    return message.error('Số lượng yêu cầu đồng thời tới API của mô hình này quá cao, vui lòng đổi mô hình khác và thử lại')
+    outlineCreating.value = false
+    return message.error(err?.message || 'Gọi Gemini thất bại, vui lòng thử lại')
   }
 
   loading.value = false
@@ -236,20 +254,20 @@ const createPPT = async (template?: { slides: Slide[], theme: SlideTheme }) => {
 
   if (overwrite.value) resetSlides()
 
-  const [provider, _model] = model.value.split(':')
-
-  const stream = await api.AIPPT({
-    content: outline.value,
-    language: language.value,
-    style: style.value,
-    provider,
-    model: _model,
-  })
-  if (typeof stream === 'object' && stream.state === -1) {
+  let stream
+  try {
+    stream = await api.AIPPT({
+      content: outline.value,
+      language: language.value,
+      style: style.value,
+      model: model.value,
+    })
+  }
+  catch (err: any) {
     loading.value = false
     message.closeAll()
     mainStore.setAIPPTDialogState(true)
-    return message.error('Mô hình này không khả dụng, vui lòng đổi mô hình khác và thử lại')
+    return message.error(err?.message || 'Gọi Gemini thất bại, vui lòng thử lại')
   }
 
   if (img.value === 'test') {
@@ -444,6 +462,32 @@ const uploadLocalTemplate = () => {
     font-size: 13px;
     display: flex;
     align-items: center;
+  }
+}
+.api-key {
+  margin-top: 15px;
+  font-size: 13px;
+
+  .api-key-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    .label {
+      flex-shrink: 0;
+    }
+    .key-input {
+      flex: 1;
+    }
+  }
+  .hint {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #999;
+
+    a {
+      color: $themeColor;
+    }
   }
 }
 .count {
