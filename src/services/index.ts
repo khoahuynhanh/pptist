@@ -1,4 +1,5 @@
 import axios from './axios'
+import { translateKeywordViToEn } from '@/utils/viEnKeywords'
 
 // export const SERVER_URL = 'http://localhost:5000'
 export const SERVER_URL = (import.meta.env.MODE === 'development') ? '/api' : 'https://server.pptist.cn'
@@ -188,34 +189,90 @@ export default {
     return axios.get(`./mocks/${filename}.json`)
   },
 
-  // Tìm ảnh qua Openverse (api.openverse.org) — miễn phí, không cần key.
-  // Server demo cũ của tác giả (server.pptist.cn) đã chết (403) nên chuyển sang đây.
+  // Tìm ảnh qua Wikimedia Commons (commons.wikimedia.org) — miễn phí, không cần key.
+  // Openverse (api.openverse.org) bị Cloudflare dựng tường "Verify you are human"
+  // nên app không tìm được ảnh nào; Commons không có tường này, CORS mở (origin=*).
   // Trả về đúng hình dạng UI đang dùng: { data: [{id, width, height, src}], total }.
   searchImage(body: ImageSearchPayload): Promise<any> {
     const pageSize = Math.min(body.per_page || 20, 50)
     const page = body.page || 1
-    const params: Record<string, string | number> = {
-      q: body.query,
-      page_size: pageSize,
-      page,
-    }
-    // Openverse dùng aspect_ratio: wide (ngang) / tall (dọc) / square (vuông)
-    if (body.orientation === 'landscape') params.aspect_ratio = 'wide'
-    else if (body.orientation === 'portrait') params.aspect_ratio = 'tall'
-    else if (body.orientation === 'square') params.aspect_ratio = 'square'
 
-    return axios.get('https://api.openverse.org/v1/images/', { params }).then((res: any) => {
-      const results = (res.results || []).filter((item: any) => item.url)
-      return {
-        data: results.map((item: any, index: number) => ({
-          id: (page - 1) * pageSize + index,
-          width: item.width || 800,
-          height: item.height || 600,
-          src: item.url,
-        })),
-        total: res.result_count || 0,
+    // Commons tìm tiếng Việt cho kết quả kém ("con chó" ra tranh minh họa,
+    // "phong cảnh" ra sắc phong triều Nguyễn) nên dịch từ khóa sang tiếng Anh trước.
+    const query = translateKeywordViToEn((body.query || '').trim())
+    if (!query) {
+      return Promise.reject(new Error('Vui lòng nhập từ khóa tìm kiếm'))
+    }
+
+    const apiBase = 'https://commons.wikimedia.org/w/api.php'
+    const searchText = `${query} filetype:bitmap`
+    const offset = (page - 1) * pageSize
+
+    // Bước 1: lấy tổng số kết quả. generator=search KHÔNG trả searchinfo.totalhits
+    // (đã kiểm chứng bằng curl) nên phải gọi thêm list=search với srlimit=1.
+    const totalPromise = axios.get(apiBase, {
+      params: {
+        action: 'query', format: 'json', list: 'search',
+        srsearch: searchText, srnamespace: 6, srlimit: 1, origin: '*',
+      },
+    }).then((res: any) => res?.query?.searchinfo?.totalhits || 0)
+
+    // Bước 2: lấy 1 trang ảnh kèm kích thước + ảnh thu nhỏ 800px (thumburl).
+    const pagePromise = axios.get(apiBase, {
+      params: {
+        action: 'query', format: 'json', generator: 'search',
+        gsrsearch: searchText, gsrnamespace: 6,
+        gsrlimit: pageSize, gsroffset: offset,
+        prop: 'imageinfo', iiprop: 'url|size', iiurlwidth: 800, origin: '*',
+      },
+    }).then((res: any) => {
+      if (res?.error) {
+        throw new Error('Wikimedia Commons báo lỗi, thử lại sau')
       }
+      const pages = Object.values(res?.query?.pages || {}) as any[]
+      return pages
+        .map((pageItem) => {
+          const info = (pageItem.imageinfo && pageItem.imageinfo[0]) || {}
+          // thumburl là ảnh thu nhỏ 800px để hiện lưới + chèn slide; ảnh gốc
+          // nhỏ hơn 800px thì không có thumburl, dùng thẳng url gốc.
+          return {
+            width: info.width || 0,
+            height: info.height || 0,
+            src: info.thumburl || info.url || '',
+          }
+        })
+        // Chỉ nhận file bitmap thật (jpg/png/webp); bỏ SVG/PDF/video.
+        .filter((item) => item.src && item.width > 0 && item.height > 0
+          && /\.(jpe?g|png|webp)(\?|$)/i.test(item.src))
+        // Commons không có lọc theo tỉ lệ khung hình nên lọc ở client.
+        // Ngưỡng 1.1: lệch dưới 10% vẫn tính là vuông.
+        // Lưu ý: lọc sau khi lấy trang nên một trang có thể trả ít hơn
+        // per_page — panel sẽ tải thêm trang sau khi người dùng cuộn.
+        .filter((item) => {
+          if (body.orientation === 'landscape') return item.width > item.height * 1.1
+          if (body.orientation === 'portrait') return item.height > item.width * 1.1
+          if (body.orientation === 'square') {
+            return item.width <= item.height * 1.1 && item.height <= item.width * 1.1
+          }
+          return true // 'all' = không lọc
+        })
     })
+
+    return Promise.all([totalPromise, pagePromise])
+      .then(([total, items]: [number, any[]]) => ({
+        data: items.map((item, index) => ({
+          id: (page - 1) * pageSize + index,
+          width: item.width,
+          height: item.height,
+          src: item.src,
+        })),
+        total,
+      }))
+      .catch((err) => {
+        if (err instanceof Error) throw err
+        // Mọi lỗi mạng/API đều reject bằng Error tiếng Việt để panel hiện toast.
+        throw new Error('Không kết nối được tới Wikimedia Commons, kiểm tra mạng rồi thử lại')
+      })
   },
 
   AIPPT_Outline({

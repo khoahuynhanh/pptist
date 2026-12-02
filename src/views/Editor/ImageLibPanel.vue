@@ -10,7 +10,7 @@
       display: 'flex',
       flexDirection: 'column',
     }"
-    title="Thư viện ảnh (từ Openverse)" 
+    title="Thư viện ảnh (từ Wikimedia Commons)" 
     @close="close()"
   >
     <div class="container" v-loading="{ state: loading, text: 'Đang tải...' }">
@@ -37,7 +37,12 @@
         </Input>
       </div>
 
+      <div class="empty-tip" v-if="!loading && imgs.length === 0">
+        Không tìm thấy ảnh nào, thử từ khóa khác
+      </div>
+
       <ImageWaterfallViewer 
+        v-else
         class="imgs-wrap"
         :list="imgs"
         :columnSpacing="5"
@@ -112,6 +117,14 @@ const close = () => {
   mainStore.setImageLibPanelState(false)
 }
 
+// Lấy thông điệp lỗi để hiện toast: axios interceptor có thể reject bằng
+// chuỗi (lỗi HTTP), còn fetch / lỗi khác thường reject bằng Error object
+const getErrorMessage = (err: unknown): string => {
+  if (typeof err === 'string' && err) return err
+  if (err instanceof Error && err.message) return err.message
+  return 'Không tải được ảnh, kiểm tra mạng rồi thử lại'
+}
+
 onMounted(() => {
   search('phong cảnh')
 })
@@ -133,8 +146,9 @@ const search = (q?: string) => {
     total.value = ret.total
 
     loading.value = false
-  }).catch(() => {
+  }).catch((err) => {
     loading.value = false
+    message.error(getErrorMessage(err))
   })
 }
 
@@ -160,8 +174,10 @@ const loadMore = () => {
   }).then(ret => {
     imgs.value = [...imgs.value, ...ret.data]
     loading.value = false
-  }).catch(() => {
+  }).catch((err) => {
+    page.value -= 1
     loading.value = false
+    message.error(getErrorMessage(err))
   })
 }
 </script>
@@ -207,6 +223,16 @@ const loadMore = () => {
 }
 .imgs-wrap {
   flex: 1;
+}
+.empty-tip {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px 40px;
+  color: #999;
+  font-size: 13px;
+  text-align: center;
 }
 .img-item {
   border-radius: $borderRadius;
