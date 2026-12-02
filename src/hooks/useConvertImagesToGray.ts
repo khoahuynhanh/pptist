@@ -1,7 +1,7 @@
 import { nanoid } from 'nanoid'
 import { storeToRefs } from 'pinia'
 import { useSlidesStore } from '@/store'
-import type { PPTElement, PPTShapeElement } from '@/types/slides'
+import type { PPTElement, PPTImageElement, PPTShapeElement } from '@/types/slides'
 import message from '@/utils/message'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
@@ -24,14 +24,14 @@ export default () => {
   // Bỏ qua: ảnh nền slide (imageType === 'background') và mọi phần tử
   // rộng hơn 1700px theo thang slide rộng 1920px (coi như ảnh nền).
   // Nền của slide (slide.background) không phải phần tử nên không bị đụng tới.
-  const isConvertible = (el: PPTElement): boolean => {
+  const isConvertible = (el: PPTElement): el is PPTImageElement | PPTShapeElement => {
     if (el.width > viewportSize.value * BACKGROUND_WIDTH_RATIO) return false
     if (el.type === 'image') return el.imageType !== 'background'
     if (el.type === 'shape') return !!el.pattern
     return false
   }
 
-  const toGrayBlock = (el: PPTElement): PPTShapeElement => {
+  const toGrayBlock = (el: PPTImageElement | PPTShapeElement): PPTShapeElement => {
     const shape: PPTShapeElement = {
       type: 'shape',
       id: nanoid(10),
