@@ -45,10 +45,19 @@
                 <span class="label">Markdown</span>
                 <span class="sub-label">(Dán văn bản)</span>
               </div>
+              <FileInput class="import-block" accept="application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx" @change="files => {
+                importWord(files)
+                mainMenuVisible = false
+              }">
+                <span class="icon"><i-custom:file-word /></span>
+                <span class="label">Word</span>
+                <span class="sub-label">(.docx)</span>
+              </FileInput>
             </div>
           </div>
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="setDialogForExport('pptx')"><i-icon-park-outline:download class="icon" /> Xuất file</PopoverMenuItem>
+          <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; designQADialogVisible = true"><i-icon-park-outline:check-one class="icon" /> Kiểm tra lỗi</PopoverMenuItem>
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="resetSlides(); mainMenuVisible = false"><i-icon-park-outline:refresh class="icon" /> Đặt lại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; newDeckConfirmVisible = true"><i-icon-park-outline:plus class="icon" /> Bài mới</PopoverMenuItem>
@@ -70,6 +79,15 @@
         @update:visible="(visible) => markdownImportDialogVisible = visible"
       >
         <MarkdownImportDialog @close="markdownImportDialogVisible = false" />
+      </Modal>
+
+      <Modal
+        :visible="designQADialogVisible"
+        :width="640"
+        closeButton
+        @update:visible="(visible) => designQADialogVisible = visible"
+      >
+        <DesignQADialog @close="designQADialogVisible = false" />
       </Modal>
 
       <Modal
@@ -154,6 +172,7 @@ import type { DialogForExportTypes } from '@/types/export'
 
 import HotkeyDoc from './HotkeyDoc.vue'
 import MarkdownImportDialog from '../MarkdownImportDialog.vue'
+import DesignQADialog from '@/components/DesignQADialog.vue'
 import FileInput from '@/components/FileInput.vue'
 import FullscreenSpin from '@/components/FullscreenSpin.vue'
 import Button from '@/components/Button.vue'
@@ -168,12 +187,13 @@ const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
 const { title } = storeToRefs(slidesStore)
 const { enterScreening, enterScreeningFromStart } = useScreening()
-const { importSpecificFile, importPPTXFile, importJSON, exporting } = useImport()
+const { importSpecificFile, importPPTXFile, importJSON, importWord, exporting } = useImport()
 const { resetSlides } = useSlideHandler()
 
 const mainMenuVisible = ref(false)
 const hotkeyDrawerVisible = ref(false)
 const markdownImportDialogVisible = ref(false)
+const designQADialogVisible = ref(false)
 const newDeckConfirmVisible = ref(false)
 const editingTitle = ref(false)
 const titleValue = ref('')

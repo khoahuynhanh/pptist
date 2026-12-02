@@ -1,5 +1,12 @@
 <template>
   <div class="slide-design-panel">
+    <div class="title">Bố cục slide</div>
+    <div class="row">
+      <Button style="flex: 1;" :disabled="!currentSlide" @click="layoutSuggestVisible = true">Gợi ý bố cục</Button>
+    </div>
+
+    <Divider />
+
     <div class="title">Tô nền</div>
     <div class="row">
       <Select 
@@ -314,6 +321,14 @@
   >
     <ViewportSizeSetting @close="customViewportSizeVisible = false" />
   </Modal>
+
+  <Modal
+    v-model:visible="layoutSuggestVisible"
+    :width="640"
+    @closed="layoutSuggestVisible = false"
+  >
+    <LayoutSuggestDialog @close="layoutSuggestVisible = false" />
+  </Modal>
 </template>
 
 <script lang="ts" setup>
@@ -340,6 +355,7 @@ import { toFixed } from '@/utils/common'
 import ThemeStylesExtract from './ThemeStylesExtract.vue'
 import ThemeColorsSetting from './ThemeColorsSetting.vue'
 import ViewportSizeSetting from './ViewportSizeSetting.vue'
+import LayoutSuggestDialog from '@/components/LayoutSuggestDialog.vue'
 import SVGLine from '../common/SVGLine.vue'
 import ColorButton from '@/components/ColorButton.vue'
 import ColorListButton from '@/components/ColorListButton.vue'
@@ -362,6 +378,7 @@ const moreThemeConfigsVisible = ref(false)
 const themeStylesExtractVisible = ref(false)
 const themeColorsSettingVisible = ref(false)
 const customViewportSizeVisible = ref(false)
+const layoutSuggestVisible = ref(false)
 const currentGradientIndex = ref(0)
 const lineStyleOptions = ref<LineStyleType[]>(['solid', 'dashed', 'dotted'])
 

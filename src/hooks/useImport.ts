@@ -16,6 +16,8 @@ import { toPoints } from '@/utils/svgPathParser'
 import { loadGoogleFonts } from '@/utils/font'
 import { parseTableText, serializeTableText } from '@/utils/prosemirror/table'
 import { parseMarkdown, buildSlidesFromMarkdown } from '@/utils/markdown'
+import mammoth from 'mammoth'
+import { parseWord, buildSlidesFromWord } from '@/utils/word'
 import type {
   Slide,
   TableCellStyle,
@@ -547,6 +549,52 @@ export default () => {
     addSlidesFromData(slides)
     message.success(`Đã nhập ${slides.length} slide từ Markdown`)
     return slides.length
+  }
+
+  // 导入Word文件 (.docx)：按一级标题分页面，追加到演示文稿末尾，不覆盖已有页面
+  const importWord = async (files: FileList | File[]) => {
+    const file = files[0]
+    if (!file) return 0
+
+    exporting.value = true
+    try {
+      const arrayBuffer = await file.arrayBuffer()
+      const { value: html, messages } = await mammoth.convertToHtml({ arrayBuffer })
+      const { slides: wordSlides, stats } = await parseWord(html)
+
+      if (!wordSlides.length) {
+        message.error('Không có nội dung để nhập — file Word cần có tiêu đề hoặc đoạn văn')
+        return 0
+      }
+
+      const width = viewportSize.value
+      const slides = buildSlidesFromWord(wordSlides, {
+        width,
+        height: Math.round(width * viewportRatio.value),
+        fontName: theme.value.fontName,
+        fontColor: theme.value.fontColor,
+        backgroundColor: theme.value.backgroundColor,
+      })
+
+      slidesStore.updateSlideIndex(slidesStore.slides.length - 1)
+      addSlidesFromData(slides)
+
+      const notes: string[] = []
+      if (stats.tableCount) notes.push(`đã gộp ${stats.tableCount} bảng thành chữ`)
+      if (stats.imageCount) notes.push(`đã giữ ${stats.imageCount} ảnh`)
+      if (stats.droppedImageCount) notes.push(`đã bỏ ${stats.droppedImageCount} ảnh lỗi`)
+      if (messages.length) notes.push('định dạng phức tạp đã được đơn giản hóa theo theme')
+      const suffix = notes.length ? ` (${notes.join('; ')})` : ''
+      message.success(`Đã nhập ${slides.length} slide từ Word${suffix}`)
+      return slides.length
+    }
+    catch {
+      message.error('Không thể đọc file Word này — hãy chọn file .docx hợp lệ')
+      return 0
+    }
+    finally {
+      exporting.value = false
+    }
   }
 
   const rotateLine = (line: PPTLineElement, angleDeg: number) => {
@@ -1515,6 +1563,7 @@ export default () => {
     importJSON,
     importPPTXFile,
     importMarkdown,
+    importWord,
     exporting,
   }
 }
