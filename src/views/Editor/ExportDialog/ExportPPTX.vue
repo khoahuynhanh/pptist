@@ -18,9 +18,9 @@
           class="config-item"
           v-model:value="rangeType"
         >
-          <RadioButton style="width: 33.33%;" value="all">Tất cả</RadioButton>
-          <RadioButton style="width: 33.33%;" value="current">Trang hiện tại</RadioButton>
-          <RadioButton style="width: 33.33%;" value="custom">Tùy chỉnh</RadioButton>
+          <RadioButton style="flex: 1 1 auto;" value="all">Tất cả</RadioButton>
+          <RadioButton style="flex: 1 1 auto;" value="current">Trang hiện tại</RadioButton>
+          <RadioButton style="flex: 1 1 auto;" value="custom">Tùy chỉnh</RadioButton>
         </RadioGroup>
       </div>
       <div class="row">
@@ -29,8 +29,8 @@
           class="config-item"
           v-model:value="exportMode"
         >
-          <RadioButton style="width: 50%;" value="standard">Bản chuẩn</RadioButton>
-          <RadioButton style="width: 50%;" value="image">Bản chỉ ảnh</RadioButton>
+          <RadioButton style="flex: 1 1 auto;" value="standard">Bản chuẩn</RadioButton>
+          <RadioButton style="flex: 1 1 auto;" value="image">Bản chỉ ảnh</RadioButton>
         </RadioGroup>
       </div>
       <div class="row" style="margin-bottom: 32px" v-if="rangeType === 'custom'">
@@ -147,7 +147,7 @@ const execExport = () => {
   }
 }
 .configs {
-  width: 350px;
+  width: 500px;
   height: calc(100% - 80px);
   display: flex;
   flex-direction: column;
@@ -162,7 +162,8 @@ const execExport = () => {
   }
 
   .title {
-    width: 100px;
+    width: 150px;
+    flex-shrink: 0;
     position: relative;
 
     &::after {
@@ -184,7 +185,7 @@ const execExport = () => {
   }
 }
 .btns {
-  width: 300px;
+  width: 420px;
   height: 80px;
   display: flex;
   justify-content: center;

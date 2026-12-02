@@ -7,9 +7,9 @@
           class="config-item"
           v-model:value="rangeType"
         >
-          <RadioButton style="width: 33.33%;" value="all">Tất cả</RadioButton>
-          <RadioButton style="width: 33.33%;" value="current">Trang hiện tại</RadioButton>
-          <RadioButton style="width: 33.33%;" value="custom">Tùy chỉnh</RadioButton>
+          <RadioButton style="flex: 1 1 auto;" value="all">Tất cả</RadioButton>
+          <RadioButton style="flex: 1 1 auto;" value="current">Trang hiện tại</RadioButton>
+          <RadioButton style="flex: 1 1 auto;" value="custom">Tùy chỉnh</RadioButton>
         </RadioGroup>
       </div>
       <div class="row" v-if="rangeType === 'custom'">
@@ -77,7 +77,7 @@ const selectedSlides = computed(() => {
   overflow: hidden;
 }
 .configs {
-  width: 350px;
+  width: 500px;
   height: calc(100% - 80px);
   display: flex;
   flex-direction: column;
@@ -91,7 +91,8 @@ const selectedSlides = computed(() => {
   }
 
   .title {
-    width: 100px;
+    width: 150px;
+    flex-shrink: 0;
     position: relative;
 
     &::after {
@@ -113,7 +114,7 @@ const selectedSlides = computed(() => {
   }
 }
 .btns {
-  width: 300px;
+  width: 420px;
   height: 80px;
   display: flex;
   justify-content: center;

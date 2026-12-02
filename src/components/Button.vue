@@ -88,6 +88,7 @@ const handleClick = () => {
     }
   }
   &.checkbox, &.radio {
+    white-space: nowrap;
     background-color: #fff;
     border: 1px solid #d9d9d9;
     color: $textColor;

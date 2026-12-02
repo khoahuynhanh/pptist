@@ -27,8 +27,8 @@
           class="config-item"
           v-model:value="rangeType"
         >
-          <RadioButton style="width: 50%;" value="all">Tất cả</RadioButton>
-          <RadioButton style="width: 50%;" value="current">Trang hiện tại</RadioButton>
+          <RadioButton style="flex: 1 1 auto;" value="all">Tất cả</RadioButton>
+          <RadioButton style="flex: 1 1 auto;" value="current">Trang hiện tại</RadioButton>
         </RadioGroup>
       </div>
       <div class="row">
@@ -121,7 +121,7 @@ const expPDF = () => {
   }
 }
 .configs {
-  width: 300px;
+  width: 500px;
   height: calc(100% - 80px);
   display: flex;
   flex-direction: column;
@@ -136,7 +136,8 @@ const expPDF = () => {
   }
 
   .title {
-    width: 100px;
+    width: 150px;
+    flex-shrink: 0;
   }
   .config-item {
     flex: 1;
@@ -150,7 +151,7 @@ const expPDF = () => {
   }
 }
 .btns {
-  width: 300px;
+  width: 420px;
   height: 80px;
   display: flex;
   justify-content: center;
