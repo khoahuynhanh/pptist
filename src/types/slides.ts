@@ -799,7 +799,7 @@ export type SlideType = 'cover' | 'contents' | 'transition' | 'content' | 'end'
  * 
  * hideMaster?: Ẩn các phần tử Slide Master trên trang này
  * 
- * masterId?: ID của Slide Master áp cho trang này；không có thì dùng master mặc định
+ * layoutId?: ID của Layout (bố cục con trong Slide Master) áp cho trang này；không có thì dùng layout mặc định
  */
 export interface Slide {
   id: string
@@ -812,22 +812,40 @@ export interface Slide {
   sectionTag?: SectionTag
   type?: SlideType
   hideMaster?: boolean
-  masterId?: string
+  layoutId?: string
 }
 
 /**
- * Slide Master（母版）
+ * Layout（bố cục con trong 1 Slide Master, kiểu PowerPoint）
+ * 
+ * id: Layout ID
+ * 
+ * name: Tên bố cục（hiển thị trong danh sách layout của master cha）
+ * 
+ * elements: Phần tử riêng của layout này（chỉ áp cho slide dùng layout này）
+ */
+export interface Layout {
+  id: string
+  name: string
+  elements: PPTElement[]
+}
+
+/**
+ * Slide Master（母版 cha）
  * 
  * id: 母版ID
  * 
  * name: 母版名（hiển thị trong danh sách master）
  * 
- * elements: 母版元素集合
+ * elements: Phần tử của master CHA（áp cho mọi slide dùng bất kỳ layout nào của master này）
+ * 
+ * layouts: Các bố cục con thuộc master này；mỗi slide dùng đúng 1 layout
  */
 export interface Master {
   id: string
   name: string
   elements: PPTElement[]
+  layouts: Layout[]
 }
 
 /**

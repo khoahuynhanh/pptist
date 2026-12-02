@@ -15,8 +15,10 @@ export interface Snapshot {
   // Dạng cũ (1 master): phần tử của master đang sửa lúc chụp snapshot, giữ lại
   // để đọc được snapshot tạo trước đợt nhiều master.
   master?: PPTElement[]
-  // Dạng mới (nhiều master).
+  // Dạng mới (nhiều master, cha-con).
   masters?: Master[]
+  defaultLayoutId?: string
+  // Dạng phẳng cũ (nhiều master, chưa có layout con).
   defaultMasterId?: string
 }
 

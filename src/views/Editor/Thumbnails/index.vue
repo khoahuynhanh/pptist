@@ -4,6 +4,60 @@
     @mousedown="() => setThumbnailsFocus(true)"
     v-click-outside="() => setThumbnailsFocus(false)"
   >
+    <template v-if="isEditingMaster">
+      <div class="master-tree-head">Slide Master</div>
+      <div class="master-tree-body">
+        <template v-for="master in masters" :key="master.id">
+          <div
+            class="master-row"
+            :class="{ active: master.id === editingMasterId && editingLayoutId === null }"
+            @click="switchToMaster(master.id)"
+            v-contextmenu="() => masterContextmenus(master)"
+          >
+            <span class="toggle" @click.stop="toggleMasterCollapse(master.id)">{{ isMasterCollapsed(master.id) ? '▸' : '▾' }}</span>
+            <input
+              :id="`master-name-input-${master.id}`"
+              type="text"
+              :value="master.name"
+              v-if="editingName && editingName.kind === 'master' && editingName.id === master.id"
+              @blur="saveEditingName"
+              @keydown.enter.stop="saveEditingName"
+              @keydown.esc.stop="cancelEditingName"
+              @click.stop
+            >
+            <span class="master-row-name" v-else @dblclick="startRenameMaster(master)">{{ master.name }}</span>
+            <span class="master-row-badge" v-if="masterContainsDefault(master)">Mặc định</span>
+          </div>
+          <div
+            class="layout-row"
+            :class="{ active: layout.id === editingLayoutId }"
+            v-show="!isMasterCollapsed(master.id)"
+            v-for="layout in master.layouts"
+            :key="layout.id"
+            @click="switchToLayout(master.id, layout.id)"
+            v-contextmenu="() => layoutContextmenus(master, layout)"
+          >
+            <input
+              :id="`layout-name-input-${layout.id}`"
+              type="text"
+              :value="layout.name"
+              v-if="editingName && editingName.kind === 'layout' && editingName.id === layout.id"
+              @blur="saveEditingName"
+              @keydown.enter.stop="saveEditingName"
+              @keydown.esc.stop="cancelEditingName"
+              @click.stop
+            >
+            <span class="layout-row-name" v-else @dblclick="startRenameLayout(master, layout)">{{ layout.name }}</span>
+            <span class="master-row-badge" v-if="layout.id === defaultLayoutId">Mặc định</span>
+          </div>
+        </template>
+      </div>
+      <div class="master-tree-add">
+        <div class="master-tree-add-btn" @click="createMaster"><i-icon-park-outline:plus class="icon" /> Master mới</div>
+        <div class="master-tree-add-btn" @click="createLayout"><i-icon-park-outline:plus class="icon" /> Layout mới</div>
+      </div>
+    </template>
+    <template v-else>
     <div class="add-slide">
       <div class="btn" @click="createSlide()"><i-icon-park-outline:plus class="icon" />Thêm slide</div>
       <Popover trigger="click" placement="bottom-start" v-model:value="presetLayoutPopoverVisible" center>
@@ -75,6 +129,7 @@
     </Draggable>
 
     <div class="page-number">Slide {{slideIndex + 1}} / {{slides.length}}</div>
+    </template>
   </div>
 </template>
 
@@ -82,13 +137,14 @@
 import { computed, nextTick, ref, watch, useTemplateRef } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore, useKeyboardStore } from '@/store'
-import type { Slide, SlideTheme } from '@/types/slides'
+import type { Master, Slide, SlideTheme } from '@/types/slides'
 import type { DraggableEvent } from '@/types/draggable'
 import { fillDigit } from '@/utils/common'
-import { getMasterForSlide } from '@/utils/master'
 import { isElementInViewport } from '@/utils/element'
 import type { ContextmenuItem } from '@/components/Contextmenu/types'
+import message from '@/utils/message'
 import useSlideHandler from '@/hooks/useSlideHandler'
+import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useSectionHandler from '@/hooks/useSectionHandler'
 import useScreening from '@/hooks/useScreening'
 import useLoadSlides from '@/hooks/useLoadSlides'
@@ -102,8 +158,8 @@ import Draggable from '@/components/Draggable.vue'
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
 const keyboardStore = useKeyboardStore()
-const { selectedSlidesIndex: _selectedSlidesIndex, thumbnailsFocus } = storeToRefs(mainStore)
-const { slides, slideIndex, currentSlide, masters, defaultMasterId } = storeToRefs(slidesStore)
+const { selectedSlidesIndex: _selectedSlidesIndex, thumbnailsFocus, isEditingMaster } = storeToRefs(mainStore)
+const { slides, slideIndex, currentSlide, masters, defaultLayoutId, defaultLayout, editingMasterId, editingLayoutId } = storeToRefs(slidesStore)
 const { ctrlKeyState, shiftKeyState } = storeToRefs(keyboardStore)
 
 const { slidesLoadLimit } = useLoadSlides()
@@ -118,6 +174,10 @@ const hasSection = computed(() => {
 })
 
 const { addSlidesFromData } = useAddSlidesOrElements()
+const { addHistorySnapshot } = useHistorySnapshot()
+
+// Một layout con trong cây master (kiểu suy ra từ Master để khỏi phụ thuộc tên interface Layout)
+type LayoutItem = Master['layouts'][number]
 
 const {
   copySlide,
@@ -309,6 +369,232 @@ const insertAllTemplates = ({ slides, theme }: { slides: Slide[], theme: Partial
   else addSlidesFromData(slides)
 }
 
+// ---- Cây Slide Master kiểu cha-con (cột trái khi ở chế độ sửa Master) ----
+
+// Trạng thái thu/mở của từng master cha (state cục bộ, mặc định mở hết)
+const collapsedMasterIds = ref<Set<string>>(new Set())
+const isMasterCollapsed = (masterId: string) => collapsedMasterIds.value.has(masterId)
+const toggleMasterCollapse = (masterId: string) => {
+  const next = new Set(collapsedMasterIds.value)
+  if (next.has(masterId)) next.delete(masterId)
+  else next.add(masterId)
+  collapsedMasterIds.value = next
+}
+
+// Master cha có chứa layout mặc định không (để gắn huy hiệu "Mặc định")
+const masterContainsDefault = (master: Master) =>
+  (master.layouts || []).some(layout => layout.id === defaultLayoutId.value)
+
+// Bấm master cha → sửa phần tử cha; bấm layout con → sửa phần tử con
+const switchToMaster = (masterId: string) => {
+  if (masterId === editingMasterId.value && editingLayoutId.value === null) return
+  mainStore.setActiveElementIdList([])
+  slidesStore.setEditingMaster(masterId)
+}
+const switchToLayout = (masterId: string, layoutId: string) => {
+  if (layoutId === editingLayoutId.value) return
+  mainStore.setActiveElementIdList([])
+  slidesStore.setEditingLayout(masterId, layoutId)
+}
+
+// Tạo master mới (kèm 1 layout trống) rồi chuyển sang sửa nó ngay
+const createMaster = () => {
+  const id = slidesStore.addMaster()
+  mainStore.setActiveElementIdList([])
+  slidesStore.setEditingMaster(id)
+  addHistorySnapshot()
+}
+
+// Master đích cho layout mới: đang sửa layout con → master cha của nó;
+// đang sửa cha → master đó; chưa chọn gì → master đầu tiên
+const targetMasterForNewLayout = (): Master | undefined => {
+  if (editingLayoutId.value) {
+    const owner = masters.value.find(master => (master.layouts || []).some(layout => layout.id === editingLayoutId.value))
+    if (owner) return owner
+  }
+  if (editingMasterId.value) {
+    const current = masters.value.find(master => master.id === editingMasterId.value)
+    if (current) return current
+  }
+  return masters.value[0]
+}
+
+const createLayout = () => {
+  const target = targetMasterForNewLayout()
+  if (!target) return
+  const layoutId = slidesStore.addLayout(target.id)
+  mainStore.setActiveElementIdList([])
+  slidesStore.setEditingLayout(target.id, layoutId)
+  addHistorySnapshot()
+}
+
+const duplicateMasterItem = (master: Master) => {
+  const beforeIds = new Set(masters.value.map(item => item.id))
+  slidesStore.duplicateMaster(master.id)
+  const created = masters.value.find(item => !beforeIds.has(item.id))
+  if (created) switchToMaster(created.id)
+  addHistorySnapshot()
+}
+
+const duplicateLayoutItem = (master: Master, layout: LayoutItem) => {
+  const beforeIds = new Set((master.layouts || []).map(item => item.id))
+  slidesStore.duplicateLayout(master.id, layout.id)
+  const updated = masters.value.find(item => item.id === master.id)
+  const created = updated?.layouts.find(item => !beforeIds.has(item.id))
+  if (created) switchToLayout(master.id, created.id)
+  addHistorySnapshot()
+}
+
+const deleteMasterItem = (master: Master) => {
+  // deleteMaster trả về false khi từ chối xóa master cuối cùng
+  const result: unknown = slidesStore.deleteMaster(master.id)
+  if (result === false) {
+    message.error('Không thể xóa master cuối cùng')
+    return
+  }
+  // Xóa luôn các layout con theo master (store lo); nếu master đang sửa bị xóa
+  // thì store chuyển sang master còn lại, phòng hờ thì về layout mặc định
+  if (!masters.value.some(item => item.id === editingMasterId.value)) {
+    mainStore.setActiveElementIdList([])
+    const def = defaultLayout.value
+    if (def) slidesStore.setEditingLayout(def.master.id, def.layout.id)
+    else if (masters.value[0]) slidesStore.setEditingMaster(masters.value[0].id)
+  }
+  addHistorySnapshot()
+}
+
+const deleteLayoutItem = (master: Master, layout: LayoutItem) => {
+  // deleteLayout trả về false khi từ chối xóa layout cuối cùng của master
+  const result: unknown = slidesStore.deleteLayout(master.id, layout.id)
+  if (result === false) {
+    message.error('Không thể xóa layout cuối cùng của master')
+    return
+  }
+  // Layout đang sửa bị xóa thì quay về sửa master cha của nó
+  if (editingLayoutId.value === layout.id) {
+    mainStore.setActiveElementIdList([])
+    slidesStore.setEditingMaster(master.id)
+  }
+  addHistorySnapshot()
+}
+
+// Đổi tên master/layout: bấm đúp vào tên để nhập trực tiếp (giống pattern đổi tên mục ở cột thumbnail)
+type EditingNameTarget = { kind: 'master' | 'layout', id: string, masterId: string }
+const editingName = ref<EditingNameTarget | null>(null)
+
+const startRenameMaster = (master: Master) => {
+  mainStore.setDisableHotkeysState(true)
+  editingName.value = { kind: 'master', id: master.id, masterId: master.id }
+
+  nextTick(() => {
+    const inputRef = document.querySelector(`#master-name-input-${master.id}`) as HTMLInputElement
+    inputRef?.focus()
+    inputRef?.select()
+  })
+}
+
+const startRenameLayout = (master: Master, layout: LayoutItem) => {
+  mainStore.setDisableHotkeysState(true)
+  editingName.value = { kind: 'layout', id: layout.id, masterId: master.id }
+
+  nextTick(() => {
+    const inputRef = document.querySelector(`#layout-name-input-${layout.id}`) as HTMLInputElement
+    inputRef?.focus()
+    inputRef?.select()
+  })
+}
+
+const saveEditingName = (e: FocusEvent | KeyboardEvent) => {
+  const target = editingName.value
+  if (!target) return
+  const name = (e.target as HTMLInputElement).value.trim()
+  if (name) {
+    if (target.kind === 'master') {
+      const master = masters.value.find(item => item.id === target.id)
+      if (master && name !== master.name) {
+        slidesStore.renameMaster(master.id, name)
+        addHistorySnapshot()
+      }
+    }
+    else {
+      const master = masters.value.find(item => item.id === target.masterId)
+      const layout = master?.layouts.find(item => item.id === target.id)
+      if (master && layout && name !== layout.name) {
+        slidesStore.renameLayout(master.id, layout.id, name)
+        addHistorySnapshot()
+      }
+    }
+  }
+  editingName.value = null
+  mainStore.setDisableHotkeysState(false)
+}
+
+const cancelEditingName = () => {
+  editingName.value = null
+  mainStore.setDisableHotkeysState(false)
+}
+
+// Menu chuột phải trên 1 master cha (dùng đúng directive v-contextmenu như menu thumbnail slide)
+const masterContextmenus = (master: Master): ContextmenuItem[] => {
+  const isDefault = masterContainsDefault(master)
+  const firstLayout = (master.layouts || [])[0]
+  return [
+    {
+      text: 'Đặt làm mặc định',
+      subText: isDefault ? '√' : '',
+      disable: isDefault || !firstLayout,
+      handler: () => {
+        if (!firstLayout) return
+        // Đặt layout đầu tiên của master này làm mặc định
+        slidesStore.setDefaultLayout(firstLayout.id)
+        addHistorySnapshot()
+      },
+    },
+    {
+      text: 'Nhân bản',
+      handler: () => duplicateMasterItem(master),
+    },
+    {
+      text: 'Đổi tên',
+      handler: () => startRenameMaster(master),
+    },
+    { divider: true },
+    {
+      text: 'Xóa',
+      handler: () => deleteMasterItem(master),
+    },
+  ]
+}
+
+// Menu chuột phải trên 1 layout con
+const layoutContextmenus = (master: Master, layout: LayoutItem): ContextmenuItem[] => {
+  const isDefault = layout.id === defaultLayoutId.value
+  return [
+    {
+      text: 'Đặt làm mặc định',
+      subText: isDefault ? '√' : '',
+      disable: isDefault,
+      handler: () => {
+        slidesStore.setDefaultLayout(layout.id)
+        addHistorySnapshot()
+      },
+    },
+    {
+      text: 'Nhân bản',
+      handler: () => duplicateLayoutItem(master, layout),
+    },
+    {
+      text: 'Đổi tên',
+      handler: () => startRenameLayout(master, layout),
+    },
+    { divider: true },
+    {
+      text: 'Xóa',
+      handler: () => deleteLayoutItem(master, layout),
+    },
+  ]
+}
+
 const contextmenusSection = (el: HTMLElement): ContextmenuItem[] => {
   const sectionId = el.dataset.sectionId!
 
@@ -363,15 +649,21 @@ const contextmenusThumbnails = (): ContextmenuItem[] => {
 }
 
 const contextmenusThumbnailItem = (): ContextmenuItem[] => {
-  // Master đang áp cho slide hiện tại (để đánh dấu tick); khi chọn nhiều slide
+  // Layout đang áp cho slide hiện tại (để đánh dấu tick); khi chọn nhiều slide
   // thì tick theo slide đang đứng, còn lệnh áp sẽ áp cho tất cả slide đang chọn.
-  const effectiveMaster = getMasterForSlide(masters.value, defaultMasterId.value, currentSlide.value)
-  const applyMasterChildren: ContextmenuItem[] = masters.value.length
+  // Slide chưa có layout nào thì không tick gì.
+  const currentLayoutId = currentSlide.value?.layoutId || ''
+  const applyLayoutChildren: ContextmenuItem[] = masters.value.length
     ? masters.value.map(master => ({
-        text: `${master.id === effectiveMaster?.id ? '✓ ' : ''}${master.name}${master.id === defaultMasterId.value ? ' (Mặc định)' : ''}`,
-        handler: () => applyMasterToSelectedSlides(master.id),
+        text: master.name,
+        children: (master.layouts || []).length
+          ? master.layouts.map(layout => ({
+              text: `${layout.id === currentLayoutId ? '✓ ' : ''}${layout.name}${layout.id === defaultLayoutId.value ? ' (Mặc định)' : ''}`,
+              handler: () => applyLayoutToSelectedSlides(layout.id),
+            }))
+          : [{ text: 'Chưa có layout nào', disable: true }],
       }))
-    : [{ text: 'Chưa có master nào', disable: true }]
+    : [{ text: 'Chưa có layout nào', disable: true }]
 
   return [
     {
@@ -411,8 +703,8 @@ const contextmenusThumbnailItem = (): ContextmenuItem[] => {
       handler: () => deleteSlide(),
     },
     {
-      text: 'Áp dụng Master',
-      children: applyMasterChildren,
+      text: 'Áp dụng Layout',
+      children: applyLayoutChildren,
     },
     {
       text: 'Thêm mục',
@@ -428,15 +720,16 @@ const contextmenusThumbnailItem = (): ContextmenuItem[] => {
   ]
 }
 
-// Áp master cho slide vừa chuột phải; nếu nhiều slide đang được chọn thì áp cho
+// Áp layout cho slide vừa chuột phải; nếu nhiều slide đang được chọn thì áp cho
 // tất cả slide đang chọn. Không tự áp cho cả deck.
-const applyMasterToSelectedSlides = (masterId: string) => {
+const applyLayoutToSelectedSlides = (layoutId: string) => {
   const indices = selectedSlidesIndex.value.length > 1 ? selectedSlidesIndex.value : [slideIndex.value]
   const slideIds = indices
     .map(index => slides.value[index]?.id)
     .filter((id): id is string => !!id)
   if (!slideIds.length) return
-  slidesStore.applyMasterToSlides(slideIds, masterId)
+  slidesStore.applyLayoutToSlides(slideIds, layoutId)
+  addHistorySnapshot()
 }
 </script>
 
@@ -613,6 +906,107 @@ const applyMasterToSelectedSlides = (masterId: string) => {
     border: 0;
     outline: 0;
     padding: 0;
+    font-size: 12px;
+  }
+}
+.master-tree-head {
+  height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  border-bottom: 1px solid $borderColor;
+}
+.master-tree-body {
+  flex: 1;
+  overflow: auto;
+  padding: 6px 8px;
+}
+.master-row,
+.layout-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: $borderRadius;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $lightGray;
+  }
+  &.active {
+    background-color: rgba($color: $themeColor, $alpha: .1);
+    color: $themeColor;
+    font-weight: 700;
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    padding: 0;
+    font-size: 13px;
+    background: transparent;
+  }
+}
+.master-row {
+  .toggle {
+    flex-shrink: 0;
+    width: 14px;
+    text-align: center;
+    color: #999;
+    cursor: pointer;
+  }
+  .master-row-name {
+    flex: 1;
+    @include ellipsis-oneline();
+  }
+}
+.layout-row {
+  margin-left: 20px;
+  min-height: 30px;
+  font-size: 12px;
+
+  .layout-row-name {
+    flex: 1;
+    @include ellipsis-oneline();
+  }
+}
+.master-row-badge {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 400;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background-color: $themeColor;
+  color: #fff;
+}
+.master-tree-add {
+  flex-shrink: 0;
+  display: flex;
+  border-top: 1px solid $borderColor;
+}
+.master-tree-add-btn {
+  flex: 1;
+  height: 40px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $lightGray;
+  }
+  & + & {
+    border-left: 1px solid $borderColor;
+  }
+  .icon {
+    margin-right: 3px;
     font-size: 12px;
   }
 }

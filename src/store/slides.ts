@@ -1,7 +1,8 @@
 import { defineStore, getActivePinia } from 'pinia'
 import { nanoid } from 'nanoid'
 import { omit } from 'lodash'
-import type { Master, Slide, SlideTheme, PPTElement, PPTAnimation, SlideTemplate } from '@/types/slides'
+import type { Layout, Master, Slide, SlideTheme, PPTElement, PPTAnimation, SlideTemplate } from '@/types/slides'
+import { migrateLegacyMaster } from '@/utils/master'
 import { detachMovedLineConnections, hasLineConnectionChanges, resolveLineConnections } from '@/utils/element'
 
 interface RemovePropData {
@@ -29,8 +30,10 @@ export interface SlidesState {
   viewportRatio: number
   templates: SlideTemplate[]
   masters: Master[]
-  defaultMasterId: string
+  defaultLayoutId: string
   editingMasterId: string
+  // Layout đang sửa trong master cha (null = đang sửa master cha).
+  editingLayoutId: string | null
 }
 
 // Đọc cờ chế độ chỉnh sửa Slide Master qua registry của Pinia thay vì import
@@ -54,14 +57,69 @@ const nextMasterName = (masters: Master[]): string => {
   return `Master ${Math.max(max, masters.length) + 1}`
 }
 
+// Tên tự động cho layout mới trong 1 master: "Bố cục N" với N lớn hơn mọi
+// số đã có trong master đó.
+const nextLayoutName = (layouts: Layout[]): string => {
+  let max = 0
+  for (const layout of layouts) {
+    const match = /^Bố cục (\d+)$/.exec(layout.name)
+    if (match) max = Math.max(max, parseInt(match[1], 10))
+  }
+  return `Bố cục ${Math.max(max, layouts.length) + 1}`
+}
+
+// Tìm layout trong mọi master, trả về cả master cha chứa nó.
+const findLayoutEverywhere = (masters: Master[], layoutId: string): { master: Master; layout: Layout } | null => {
+  for (const master of masters) {
+    const layout = (master.layouts || []).find(item => item.id === layoutId)
+    if (layout) return { master, layout }
+  }
+  return null
+}
+
+// Map masterId cũ -> layoutId mới sau lần migrate gần nhất (setMasters).
+// Dùng để đổi slide cũ có masterId sang layoutId khi nạp deck (setSlides /
+// addSlide) mà không cần caller truyền map theo.
+let lastMasterIdToLayoutId: Record<string, string> = {}
+
+// Chuẩn hóa layoutId cho 1 slide nạp vào / slide mới:
+// - layoutId hợp lệ (còn tồn tại) thì giữ;
+// - có masterId cũ thì đổi sang layout tương ứng qua map migrate;
+// - không có gì (hoặc masterId cũ không còn) thì gán layout mặc định.
+// Đồng thời bỏ key masterId cũ khỏi slide.
+const normalizeSlideLayout = (slide: Slide, masters: Master[], defaultLayoutId: string): Slide => {
+  const raw = slide as Slide & { masterId?: string }
+  const { masterId: _masterId, ...rest } = raw
+  const next = { ...rest } as Slide
+  if (typeof next.layoutId === 'string' && next.layoutId && findLayoutEverywhere(masters, next.layoutId)) {
+    return next
+  }
+  const mapped = typeof raw.masterId === 'string' ? lastMasterIdToLayoutId[raw.masterId] : undefined
+  next.layoutId = mapped || defaultLayoutId || undefined
+  return next
+}
+
+// Tên không trùng cho bản sao (trong cùng danh sách master hoặc cùng master cha).
+const uniqueCopyName = (baseName: string, existingNames: string[]): string => {
+  let name = `${baseName} (bản sao)`
+  let n = 2
+  while (existingNames.includes(name)) {
+    name = `${baseName} (bản sao ${n})`
+    n++
+  }
+  return name
+}
+
 const cloneElements = (elements: PPTElement[]): PPTElement[] => {
   return JSON.parse(JSON.stringify(elements || []))
 }
 
 export const useSlidesStore = defineStore('slides', {
   state: (): SlidesState => {
-    // Deck mới luôn có sẵn 1 master trống để slide mới có master mặc định áp vào.
+    // Deck mới luôn có sẵn 1 master trống (kèm 1 layout trống) để slide mới
+    // có layout mặc định áp vào.
     const firstMasterId = nanoid(10)
+    const firstLayoutId = nanoid(10)
     return {
       title: 'Bản trình bày chưa đặt tên', // 幻灯片标题
       theme: {
@@ -85,9 +143,10 @@ export const useSlidesStore = defineStore('slides', {
       slideIndex: 0, // 当前页面索引
       viewportSize: 1000, // 可视区域宽度基数
       viewportRatio: 0.5625, // 可视区域比例，默认16:9
-      masters: [{ id: firstMasterId, name: 'Master 1', elements: [] }], // Danh sách Slide Master
-      defaultMasterId: firstMasterId, // Master mặc định áp cho slide mới / slide chưa chọn master
+      masters: [{ id: firstMasterId, name: 'Master 1', elements: [], layouts: [{ id: firstLayoutId, name: 'Bố cục 1', elements: [] }] }], // Danh sách Slide Master (cha-con)
+      defaultLayoutId: firstLayoutId, // Layout mặc định áp cho slide mới / slide chưa chọn layout
       editingMasterId: firstMasterId, // Master đang được sửa ở chế độ master
+      editingLayoutId: null, // Layout con đang sửa (null = đang sửa master cha)
       templates: [
         { name: 'Sơn hà ánh đỏ', id: 'template_1', cover: './imgs/template_1.webp', origin: 'Chính thức' },
         { name: 'Nhịp điệu xanh đô thị', id: 'template_2', cover: './imgs/template_2.webp', origin: 'Chính thức' },
@@ -147,27 +206,70 @@ export const useSlidesStore = defineStore('slides', {
       return formatedAnimations
     },
 
-    // Master đang sửa (theo editingMasterId, fallback về master mặc định rồi master đầu tiên).
+    // Master đang sửa (theo editingMasterId, fallback về master chứa layout
+    // mặc định rồi master đầu tiên).
     editingMaster(state) {
       return state.masters.find(master => master.id === state.editingMasterId)
-        || state.masters.find(master => master.id === state.defaultMasterId)
+        || state.masters.find(master => master.layouts.some(layout => layout.id === state.defaultLayoutId))
         || state.masters[0]
     },
 
-    // Master mặc định (fallback về master đầu tiên khi default không còn tồn tại).
-    defaultMaster(state) {
-      return state.masters.find(master => master.id === state.defaultMasterId) || state.masters[0]
+    // Layout con đang sửa (null khi đang sửa master cha).
+    editingLayout(state): Layout | null {
+      if (!state.editingLayoutId) return null
+      const editing = state.masters.find(master => master.id === state.editingMasterId)
+      const inEditingMaster = editing?.layouts.find(layout => layout.id === state.editingLayoutId)
+      if (inEditingMaster) return inEditingMaster
+      return findLayoutEverywhere(state.masters, state.editingLayoutId)?.layout || null
     },
 
-    // Tương thích ngược: phần tử của master ĐANG SỬA. Các code cũ (kể cả
-    // getter ở main.ts) đọc masterElements vẫn chạy được mà không cần sửa;
-    // ghi thì đi qua setMasterElements / setEditingMasterElements.
+    // Master mặc định = master cha chứa layout mặc định (fallback về master đầu tiên).
+    defaultMaster(state) {
+      return state.masters.find(master => master.layouts.some(layout => layout.id === state.defaultLayoutId)) || state.masters[0]
+    },
+
+    // Layout mặc định (kèm master cha chứa nó; fallback về layout đầu tiên).
+    defaultLayout(state): { master: Master; layout: Layout } | null {
+      if (state.defaultLayoutId) {
+        const found = findLayoutEverywhere(state.masters, state.defaultLayoutId)
+        if (found) return found
+      }
+      const first = state.masters[0]
+      const layout = first?.layouts[0]
+      return first && layout ? { master: first, layout } : null
+    },
+
+    // Tương thích ngược: phần tử của "thứ ĐANG SỬA" — layout con nếu đang
+    // sửa layout, ngược lại phần tử master cha. Các code cũ (kể cả getter
+    // ở main.ts và các hook thao tác phần tử) đọc masterElements vẫn chạy
+    // được mà không cần sửa; ghi thì đi qua setMasterElements /
+    // setEditingMasterElements.
     // Đây là getter (chỉ đọc) — không gán trực tiếp this.masterElements.
     masterElements(state): PPTElement[] {
       const editing = state.masters.find(master => master.id === state.editingMasterId)
-        || state.masters.find(master => master.id === state.defaultMasterId)
+        || state.masters.find(master => master.layouts.some(layout => layout.id === state.defaultLayoutId))
+        || state.masters[0]
+      if (!editing) return []
+      if (state.editingLayoutId) {
+        const layout = editing.layouts.find(item => item.id === state.editingLayoutId)
+          || findLayoutEverywhere(state.masters, state.editingLayoutId)?.layout
+        if (layout) return layout.elements
+      }
+      return editing.elements
+    },
+
+    // Phần tử của master CHA đang sửa (để Canvas hiển thị lớp cha).
+    editingParentElements(state): PPTElement[] {
+      const editing = state.masters.find(master => master.id === state.editingMasterId)
+        || state.masters.find(master => master.layouts.some(layout => layout.id === state.defaultLayoutId))
         || state.masters[0]
       return editing ? editing.elements : []
+    },
+
+    // Phần tử của layout con đang sửa ([] nếu đang sửa master cha).
+    editingLayoutElements(state): PPTElement[] {
+      if (!state.editingLayoutId) return []
+      return findLayoutEverywhere(state.masters, state.editingLayoutId)?.layout.elements || []
     },
   },
 
@@ -191,11 +293,10 @@ export const useSlidesStore = defineStore('slides', {
   
     setSlides(slides: Slide[], themeProps?: Partial<SlideTheme>) {
       this.slides = slides.map(slide => {
-        // Slide chưa chọn master thì áp master mặc định (nếu có).
-        const withMaster = !slide.masterId && this.defaultMasterId && this.masters.some(master => master.id === this.defaultMasterId)
-          ? { ...slide, masterId: this.defaultMasterId }
-          : slide
-        return { ...withMaster, elements: resolveLineConnections(withMaster.elements) }
+        // Slide chưa chọn layout hợp lệ thì áp layout mặc định (nếu có);
+        // slide cũ có masterId thì đổi sang layout tương ứng qua map migrate.
+        const withLayout = normalizeSlideLayout(slide, this.masters, this.defaultLayoutId)
+        return { ...withLayout, elements: resolveLineConnections(withLayout.elements) }
       })
       if (themeProps) this.setTheme(themeProps)
     },
@@ -204,73 +305,119 @@ export const useSlidesStore = defineStore('slides', {
       this.templates = templates
     },
 
-    // Ghi toàn bộ phần tử vào master ĐANG SỬA (fallback về master mặc định).
-    // Chưa có master nào thì tạo 1 master mới chứa các phần tử này.
+    // Ghi toàn bộ phần tử vào "thứ ĐANG SỬA": layout con nếu đang sửa layout,
+    // ngược lại master cha (fallback về layout mặc định).
+    // Chưa có master nào thì tạo 1 master mới chứa các phần tử này ở master cha.
     setEditingMasterElements(elements: PPTElement[]) {
       const target = this.editingMaster || this.defaultMaster
       if (!target) {
-        const id = nanoid(10)
-        this.masters = [{ id, name: 'Master 1', elements }]
-        this.defaultMasterId = id
-        this.editingMasterId = id
+        const masterId = nanoid(10)
+        const layoutId = nanoid(10)
+        this.masters = [{ id: masterId, name: 'Master 1', elements, layouts: [{ id: layoutId, name: 'Bố cục 1', elements: [] }] }]
+        this.defaultLayoutId = layoutId
+        this.editingMasterId = masterId
+        this.editingLayoutId = null
         return
       }
       const index = this.masters.findIndex(master => master.id === target.id)
       if (index === -1) return
+      if (this.editingLayoutId) {
+        const layoutIndex = target.layouts.findIndex(layout => layout.id === this.editingLayoutId)
+        if (layoutIndex === -1) return
+        const layouts = target.layouts.map((layout, i) => i === layoutIndex ? { ...layout, elements } : layout)
+        this.masters.splice(index, 1, { ...target, layouts })
+        return
+      }
       this.masters.splice(index, 1, { ...target, elements })
     },
 
-    // Tương thích ngược với code cũ: ghi phần tử vào master đang sửa.
+    // Tương thích ngược với code cũ: ghi phần tử vào thứ đang sửa.
     setMasterElements(elements: PPTElement[]) {
       this.setEditingMasterElements(elements)
     },
 
     // Khôi phục toàn bộ danh sách master (dùng khi nạp deck / hoàn tác).
-    // defaultMasterId không hợp lệ thì về master đầu tiên; masters rỗng thì
-    // default và editing đều về rỗng.
-    setMasters(masters: Master[], defaultMasterId?: string) {
-      const seen = new Set<string>()
-      const list: Master[] = []
-      for (const [index, raw] of (Array.isArray(masters) ? masters : []).entries()) {
-        const id = typeof raw?.id === 'string' && raw.id ? raw.id : nanoid(10)
-        if (seen.has(id)) continue
-        seen.add(id)
-        list.push({
-          id,
-          name: typeof raw?.name === 'string' && raw.name.trim() ? raw.name : `Master ${index + 1}`,
-          elements: Array.isArray(raw?.elements) ? raw.elements : [],
-        })
+    // Nhận cả dạng cha-con mới lẫn dạng phẳng/cũ (chuẩn hóa qua
+    // migrateLegacyMaster). defaultLayoutId không hợp lệ thì về layout đầu
+    // tiên; masters rỗng thì default và editing đều về rỗng.
+    setMasters(masters: Master[], defaultLayoutId?: string) {
+      const migrated = migrateLegacyMaster({ masters, defaultLayoutId })
+      lastMasterIdToLayoutId = migrated.masterIdToLayoutId
+      this.masters = migrated.masters
+      this.defaultLayoutId = migrated.defaultLayoutId
+      // Giữ vị trí đang sửa nếu master/layout đó còn tồn tại, ngược lại về default.
+      const editingMasterExists = this.masters.some(master => master.id === this.editingMasterId)
+      const editingLayoutFound = this.editingLayoutId ? findLayoutEverywhere(this.masters, this.editingLayoutId) : null
+      if (!editingMasterExists || (this.editingLayoutId && !editingLayoutFound)) {
+        const def = this.defaultLayout
+        if (def) {
+          this.editingMasterId = def.master.id
+          this.editingLayoutId = def.layout.id
+        }
+        else {
+          this.editingMasterId = this.masters[0]?.id || ''
+          this.editingLayoutId = null
+        }
       }
-      this.masters = list
-      this.defaultMasterId = defaultMasterId && list.some(master => master.id === defaultMasterId)
-        ? defaultMasterId
-        : list[0]?.id || ''
-      this.editingMasterId = list.some(master => master.id === this.editingMasterId)
-        ? this.editingMasterId
-        : this.defaultMasterId
+      else if (editingLayoutFound) {
+        // Layout đang sửa còn nhưng thuộc master khác (sau migrate) thì đồng bộ master cha.
+        this.editingMasterId = editingLayoutFound.master.id
+      }
     },
 
-    // Tạo master trống tên "Master N", chuyển sang sửa nó ngay. Trả về id mới.
+    // Tạo master cha trống (kèm 1 layout "Bố cục 1" trống), chuyển sang sửa
+    // master cha mới ngay. Trả về id master mới.
     addMaster(): string {
       const id = nanoid(10)
-      this.masters.push({ id, name: nextMasterName(this.masters), elements: [] })
+      const layoutId = nanoid(10)
+      this.masters.push({ id, name: nextMasterName(this.masters), elements: [], layouts: [{ id: layoutId, name: 'Bố cục 1', elements: [] }] })
       this.editingMasterId = id
+      this.editingLayoutId = null
       return id
     },
 
-    // Nhân bản 1 master (sao chép sâu phần tử), chuyển sang sửa bản sao. Trả về id mới, '' nếu không tìm thấy.
+    // Tạo layout con trống dưới 1 master, tên "Bố cục N", chuyển sang sửa
+    // layout mới ngay. Trả về id layout mới, '' nếu không tìm thấy master.
+    addLayout(masterId: string): string {
+      const master = this.masters.find(item => item.id === masterId)
+      if (!master) return ''
+      const layoutId = nanoid(10)
+      master.layouts.push({ id: layoutId, name: nextLayoutName(master.layouts), elements: [] })
+      this.editingMasterId = masterId
+      this.editingLayoutId = layoutId
+      return layoutId
+    },
+
+    // Nhân bản 1 master (sao chép sâu cha + toàn bộ layout con, id mới cho
+    // cha và từng layout), chuyển sang sửa bản sao. Trả về id mới, '' nếu
+    // không tìm thấy. KHÔNG đổi layout mặc định.
     duplicateMaster(id: string): string {
       const source = this.masters.find(master => master.id === id)
       if (!source) return ''
       const newId = nanoid(10)
-      let name = `${source.name} (bản sao)`
-      let n = 2
-      while (this.masters.some(master => master.name === name)) {
-        name = `${source.name} (bản sao ${n})`
-        n++
-      }
-      this.masters.push({ id: newId, name, elements: cloneElements(source.elements) })
+      const name = uniqueCopyName(source.name, this.masters.map(master => master.name))
+      // Sao chép sâu từng layout con, cấp id mới cho mỗi layout.
+      const newLayouts = (source.layouts || []).map(layout => ({
+        ...JSON.parse(JSON.stringify(layout)),
+        id: nanoid(10),
+      }))
+      this.masters.push({ id: newId, name, elements: cloneElements(source.elements), layouts: newLayouts })
       this.editingMasterId = newId
+      this.editingLayoutId = null
+      return newId
+    },
+
+    // Nhân bản 1 layout con (sao chép sâu), tên không trùng trong cùng master,
+    // chuyển sang sửa bản sao. Trả về id mới, '' nếu không tìm thấy.
+    duplicateLayout(masterId: string, layoutId: string): string {
+      const master = this.masters.find(item => item.id === masterId)
+      const source = master?.layouts.find(layout => layout.id === layoutId)
+      if (!master || !source) return ''
+      const newId = nanoid(10)
+      const name = uniqueCopyName(source.name, master.layouts.map(layout => layout.name))
+      master.layouts.push({ ...JSON.parse(JSON.stringify(source)), id: newId, name })
+      this.editingMasterId = masterId
+      this.editingLayoutId = newId
       return newId
     },
 
@@ -282,46 +429,99 @@ export const useSlidesStore = defineStore('slides', {
       if (master) master.name = trimmed
     },
 
+    // Đổi tên layout con; tên rỗng (sau trim) thì bỏ qua.
+    renameLayout(masterId: string, layoutId: string, name: string) {
+      const trimmed = (name || '').trim()
+      if (!trimmed) return
+      const master = this.masters.find(item => item.id === masterId)
+      const layout = master?.layouts.find(item => item.id === layoutId)
+      if (layout) layout.name = trimmed
+    },
+
     // Xóa master. Từ chối (trả về false) khi chỉ còn 1 master hoặc không tìm thấy.
-    // Xóa master mặc định thì default chuyển sang master còn lại đầu tiên;
-    // xóa master đang sửa thì editing chuyển sang master mặc định mới.
+    // Xóa master chứa layout mặc định thì default chuyển sang layout đầu tiên
+    // của master còn lại đầu tiên; xóa master đang sửa thì editing chuyển
+    // sang layout mặc định mới. Slide đang dùng layout của master bị xóa sẽ
+    // tự về layout mặc định (qua normalizeSlideLayout khi nạp lại).
     deleteMaster(id: string): boolean {
       if (this.masters.length <= 1) return false
       const index = this.masters.findIndex(master => master.id === id)
       if (index === -1) return false
-      const wasDefault = id === this.defaultMasterId
+      const wasDefault = this.masters[index].layouts.some(layout => layout.id === this.defaultLayoutId)
       const wasEditing = id === this.editingMasterId
       this.masters.splice(index, 1)
-      if (wasDefault) this.defaultMasterId = this.masters[0].id
-      if (wasEditing) this.editingMasterId = this.defaultMasterId
+      if (wasDefault) this.defaultLayoutId = this.masters[0].layouts[0]?.id || ''
+      if (wasEditing) {
+        const def = this.defaultLayout
+        if (def) {
+          this.editingMasterId = def.master.id
+          this.editingLayoutId = def.layout.id
+        }
+        else {
+          this.editingMasterId = this.masters[0]?.id || ''
+          this.editingLayoutId = null
+        }
+      }
       return true
     },
 
-    setDefaultMaster(id: string) {
-      if (this.masters.some(master => master.id === id)) this.defaultMasterId = id
+    // Xóa layout con. Từ chối (trả về false) khi là layout cuối cùng của
+    // master đó hoặc không tìm thấy. Xóa layout mặc định thì default chuyển
+    // sang layout đầu tiên còn lại của cùng master; xóa layout đang sửa thì
+    // editing chuyển sang layout đầu tiên còn lại của cùng master.
+    deleteLayout(masterId: string, layoutId: string): boolean {
+      const master = this.masters.find(item => item.id === masterId)
+      if (!master || master.layouts.length <= 1) return false
+      const index = master.layouts.findIndex(layout => layout.id === layoutId)
+      if (index === -1) return false
+      const wasDefault = layoutId === this.defaultLayoutId
+      const wasEditing = layoutId === this.editingLayoutId
+      master.layouts.splice(index, 1)
+      if (wasDefault) this.defaultLayoutId = master.layouts[0].id
+      if (wasEditing) this.editingLayoutId = master.layouts[0].id
+      return true
     },
 
-    // Chuyển master đang sửa; truyền '' để xóa lựa chọn (khi không còn master nào).
+    // Đặt layout mặc định (tìm trong mọi master); layout không tồn tại thì bỏ qua.
+    setDefaultLayout(layoutId: string) {
+      if (findLayoutEverywhere(this.masters, layoutId)) this.defaultLayoutId = layoutId
+    },
+
+    // Chuyển master đang sửa (về sửa master cha: editingLayoutId = null);
+    // truyền '' để xóa lựa chọn (khi không còn master nào).
     setEditingMaster(id: string) {
       if (!id) {
         this.editingMasterId = ''
+        this.editingLayoutId = null
         return
       }
-      if (this.masters.some(master => master.id === id)) this.editingMasterId = id
+      if (this.masters.some(master => master.id === id)) {
+        this.editingMasterId = id
+        this.editingLayoutId = null
+      }
     },
 
-    // Áp 1 master cho các slide chỉ định. Trả về false khi master không tồn tại.
-    applyMasterToSlides(slideIds: string[], masterId: string): boolean {
-      if (!this.masters.some(master => master.id === masterId)) return false
+    // Chuyển sang sửa 1 layout con (đặt cả master cha và layout).
+    setEditingLayout(masterId: string, layoutId: string) {
+      const master = this.masters.find(item => item.id === masterId)
+      if (master?.layouts.some(layout => layout.id === layoutId)) {
+        this.editingMasterId = masterId
+        this.editingLayoutId = layoutId
+      }
+    },
+
+    // Áp 1 layout cho các slide chỉ định. Trả về false khi layout không tồn tại.
+    applyLayoutToSlides(slideIds: string[], layoutId: string): boolean {
+      if (!findLayoutEverywhere(this.masters, layoutId)) return false
       const ids = new Set(slideIds)
       for (const slide of this.slides) {
-        if (ids.has(slide.id)) slide.masterId = masterId
+        if (ids.has(slide.id)) slide.layoutId = layoutId
       }
       return true
     },
 
     // Về deck mới: đúng 1 slide trắng trống (nền trắng, không có phần tử nào),
-    // masterId = master mặc định nếu đã có master. Không động vào danh sách master.
+    // layoutId = layout mặc định nếu đã có. Không động vào danh sách master.
     // Dùng trong luồng khởi động (chưa có draft) và nút "Bài mới".
     resetToSingleBlankSlide() {
       const blankSlide: Slide = {
@@ -331,22 +531,21 @@ export const useSlidesStore = defineStore('slides', {
           type: 'solid',
           color: '#fff',
         },
-        ...(this.defaultMasterId ? { masterId: this.defaultMasterId } : {}),
+        ...(this.defaultLayoutId ? { layoutId: this.defaultLayoutId } : {}),
       }
       this.setSlides([blankSlide])
       this.updateSlideIndex(0)
     },
   
     addSlide(slide: Slide | Slide[]) {
-      const slides = Array.isArray(slide) ? slide : [slide]
-      for (const slide of slides) {
-        if (slide.sectionTag) delete slide.sectionTag
-        // Slide mới chưa chọn master thì áp master mặc định.
-        if (!slide.masterId && this.defaultMasterId && this.masters.some(master => master.id === this.defaultMasterId)) {
-          slide.masterId = this.defaultMasterId
-        }
-        slide.elements = resolveLineConnections(slide.elements)
-      }
+      const slides = (Array.isArray(slide) ? slide : [slide]).map(item => {
+        // Slide mới chưa chọn layout hợp lệ thì áp layout mặc định;
+        // slide cũ có masterId thì đổi sang layout tương ứng qua map migrate.
+        const normalized = normalizeSlideLayout(item, this.masters, this.defaultLayoutId)
+        if (normalized.sectionTag) delete normalized.sectionTag
+        normalized.elements = resolveLineConnections(normalized.elements)
+        return normalized
+      })
 
       const addIndex = this.slideIndex + 1
       this.slides.splice(addIndex, 0, ...slides)

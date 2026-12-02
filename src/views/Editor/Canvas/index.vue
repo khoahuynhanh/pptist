@@ -74,9 +74,9 @@
         ref="viewportRef"
         :style="{ transform: `scale(${canvasScale})` }"
       >
-        <div class="master-layer" v-if="resolvedMasterElements.length">
+        <div class="master-layer" v-if="masterLayerElements.length">
           <ThumbnailElement
-            v-for="(element, index) in resolvedMasterElements"
+            v-for="(element, index) in masterLayerElements"
             :key="'master-' + element.id"
             :elementInfo="element"
             :elementIndex="index + 1"
@@ -126,7 +126,7 @@ import type { PPTShapeElement, Slide } from '@/types/slides'
 import type { AlignmentLineProps, CreateCustomShapeData } from '@/types/edit'
 import { injectKeySlideScale } from '@/types/injectKey'
 import { removeAllRanges } from '@/utils/selection'
-import { resolveMasterElements, getMasterForSlide } from '@/utils/master'
+import { resolveMasterElements, resolveLayoutElements } from '@/utils/master'
 import { KEYS } from '@/configs/hotkey'
 
 import useViewportSize from './hooks/useViewportSize'
@@ -183,7 +183,7 @@ const {
   isEditingMaster,
 } = storeToRefs(mainStore)
 const slidesStore = useSlidesStore()
-const { currentSlide, slides, slideIndex, masterElements, masters, defaultMasterId } = storeToRefs(slidesStore)
+const { currentSlide, slides, slideIndex, masterElements, masters, defaultLayoutId, editingLayoutId, editingParentElements } = storeToRefs(slidesStore)
 const { ctrlKeyState, spaceKeyState } = storeToRefs(useKeyboardStore())
 
 const viewportRef = useTemplateRef<HTMLElement>('viewportRef')
@@ -207,14 +207,24 @@ const editingSlide = computed(() => isEditingMaster.value ? masterSlide.value : 
 
 const { elementList } = useCanvasElementList(editingSlide)
 
-// Lớp master chỉ đọc ở chế độ thường: nằm dưới nội dung slide, tôn trọng hideMaster;
-// dùng đúng master của slide hiện tại (theo masterId hoặc mặc định), không phải master đang sửa
-const resolvedMasterElements = computed(() => {
-  if (isEditingMaster.value) return []
-  if (!currentSlide.value || currentSlide.value.hideMaster) return []
-  const master = getMasterForSlide(masters.value, defaultMasterId.value, currentSlide.value)
-  if (!master || !master.elements.length) return []
-  return resolveMasterElements(master.elements, slideIndex.value, slides.value.length)
+// Lớp master chỉ đọc nằm dưới nội dung slide, thứ tự từ dưới lên: phần tử
+// master cha → phần tử layout con → phần tử slide.
+// - Chế độ thường: phần tử đã gộp (cha + con) của layout slide hiện tại đang
+//   dùng, tôn trọng hideMaster; slide không có layout hợp lệ thì không hiện gì.
+// - Chế độ sửa layout con: chỉ phần tử của master CHA (đã thay token theo
+//   slide hiện tại làm ngữ cảnh); phần tử layout con nằm ở lớp sửa được phía
+//   trên — canvas làm việc trên slide giả chứa masterElements, mà theo hợp
+//   đồng store masterElements chính là phần tử của layout đang sửa, nên mọi
+//   công cụ thêm/sửa/xóa/kéo-thả đều ghi vào LAYOUT, không ghi đè lên cha.
+// - Chế độ sửa master cha: không có lớp này (phần tử cha sửa thẳng trên canvas).
+const masterLayerElements = computed(() => {
+  if (!isEditingMaster.value) {
+    if (!currentSlide.value || currentSlide.value.hideMaster) return []
+    return resolveLayoutElements(masters.value, defaultLayoutId.value, currentSlide.value, slideIndex.value, slides.value.length)
+  }
+  if (!editingLayoutId.value) return []
+  if (!editingParentElements.value.length) return []
+  return resolveMasterElements(editingParentElements.value, slideIndex.value, slides.value.length)
 })
 
 // Thoát chế độ master thì xóa lựa chọn phần tử đang chọn

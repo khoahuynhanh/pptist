@@ -229,13 +229,18 @@ const openAIPPTDialog = () => {
   mainStore.setAIPPTDialogState(true)
 }
 
-// Mở chế độ sửa Slide Master: xóa lựa chọn hiện tại, nếu master đang sửa
-// trống/không còn tồn tại thì về master mặc định, rồi bật cờ
+// Mở chế độ sửa Slide Master: xóa lựa chọn hiện tại, nếu mục đang sửa
+// trống/không còn tồn tại thì về layout mặc định, rồi bật cờ
 const openMasterEdit = () => {
   mainStore.setActiveElementIdList([])
   const masters = slidesStore.masters || []
-  if (!masters.some(master => master.id === slidesStore.editingMasterId)) {
-    slidesStore.setEditingMaster(slidesStore.defaultMasterId)
+  const editingValid = masters.some(master => master.id === slidesStore.editingMasterId)
+    && (slidesStore.editingLayoutId === null
+      || masters.some(master => (master.layouts || []).some(layout => layout.id === slidesStore.editingLayoutId)))
+  if (!editingValid) {
+    const def = slidesStore.defaultLayout
+    if (def) slidesStore.setEditingLayout(def.master.id, def.layout.id)
+    else if (masters[0]) slidesStore.setEditingMaster(masters[0].id)
   }
   mainStore.setMasterEditState(true)
 }

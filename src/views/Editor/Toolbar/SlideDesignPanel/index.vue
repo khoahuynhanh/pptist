@@ -126,8 +126,8 @@
       <div class="canvas-size">Kích thước khung vẽ:{{  viewportSize  }} × {{ toFixed(viewportSize * viewportRatio) }}</div>
     </div>
 
-    <div class="row" v-if="currentMaster">
-      <div class="master-name">Master: {{ currentMaster.name }}<span v-if="currentMaster.id === defaultMasterId"> (Mặc định)</span></div>
+    <div class="row" v-if="masterLine">
+      <div class="master-name">{{ masterLine.text }}<span v-if="masterLine.isDefault"> (Mặc định)</span></div>
     </div>
 
     <div class="row" v-if="hasMaster">
@@ -359,7 +359,6 @@ import { FONTS } from '@/configs/font'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useSlideTheme from '@/hooks/useSlideTheme'
 import { getImageDataURL } from '@/utils/image'
-import { getMasterForSlide } from '@/utils/master'
 import { toFixed } from '@/utils/common'
 
 import ThemeStylesExtract from './ThemeStylesExtract.vue'
@@ -384,7 +383,7 @@ import GradientBar from '@/components/GradientBar.vue'
 
 const slidesStore = useSlidesStore()
 const mainStore = useMainStore()
-const { slides, currentSlide, slideIndex, viewportRatio, viewportSize, theme, masters, defaultMasterId, editingMaster } = storeToRefs(slidesStore)
+const { slides, currentSlide, slideIndex, viewportRatio, viewportSize, theme, masters, defaultLayoutId, defaultLayout, editingMaster, editingLayout } = storeToRefs(slidesStore)
 const { isEditingMaster } = storeToRefs(mainStore)
 
 const moreThemeConfigsVisible = ref(false)
@@ -412,14 +411,54 @@ const {
   applyFontToAllSlides,
 } = useSlideTheme()
 
-// Master đang áp cho slide hiện tại (theo masterId của slide, nếu không có thì
-// dùng master mặc định); ở chế độ sửa master thì hiện master ĐANG SỬA thay vì
-// master của slide hiện tại. Chỉ hiện công tắc ẩn master khi master đó có phần tử
-const currentMaster = computed(() => {
-  if (isEditingMaster.value && editingMaster.value) return editingMaster.value
-  return getMasterForSlide(masters.value, defaultMasterId.value, currentSlide.value)
+// Thứ đang hiển thị ở dòng Master/Layout: ở chế độ thường là layout của slide
+// hiện tại (slide chưa chọn layout thì dùng layout mặc định); ở chế độ sửa
+// master thì là thứ đang sửa (master cha hoặc layout con)
+const currentLayoutInfo = computed(() => {
+  if (isEditingMaster.value) {
+    if (editingLayout.value && editingMaster.value) {
+      return { kind: 'layout' as const, layout: editingLayout.value, master: editingMaster.value }
+    }
+    if (editingMaster.value) {
+      return { kind: 'master' as const, master: editingMaster.value }
+    }
+    return null
+  }
+  const slideLayoutId = currentSlide.value?.layoutId
+  const ownMaster = (masters.value || []).find(master => (master.layouts || []).some(layout => layout.id === slideLayoutId))
+  const ownLayout = ownMaster?.layouts.find(layout => layout.id === slideLayoutId)
+  if (ownMaster && ownLayout) return { kind: 'layout' as const, layout: ownLayout, master: ownMaster }
+  const def = defaultLayout.value
+  if (def) return { kind: 'layout' as const, layout: def.layout, master: def.master }
+  return null
 })
-const hasMaster = computed(() => !!currentMaster.value && (currentMaster.value.elements || []).length > 0)
+
+// Dòng chữ trên công tắc ẩn master: "Layout: <tên layout> (Master: <tên master>)",
+// riêng khi đang sửa master cha thì chỉ "Master: <tên>"; huy hiệu "(Mặc định)"
+// so sánh theo id như trước (giờ so theo layoutId mặc định)
+const masterLine = computed(() => {
+  const info = currentLayoutInfo.value
+  if (!info) return null
+  if (info.kind === 'master') {
+    return {
+      text: `Master: ${info.master.name}`,
+      isDefault: (info.master.layouts || []).some(layout => layout.id === defaultLayoutId.value),
+    }
+  }
+  return {
+    text: `Layout: ${info.layout.name} (Master: ${info.master.name})`,
+    isDefault: info.layout.id === defaultLayoutId.value,
+  }
+})
+
+// Chỉ hiện công tắc ẩn master khi master/layout đang áp có phần tử
+const hasMaster = computed(() => {
+  const info = currentLayoutInfo.value
+  if (!info) return false
+  const masterCount = (info.master.elements || []).length
+  const layoutCount = info.kind === 'layout' ? (info.layout.elements || []).length : 0
+  return masterCount + layoutCount > 0
+})
 const updateHideMaster = (value: boolean) => {
   slidesStore.updateSlide({ hideMaster: value })
   addHistorySnapshot()

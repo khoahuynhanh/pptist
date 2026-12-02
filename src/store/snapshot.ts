@@ -42,7 +42,7 @@ export const useSnapshotStore = defineStore('snapshot', {
         slides: JSON.parse(JSON.stringify(slidesStore.slides)),
         master: JSON.parse(JSON.stringify(slidesStore.masterElements)),
         masters: JSON.parse(JSON.stringify(slidesStore.masters)),
-        defaultMasterId: slidesStore.defaultMasterId,
+        defaultLayoutId: slidesStore.defaultLayoutId,
       }
       await db.snapshots.add(newFirstSnapshot)
       this.setSnapshotCursor(0)
@@ -57,7 +57,7 @@ export const useSnapshotStore = defineStore('snapshot', {
         slides: JSON.parse(JSON.stringify(slidesStore.slides)),
         master: JSON.parse(JSON.stringify(slidesStore.masterElements)),
         masters: JSON.parse(JSON.stringify(slidesStore.masters)),
-        defaultMasterId: slidesStore.defaultMasterId,
+        defaultLayoutId: slidesStore.defaultLayoutId,
       }
 
       // 新建等防抖快照与排序快照按调用顺序写入，保留两个操作之间的状态。
@@ -101,23 +101,31 @@ export const useSnapshotStore = defineStore('snapshot', {
       })
     },
 
-    // Khôi phục masters từ snapshot vào store: snapshot mới có `masters`,
-    // snapshot cũ chỉ có `master` (mảng phần tử của 1 master) thì migrate sang
-    // 1 master; snapshot rất cũ không có gì thì giữ masters hiện tại, không crash.
-    // Khôi phục masters TRƯỚC setSlides để slide chưa có masterId được gán
-    // đúng master mặc định của snapshot đó.
+    // Khôi phục masters từ snapshot vào store: snapshot mới có `masters`
+    // (cha-con), snapshot phẳng cũ có `masters` không layouts + `defaultMasterId`,
+    // snapshot rất cũ chỉ có `master` (mảng phần tử của 1 master) — tất cả
+    // đều qua migrateLegacyMaster; snapshot không có gì thì giữ masters hiện
+    // tại, không crash. Slide cũ có `masterId` trong snapshot được đổi sang
+    // `layoutId` khi setSlides chạy sau đó (nhờ map migrate của setMasters).
+    // Khôi phục masters TRƯỚC setSlides để slide chưa có layoutId được gán
+    // đúng layout mặc định của snapshot đó.
     restoreMastersFromSnapshot(snapshot: Snapshot) {
       const slidesStore = useSlidesStore()
-      if (Array.isArray(snapshot.masters) && snapshot.masters.length) {
-        slidesStore.setMasters(snapshot.masters, snapshot.defaultMasterId)
+      const migrated = migrateLegacyMaster(snapshot)
+      if (migrated.masters.length) {
+        slidesStore.setMasters(migrated.masters, migrated.defaultLayoutId)
       }
-      else if (Array.isArray(snapshot.master)) {
-        const migrated = migrateLegacyMaster({ masterElements: snapshot.master })
-        if (migrated.masters.length) slidesStore.setMasters(migrated.masters, migrated.defaultMasterId)
-      }
-      // editingMasterId trỏ tới master không còn sau khi khôi phục thì về default.
-      if (slidesStore.masters.length && !slidesStore.masters.some(master => master.id === slidesStore.editingMasterId)) {
-        slidesStore.setEditingMaster(slidesStore.defaultMasterId)
+      // editingMasterId/editingLayoutId trỏ tới master/layout không còn sau
+      // khi khôi phục thì về layout mặc định.
+      if (slidesStore.masters.length) {
+        const editingMasterExists = slidesStore.masters.some(master => master.id === slidesStore.editingMasterId)
+        const editingLayoutExists = !slidesStore.editingLayoutId ||
+          slidesStore.masters.some(master => master.layouts.some(layout => layout.id === slidesStore.editingLayoutId))
+        if (!editingMasterExists || !editingLayoutExists) {
+          const def = slidesStore.defaultLayout
+          if (def) slidesStore.setEditingLayout(def.master.id, def.layout.id)
+          else if (slidesStore.defaultMaster) slidesStore.setEditingMaster(slidesStore.defaultMaster.id)
+        }
       }
     },
 
