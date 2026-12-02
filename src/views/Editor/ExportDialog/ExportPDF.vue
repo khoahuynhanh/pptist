@@ -22,17 +22,17 @@
     </div>
     <div class="configs">
       <div class="row">
-        <div class="title">导出范围：</div>
+        <div class="title">Phạm vi xuất:</div>
         <RadioGroup
           class="config-item"
           v-model:value="rangeType"
         >
-          <RadioButton style="width: 50%;" value="all">全部</RadioButton>
-          <RadioButton style="width: 50%;" value="current">当前页</RadioButton>
+          <RadioButton style="width: 50%;" value="all">Tất cả</RadioButton>
+          <RadioButton style="width: 50%;" value="current">Trang hiện tại</RadioButton>
         </RadioGroup>
       </div>
       <div class="row">
-        <div class="title">每页数量：</div>
+        <div class="title">Số lượng mỗi trang:</div>
         <Select 
           class="config-item"
           v-model:value="count"
@@ -44,19 +44,19 @@
         />
       </div>
       <div class="row">
-        <div class="title">边缘留白：</div>
+        <div class="title">Lề trắng:</div>
         <div class="config-item">
           <Switch v-model:value="padding" />
         </div>
       </div>
       <div class="tip">
-        建议：请在弹出的打印窗口中勾选「背景图形」选项，边距选择「默认」。
+        Gợi ý: Trong cửa sổ in hiện ra, hãy tích chọn “Đồ họa nền” và chọn lề “Mặc định”.
       </div>
     </div>
 
     <div class="btns">
-      <Button class="btn export" type="primary" @click="expPDF()"><i-icon-park-outline:download /> 打印 / 导出 PDF</Button>
-      <Button class="btn close" @click="emit('close')">关闭</Button>
+      <Button class="btn export" type="primary" @click="expPDF()"><i-icon-park-outline:download /> In / Xuất PDF</Button>
+      <Button class="btn close" @click="emit('close')">Đóng</Button>
     </div>
   </div>
 </template>

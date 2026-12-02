@@ -3,10 +3,10 @@
     <div class="container">
       <div class="left">
         <div class="input-area">
-          <TextArea v-model:value="latex" placeholder="输入 LaTeX 公式" ref="textAreaRef" />
+          <TextArea v-model:value="latex" placeholder="Nhập công thức LaTeX" ref="textAreaRef" />
         </div>
         <div class="preview">
-          <div class="placeholder" v-if="!latex">公式预览</div>
+          <div class="placeholder" v-if="!latex">Xem trước công thức</div>
           <div class="preview-content" v-else>
             <FormulaContent
               :width="518"
@@ -63,8 +63,8 @@
       </div>
     </div>
     <div class="footer">
-      <Button class="btn" @click="emit('close')">取消</Button>
-      <Button class="btn" type="primary" @click="update()">确定</Button>
+      <Button class="btn" @click="emit('close')">Hủy</Button>
+      <Button class="btn" type="primary" @click="update()">Xác nhận</Button>
     </div>
   </div>
 </template>
@@ -87,8 +87,8 @@ interface TabItem {
 }
 
 const tabs: TabItem[] = [
-  { label: '常用符号', key: 'symbol' },
-  { label: '预置公式', key: 'formula' },
+  { label: 'Ký hiệu thường dùng', key: 'symbol' },
+  { label: 'Công thức có sẵn', key: 'formula' },
 ]
 
 interface LatexResult {
@@ -153,7 +153,7 @@ onMounted(() => {
 })
 
 const update = () => {
-  if (!latex.value) return message.error('公式不能为空')
+  if (!latex.value) return message.error('Công thức không được để trống')
 
   const eq = new hfmath(latex.value)
   const pathd = eq.pathd({})

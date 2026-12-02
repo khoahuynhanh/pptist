@@ -31,18 +31,18 @@ const mainStore = useMainStore()
 const { activeElementIdList, activeElementList, activeGroupElementId, toolbarState } = storeToRefs(mainStore)
 
 const elementTabs = [
-  { label: '样式', key: ToolbarStates.EL_STYLE },
-  { label: '位置', key: ToolbarStates.EL_POSITION },
-  { label: '动画', key: ToolbarStates.EL_ANIMATION },
+  { label: 'Kiểu', key: ToolbarStates.EL_STYLE },
+  { label: 'Vị trí', key: ToolbarStates.EL_POSITION },
+  { label: 'Hiệu ứng', key: ToolbarStates.EL_ANIMATION },
 ]
 const slideTabs = [
-  { label: '设计', key: ToolbarStates.SLIDE_DESIGN },
-  { label: '切换', key: ToolbarStates.SLIDE_ANIMATION },
-  { label: '动画', key: ToolbarStates.EL_ANIMATION },
+  { label: 'Thiết kế', key: ToolbarStates.SLIDE_DESIGN },
+  { label: 'Chuyển slide', key: ToolbarStates.SLIDE_ANIMATION },
+  { label: 'Hiệu ứng', key: ToolbarStates.EL_ANIMATION },
 ]
 const multiSelectTabs = [
-  { label: '样式（多选）', key: ToolbarStates.MULTI_STYLE },
-  { label: '位置（多选）', key: ToolbarStates.MULTI_POSITION },
+  { label: 'Kiểu (chọn nhiều)', key: ToolbarStates.MULTI_STYLE },
+  { label: 'Vị trí (chọn nhiều)', key: ToolbarStates.MULTI_POSITION },
 ]
 
 const setToolbarState = (value: ToolbarStates) => {

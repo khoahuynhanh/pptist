@@ -5,8 +5,8 @@
     </div>
 
     <div class="btns">
-      <Button class="btn export" type="primary" @click="exportJSON()"><i-icon-park-outline:download /> 导出 JSON</Button>
-      <Button class="btn close" @click="emit('close')">关闭</Button>
+      <Button class="btn export" type="primary" @click="exportJSON()"><i-icon-park-outline:download /> Xuất JSON</Button>
+      <Button class="btn close" @click="emit('close')">Đóng</Button>
     </div>
   </div>
 </template>

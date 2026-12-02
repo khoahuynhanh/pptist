@@ -196,23 +196,23 @@ const contextmenus = (el: HTMLElement): ContextmenuItem[] => {
   if (lv === 1) {
     return [
       {
-        text: '添加子级大纲（章）',
-        handler: () => addItem(id, 'next', '新的一章'),
+        text: 'Thêm dàn ý con (Chương)',
+        handler: () => addItem(id, 'next', 'Chương mới'),
       },
     ]
   }
   else if (lv === 2) {
     return [
       {
-        text: '上方添加同级大纲（章）',
-        handler: () => addItem(id, 'prev', '新的一章'),
+        text: 'Thêm dàn ý cùng cấp phía trên (Chương)',
+        handler: () => addItem(id, 'prev', 'Chương mới'),
       },
       {
-        text: '添加子级大纲（节）',
-        handler: () => addItem(id, 'next', '新的一节'),
+        text: 'Thêm dàn ý con (Mục)',
+        handler: () => addItem(id, 'next', 'Mục mới'),
       },
       {
-        text: '删除此章',
+        text: 'Xóa chương này',
         handler: () => deleteItem(id, true),
       },
     ]
@@ -220,30 +220,30 @@ const contextmenus = (el: HTMLElement): ContextmenuItem[] => {
   else if (lv === 3) {
     return [
       {
-        text: '上方添加同级大纲（节）',
-        handler: () => addItem(id, 'prev', '新的一节'),
+        text: 'Thêm dàn ý cùng cấp phía trên (Mục)',
+        handler: () => addItem(id, 'prev', 'Mục mới'),
       },
       {
-        text: '添加子级大纲（项）',
-        handler: () => addItem(id, 'next', '新的一项'),
+        text: 'Thêm dàn ý con (Mục con)',
+        handler: () => addItem(id, 'next', 'Mục con mới'),
       },
       {
-        text: '删除此节',
+        text: 'Xóa mục này',
         handler: () => deleteItem(id, true),
       },
     ]
   }
   return [
     {
-      text: '上方添加同级大纲（项）',
-      handler: () => addItem(id, 'prev', '新的一项'),
+      text: 'Thêm dàn ý cùng cấp phía trên (Mục con)',
+      handler: () => addItem(id, 'prev', 'Mục con mới'),
     },
     {
-      text: '下方添加同级大纲（项）',
-      handler: () => addItem(id, 'next', '新的一项'),
+      text: 'Thêm dàn ý cùng cấp phía dưới (Mục con)',
+      handler: () => addItem(id, 'next', 'Mục con mới'),
     },
     {
-      text: '删除此项',
+      text: 'Xóa mục con này',
       handler: () => deleteItem(id),
     },
   ]
@@ -335,13 +335,13 @@ const contextmenus = (el: HTMLElement): ContextmenuItem[] => {
     }
   }
   .item.lv-1 .flag::after {
-    content: '主题';
+    content: 'Chủ đề';
   }
   .item.lv-2 .flag::after {
-    content: '章';
+    content: 'Chương';
   }
   .item.lv-3 .flag::after {
-    content: '节';
+    content: 'Mục';
   }
   .item.lv-4 .flag::after {
     opacity: 0;

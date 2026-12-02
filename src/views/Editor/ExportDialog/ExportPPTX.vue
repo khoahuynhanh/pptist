@@ -13,28 +13,28 @@
     </div>
     <div class="configs">
       <div class="row">
-        <div class="title">导出范围：</div>
+        <div class="title">Phạm vi xuất:</div>
         <RadioGroup
           class="config-item"
           v-model:value="rangeType"
         >
-          <RadioButton style="width: 33.33%;" value="all">全部</RadioButton>
-          <RadioButton style="width: 33.33%;" value="current">当前页</RadioButton>
-          <RadioButton style="width: 33.33%;" value="custom">自定义</RadioButton>
+          <RadioButton style="width: 33.33%;" value="all">Tất cả</RadioButton>
+          <RadioButton style="width: 33.33%;" value="current">Trang hiện tại</RadioButton>
+          <RadioButton style="width: 33.33%;" value="custom">Tùy chỉnh</RadioButton>
         </RadioGroup>
       </div>
       <div class="row">
-        <div class="title">导出模式：</div>
+        <div class="title">Chế độ xuất:</div>
         <RadioGroup
           class="config-item"
           v-model:value="exportMode"
         >
-          <RadioButton style="width: 50%;" value="standard">标准版</RadioButton>
-          <RadioButton style="width: 50%;" value="image">纯图版</RadioButton>
+          <RadioButton style="width: 50%;" value="standard">Bản chuẩn</RadioButton>
+          <RadioButton style="width: 50%;" value="image">Bản chỉ ảnh</RadioButton>
         </RadioGroup>
       </div>
       <div class="row" style="margin-bottom: 32px" v-if="rangeType === 'custom'">
-        <div class="title" :data-range="`（${range[0]} ~ ${range[1]}）`">自定义范围：</div>
+        <div class="title" :data-range="`(${range[0]} ~ ${range[1]})`">Phạm vi tùy chỉnh:</div>
         <Slider
           class="config-item"
           range
@@ -47,29 +47,29 @@
       
       <template v-if="exportMode === 'standard'">
         <div class="row">
-          <div class="title">忽略音频/视频：</div>
+          <div class="title">Bỏ qua âm thanh/video:</div>
           <div class="config-item">
-            <Switch v-model:value="ignoreMedia" v-tooltip="'导出时默认忽略音视频，若您的幻灯片中存在音视频元素，且希望将其导出到PPTX文件中，可选择关闭「忽略音视频」选项，但要注意这将会大幅增加导出用时。'" />
+            <Switch v-model:value="ignoreMedia" v-tooltip="'Khi xuất, âm thanh/video được bỏ qua theo mặc định. Nếu slide của bạn có phần tử âm thanh/video và bạn muốn xuất chúng vào tệp PPTX, hãy tắt tùy chọn “Bỏ qua âm thanh/video”, nhưng lưu ý việc này sẽ làm tăng đáng kể thời gian xuất.'" />
           </div>
         </div>
         <div class="row">
-          <div class="title">覆盖默认母版：</div>
+          <div class="title">Ghi đè slide cái mặc định:</div>
           <div class="config-item">
             <Switch v-model:value="masterOverwrite" />
           </div>
         </div>
 
         <div class="tip" v-if="!ignoreMedia">
-          提示：1. 支持导出格式：avi、mp4、mov、wmv、mp3、wav；2. 跨域资源无法导出。
+          Lưu ý: 1. Định dạng xuất được hỗ trợ: avi, mp4, mov, wmv, mp3, wav; 2. Không xuất được tài nguyên khác miền.
         </div>
       </template>
     </div>
     <div class="btns">
-      <Button class="btn export" type="primary" @click="execExport()"><i-icon-park-outline:download /> 导出 PPTX</Button>
-      <Button class="btn close" @click="emit('close')">关闭</Button>
+      <Button class="btn export" type="primary" @click="execExport()"><i-icon-park-outline:download /> Xuất PPTX</Button>
+      <Button class="btn close" @click="emit('close')">Đóng</Button>
     </div>
 
-    <FullscreenSpin :loading="exporting" tip="正在导出..." />
+    <FullscreenSpin :loading="exporting" tip="Đang xuất..." />
   </div>
 </template>
 

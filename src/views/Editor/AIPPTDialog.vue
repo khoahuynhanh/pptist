@@ -2,9 +2,9 @@
   <div class="aippt-dialog">
     <div class="header">
       <span class="title">AIPPT</span>
-      <span class="subtite" v-if="step === 'template'">从下方挑选合适的模板生成PPT，或<span class="local" v-tooltip="'上传.pptist格式模板文件'" @click="uploadLocalTemplate()">使用本地模板生成</span></span>
-      <span class="subtite" v-else-if="step === 'outline'">确认下方内容大纲（点击编辑内容，右键添加/删除大纲项），开始选择模板</span>
-      <span class="subtite" v-else>在下方输入您的PPT主题，并适当补充信息，如行业、岗位、学科、用途等</span>
+      <span class="subtite" v-if="step === 'template'">Chọn mẫu phù hợp bên dưới để tạo PPT, hoặc<span class="local" v-tooltip="'Tải lên tệp mẫu định dạng .pptist'" @click="uploadLocalTemplate()">Dùng mẫu trên máy để tạo</span></span>
+      <span class="subtite" v-else-if="step === 'outline'">Xác nhận dàn ý bên dưới (bấm để sửa nội dung, chuột phải để thêm/xóa mục dàn ý), rồi bắt đầu chọn mẫu</span>
+      <span class="subtite" v-else>Nhập chủ đề PPT bên dưới và bổ sung thêm thông tin như ngành nghề, vị trí, môn học, mục đích sử dụng…</span>
     </div>
     
     <template v-if="step === 'setup'">
@@ -12,12 +12,12 @@
         ref="inputRef"
         v-model:value="keyword" 
         :maxlength="50" 
-        placeholder="请输入PPT主题，如：大学生职业生涯规划" 
+        placeholder="Nhập chủ đề PPT, VD: Lập kế hoạch nghề nghiệp cho sinh viên" 
         @enter="createOutline()"
       >
         <template #suffix>
           <span class="count">{{ keyword.length }} / 50</span>
-          <div class="submit" type="primary" @click="createOutline()"><i-icon-park-outline:send class="icon" /> AI 生成</div>
+          <div class="submit" type="primary" @click="createOutline()"><i-icon-park-outline:send class="icon" /> Tạo bằng AI</div>
         </template>
       </Input>
       <div class="recommends">
@@ -25,35 +25,35 @@
       </div>
       <div class="configs">
         <div class="config-item">
-          <div class="label">语言：</div>
+          <div class="label">Ngôn ngữ:</div>
           <Select 
             class="config-content"
             style="width: 80px;"
             v-model:value="language"
             :options="[
-              { label: '中文', value: '中文' },
-              { label: '英文', value: 'English' },
-              { label: '日文', value: '日本語' },
+              { label: 'Tiếng Trung', value: '中文' },
+              { label: 'Tiếng Anh', value: 'English' },
+              { label: 'Tiếng Nhật', value: '日本語' },
             ]"
           />
         </div>
         <div class="config-item">
-          <div class="label">风格：</div>
+          <div class="label">Phong cách:</div>
           <Select 
             class="config-content"
             style="width: 80px;"
             v-model:value="style"
             :options="[
-              { label: '通用', value: '通用' },
-              { label: '学术风', value: '学术风' },
-              { label: '职场风', value: '职场风' },
-              { label: '教育风', value: '教育风' },
-              { label: '营销风', value: '营销风' },
+              { label: 'Chung', value: '通用' },
+              { label: 'Học thuật', value: '学术风' },
+              { label: 'Công sở', value: '职场风' },
+              { label: 'Giáo dục', value: '教育风' },
+              { label: 'Marketing', value: '营销风' },
             ]"
           />
         </div>
         <div class="config-item">
-          <div class="label">模型：</div>
+          <div class="label">Mô hình:</div>
           <Select 
             class="config-content"
             style="width: 190px;"
@@ -67,23 +67,23 @@
           />
         </div>
         <div class="config-item">
-          <div class="label">配图：</div>
+          <div class="label">Ảnh minh họa:</div>
           <Select 
             class="config-content"
             style="width: 100px;"
             v-model:value="img"
             :options="[
-              { label: '无', value: '' },
-              { label: '模拟测试', value: 'test' },
-              { label: 'AI搜图', value: 'ai-search', disabled: true },
-              { label: 'AI生图', value: 'ai-create', disabled: true },
+              { label: 'Không có', value: '' },
+              { label: 'Mô phỏng kiểm tra', value: 'test' },
+              { label: 'Tìm ảnh bằng AI', value: 'ai-search', disabled: true },
+              { label: 'Tạo ảnh bằng AI', value: 'ai-create', disabled: true },
             ]"
           />
         </div>
       </div>
       <div class="configs" v-if="!isEmptySlide">
         <div class="config-item">
-          <Checkbox v-model:value="overwrite">覆盖已有幻灯片</Checkbox>
+          <Checkbox v-model:value="overwrite">Ghi đè lên các slide hiện có</Checkbox>
         </div>
       </div>
     </template>
@@ -93,8 +93,8 @@
          <OutlineEditor v-model:value="outline" />
        </div>
       <div class="btns" v-if="!outlineCreating">
-        <Button class="btn" type="primary" @click="step = 'template'">选择模板</Button>
-        <Button class="btn" @click="outline = ''; step = 'setup'">返回重新生成</Button>
+        <Button class="btn" type="primary" @click="step = 'template'">Chọn mẫu</Button>
+        <Button class="btn" @click="outline = ''; step = 'setup'">Quay lại tạo lại</Button>
       </div>
     </div>
     <div class="select-template" v-if="step === 'template'">
@@ -109,12 +109,12 @@
         </div>
       </div>
       <div class="btns">
-        <Button class="btn" type="primary" @click="createPPT()">生成</Button>
-        <Button class="btn" @click="step = 'outline'">返回大纲</Button>
+        <Button class="btn" type="primary" @click="createPPT()">Tạo</Button>
+        <Button class="btn" @click="step = 'outline'">Quay lại dàn ý</Button>
       </div>
     </div>
 
-    <FullscreenSpin :loading="loading" tip="AI生成中，请耐心等待 ..." />
+    <FullscreenSpin :loading="loading" tip="AI đang tạo, vui lòng chờ ..." />
   </div>
 </template>
 
@@ -159,16 +159,16 @@ const outlineRef = useTemplateRef<HTMLElement>('outlineRef')
 const inputRef = useTemplateRef<InstanceType<typeof Input>>('inputRef')
 
 const recommends = ref([
-  '2025科技前沿动态',
-  '大数据如何改变世界',
-  '餐饮市场调查与研究',
-  'AIGC在教育领域的应用',
-  '社交媒体与品牌营销',
-  '5G技术如何改变我们的生活',
-  '年度工作总结与展望',
-  '区块链技术及其应用',
-  '大学生职业生涯规划',
-  '公司年会策划方案',
+  'Xu hướng công nghệ mới nhất 2025',
+  'Dữ liệu lớn đang thay đổi thế giới như thế nào',
+  'Khảo sát và nghiên cứu thị trường ẩm thực',
+  'Ứng dụng AIGC trong lĩnh vực giáo dục',
+  'Mạng xã hội và marketing thương hiệu',
+  'Công nghệ 5G đang thay đổi cuộc sống như thế nào',
+  'Tổng kết công việc năm và định hướng',
+  'Công nghệ blockchain và ứng dụng',
+  'Lập kế hoạch nghề nghiệp cho sinh viên',
+  'Kế hoạch tổ chức tiệc tất niên công ty',
 ]) 
 
 onMounted(() => {
@@ -183,7 +183,7 @@ const setKeyword = (value: string) => {
 }
 
 const createOutline = async () => {
-  if (!keyword.value) return message.error('请先输入PPT主题')
+  if (!keyword.value) return message.error('Vui lòng nhập chủ đề PPT trước')
 
   loading.value = true
   outlineCreating.value = true
@@ -198,7 +198,7 @@ const createOutline = async () => {
   })
   if (typeof stream === 'object' && stream.state === -1) {
     loading.value = false
-    return message.error('该模型API的并发数过高，请更换其他模型重试')
+    return message.error('Số lượng yêu cầu đồng thời tới API của mô hình này quá cao, vui lòng đổi mô hình khác và thử lại')
   }
 
   loading.value = false
@@ -232,7 +232,7 @@ const createOutline = async () => {
 const createPPT = async (template?: { slides: Slide[], theme: SlideTheme }) => {
   loading.value = true
   mainStore.setAIPPTDialogState('running')
-  message.loading('演示文稿生成中，请稍等 ...', { duration: 0 })
+  message.loading('Đang tạo bài thuyết trình, vui lòng chờ ...', { duration: 0 })
 
   if (overwrite.value) resetSlides()
 
@@ -249,7 +249,7 @@ const createPPT = async (template?: { slides: Slide[], theme: SlideTheme }) => {
     loading.value = false
     message.closeAll()
     mainStore.setAIPPTDialogState(true)
-    return message.error('该模型不可用，请更换其他模型重试')
+    return message.error('Mô hình này không khả dụng, vui lòng đổi mô hình khác và thử lại')
   }
 
   if (img.value === 'test') {
@@ -317,7 +317,7 @@ const uploadLocalTemplate = () => {
           createPPT({ slides, theme })
         }
         catch {
-          message.error('上传的模板文件数据异常，请重新上传或使用预置模板')
+          message.error('Dữ liệu tệp mẫu tải lên không hợp lệ, vui lòng tải lại hoặc dùng mẫu có sẵn')
         }
       })
       reader.readAsText(file)

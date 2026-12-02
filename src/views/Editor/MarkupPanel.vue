@@ -3,14 +3,14 @@
     class="notes-panel" 
     :width="300" 
     :height="130" 
-    title="幻灯片类型标注" 
+    title="Gắn nhãn loại slide" 
     :left="-270" 
     :top="90"
     @close="close()"
   >
     <div class="container">
       <div class="row">
-        <div style="width: 40%;">当前页面类型：</div>
+        <div style="width: 40%;">Loại trang hiện tại:</div>
         <Select
           style="width: 60%;"
           :value="slideType"
@@ -19,7 +19,7 @@
         />
       </div>
       <div class="row" v-if="handleElement && (handleElement.type === 'text' || (handleElement.type === 'shape' && handleElement.text))">
-        <div style="width: 40%;">当前文本类型：</div>
+        <div style="width: 40%;">Loại văn bản hiện tại:</div>
         <Select
           style="width: 60%;"
           :value="textType"
@@ -28,7 +28,7 @@
         />
       </div>
       <div class="row" v-else-if="handleElement && handleElement.type === 'image'">
-        <div style="width: 40%;">当前图片类型：</div>
+        <div style="width: 40%;">Loại ảnh hiện tại:</div>
         <Select
           style="width: 60%;"
           :value="imageType"
@@ -36,7 +36,7 @@
           :options="imageTypeOptions"
         />
       </div>
-      <div class="placeholder" v-else>选中图片、文字、带文字的形状，标记类型</div>
+      <div class="placeholder" v-else>Chọn ảnh, văn bản hoặc hình có chữ để gắn nhãn loại</div>
     </div>
   </MoveablePanel>
 </template>
@@ -56,33 +56,33 @@ const { currentSlide } = storeToRefs(slidesStore)
 const { handleElement, handleElementId } = storeToRefs(mainStore)
 
 const slideTypeOptions = ref<{ label: string; value: SlideType | '' }[]>([
-  { label: '未标记类型', value: '' },
-  { label: '封面页', value: 'cover' },
-  { label: '目录页', value: 'contents' },
-  { label: '过渡页', value: 'transition' },
-  { label: '内容页', value: 'content' },
-  { label: '结束页', value: 'end' },
+  { label: 'Chưa gắn nhãn', value: '' },
+  { label: 'Trang bìa', value: 'cover' },
+  { label: 'Trang mục lục', value: 'contents' },
+  { label: 'Trang chuyển tiếp', value: 'transition' },
+  { label: 'Trang nội dung', value: 'content' },
+  { label: 'Trang kết thúc', value: 'end' },
 ])
 
 const textTypeOptions = ref<{ label: string; value: TextType | '' }[]>([
-  { label: '未标记类型', value: '' },
-  { label: '标题', value: 'title' },
-  { label: '副标题', value: 'subtitle' },
-  { label: '正文', value: 'content' },
-  { label: '列表项目', value: 'item' },
-  { label: '列表项标题', value: 'itemTitle' },
-  { label: '注释', value: 'notes' },
-  { label: '页眉', value: 'header' },
-  { label: '页脚', value: 'footer' },
-  { label: '节编号', value: 'partNumber' },
-  { label: '项目编号', value: 'itemNumber' },
+  { label: 'Chưa gắn nhãn', value: '' },
+  { label: 'Tiêu đề', value: 'title' },
+  { label: 'Tiêu đề phụ', value: 'subtitle' },
+  { label: 'Nội dung chính', value: 'content' },
+  { label: 'Mục danh sách', value: 'item' },
+  { label: 'Tiêu đề mục danh sách', value: 'itemTitle' },
+  { label: 'Chú thích', value: 'notes' },
+  { label: 'Đầu trang', value: 'header' },
+  { label: 'Chân trang', value: 'footer' },
+  { label: 'Số mục', value: 'partNumber' },
+  { label: 'Số thứ tự mục', value: 'itemNumber' },
 ])
 
 const imageTypeOptions = ref<{ label: string; value: ImageType | '' }[]>([
-  { label: '未标记类型', value: '' },
-  { label: '页面插图', value: 'pageFigure' },
-  { label: '项目插图', value: 'itemFigure' },
-  { label: '背景图', value: 'background' },
+  { label: 'Chưa gắn nhãn', value: '' },
+  { label: 'Ảnh minh họa trang', value: 'pageFigure' },
+  { label: 'Ảnh minh họa mục', value: 'itemFigure' },
+  { label: 'Ảnh nền', value: 'background' },
 ])
 
 const slideType = computed(() => currentSlide.value?.type || '')

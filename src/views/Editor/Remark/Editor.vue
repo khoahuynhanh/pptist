@@ -177,7 +177,7 @@ onMounted(() => {
       input: handleInput,
     },
   }, {
-    placeholder: '点击输入演讲者备注',
+    placeholder: 'Bấm để nhập ghi chú của người thuyết trình',
   })
 
   menuInstance.value = tippy(editorViewRef.value!, {

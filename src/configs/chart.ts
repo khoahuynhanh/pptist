@@ -1,61 +1,61 @@
 import type { ChartData, ChartType } from '@/types/slides'
 
 export const CHART_TYPE_MAP: Record<ChartType, string> = {
-  'bar': '柱状图',
-  'column': '条形图',
-  'line': '折线图',
-  'area': '面积图',
-  'scatter': '散点图',
-  'pie': '饼图',
-  'ring': '环形图',
-  'radar': '雷达图',
-  'funnel': '漏斗图',
+  'bar': 'Biểu đồ cột',
+  'column': 'Biểu đồ thanh ngang',
+  'line': 'Biểu đồ đường',
+  'area': 'Biểu đồ vùng',
+  'scatter': 'Biểu đồ phân tán',
+  'pie': 'Biểu đồ tròn',
+  'ring': 'Biểu đồ vành khăn',
+  'radar': 'Biểu đồ radar',
+  'funnel': 'Biểu đồ phễu',
 }
 
 export const CHART_DEFAULT_DATA: Record<ChartType, ChartData> = {
   'bar': {
-    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],
-    legends: ['系列1', '系列2'],
+    labels: ['Danh mục 1', 'Danh mục 2', 'Danh mục 3', 'Danh mục 4', 'Danh mục 5'],
+    legends: ['Chuỗi 1', 'Chuỗi 2'],
     series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]],
   },
   'column': {
-    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],
-    legends: ['系列1', '系列2'],
+    labels: ['Danh mục 1', 'Danh mục 2', 'Danh mục 3', 'Danh mục 4', 'Danh mục 5'],
+    legends: ['Chuỗi 1', 'Chuỗi 2'],
     series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]],
   },
   'line': {
-    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],
-    legends: ['系列1', '系列2'],
+    labels: ['Danh mục 1', 'Danh mục 2', 'Danh mục 3', 'Danh mục 4', 'Danh mục 5'],
+    legends: ['Chuỗi 1', 'Chuỗi 2'],
     series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]],
   },
   'pie': {
-    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],
-    legends: ['值'],
+    labels: ['Danh mục 1', 'Danh mục 2', 'Danh mục 3', 'Danh mục 4', 'Danh mục 5'],
+    legends: ['Giá trị'],
     series: [[12, 19, 5, 2, 18]],
   },
   'ring': {
-    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],
-    legends: ['值'],
+    labels: ['Danh mục 1', 'Danh mục 2', 'Danh mục 3', 'Danh mục 4', 'Danh mục 5'],
+    legends: ['Giá trị'],
     series: [[12, 19, 5, 2, 18]],
   },
   'area': {
-    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],
-    legends: ['系列1', '系列2'],
+    labels: ['Danh mục 1', 'Danh mục 2', 'Danh mục 3', 'Danh mục 4', 'Danh mục 5'],
+    legends: ['Chuỗi 1', 'Chuỗi 2'],
     series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]],
   },
   'radar': {
-    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],
-    legends: ['系列1', '系列2'],
+    labels: ['Danh mục 1', 'Danh mục 2', 'Danh mục 3', 'Danh mục 4', 'Danh mục 5'],
+    legends: ['Chuỗi 1', 'Chuỗi 2'],
     series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]],
   },
   'scatter': {
-    labels: ['坐标1', '坐标2', '坐标3', '坐标4', '坐标5'],
+    labels: ['Tọa độ 1', 'Tọa độ 2', 'Tọa độ 3', 'Tọa độ 4', 'Tọa độ 5'],
     legends: ['X', 'Y'],
     series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]],
   },
   'funnel': {
-    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],
-    legends: ['值'],
+    labels: ['Danh mục 1', 'Danh mục 2', 'Danh mục 3', 'Danh mục 4', 'Danh mục 5'],
+    legends: ['Giá trị'],
     series: [[1000, 600, 300, 120, 40]],
   },
 }

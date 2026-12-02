@@ -73,7 +73,7 @@ const props = withDefaults(defineProps<{
   autofocus: false,
   defaultLabel: '',
   search: false,
-  searchLabel: '搜索',
+  searchLabel: 'Tìm kiếm',
 })
 
 const emit = defineEmits<{

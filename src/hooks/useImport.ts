@@ -52,7 +52,7 @@ const convertImportedChart = (input: Chart) => {
     const sharedX = series.every(item => item.values.length === xValues.length && item.values.every((point, index) => point.x === xValues[index]))
     if (sharedX) {
       data = {
-        labels: xValues.map((_, index) => `坐标${index + 1}`),
+        labels: xValues.map((_, index) => `Tọa độ ${index + 1}`),
         legends: ['X', ...series.map((item, index) => item.key || `Y${index + 1}`)],
         series: [xValues, ...series.map(item => item.values.map(point => point.y))],
       }
@@ -60,7 +60,7 @@ const convertImportedChart = (input: Chart) => {
     else {
       const points = series.flatMap(item => item.values)
       data = {
-        labels: points.map((_, index) => `坐标${index + 1}`),
+        labels: points.map((_, index) => `Tọa độ ${index + 1}`),
         legends: ['X', series.map(item => item.key).filter(Boolean).join(' / ') || 'Y'],
         series: [points.map(point => point.x), points.map(point => point.y)],
       }
@@ -486,7 +486,7 @@ export default () => {
         else addSlidesFromData(slides)
       }
       catch {
-        message.error('无法正确读取 / 解析该文件')
+        message.error('Không thể đọc / phân tích đúng tệp này')
       }
     })
     reader.readAsText(file)
@@ -519,7 +519,7 @@ export default () => {
         else addSlidesFromData(slides)
       }
       catch {
-        message.error('无法正确读取 / 解析该文件')
+        message.error('Không thể đọc / phân tích đúng tệp này')
       }
     })
     reader.readAsText(file)
@@ -847,7 +847,7 @@ export default () => {
       }
       catch {
         exporting.value = false
-        message.error('无法正确读取 / 解析该文件')
+        message.error('Không thể đọc / phân tích đúng tệp này')
         return
       }
 
