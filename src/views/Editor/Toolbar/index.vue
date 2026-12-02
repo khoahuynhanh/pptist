@@ -38,7 +38,6 @@ const elementTabs = [
 const slideTabs = [
   { label: 'Thiết kế', key: ToolbarStates.SLIDE_DESIGN },
   { label: 'Chuyển slide', key: ToolbarStates.SLIDE_ANIMATION },
-  { label: 'Hiệu ứng', key: ToolbarStates.EL_ANIMATION },
 ]
 const multiSelectTabs = [
   { label: 'Kiểu (chọn nhiều)', key: ToolbarStates.MULTI_STYLE },
