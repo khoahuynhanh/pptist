@@ -40,21 +40,53 @@
                 <span class="label">PPTIST</span>
                 <span class="sub-label">(Định dạng riêng)</span>
               </FileInput>
+              <div class="import-block" @click="mainMenuVisible = false; markdownImportDialogVisible = true">
+                <span class="icon"><i-custom:file-md /></span>
+                <span class="label">Markdown</span>
+                <span class="sub-label">(Dán văn bản)</span>
+              </div>
             </div>
           </div>
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="setDialogForExport('pptx')"><i-icon-park-outline:download class="icon" /> Xuất file</PopoverMenuItem>
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="resetSlides(); mainMenuVisible = false"><i-icon-park-outline:refresh class="icon" /> Đặt lại slide</PopoverMenuItem>
+          <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; newDeckConfirmVisible = true"><i-icon-park-outline:plus class="icon" /> Bài mới</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="openMarkupPanel(); mainMenuVisible = false"><i-icon-park-outline:mark class="icon" /> Gắn nhãn loại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; hotkeyDrawerVisible = true"><i-icon-park-outline:command class="icon" /> Thao tác nhanh</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="goLink('https://github.com/pipipi-pikachu/PPTist/issues')"><i-icon-park-outline:comment class="icon" /> Góp ý</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="goLink('https://github.com/pipipi-pikachu/PPTist/blob/master/doc/Q&A.md')"><i-icon-park-outline:helpcenter class="icon" /> Câu hỏi thường gặp</PopoverMenuItem>
           <Divider :margin="10" />
+          <div class="autosave-status" v-if="savedLabel">{{ savedLabel }}</div>
           <div class="statement">Lưu ý: Trang này chỉ dùng để thử nghiệm/demo, không cung cấp dịch vụ nào</div>
         </template>
         <div class="menu-item"><i-icon-park-outline:hamburger-button class="icon" /></div>
       </Popover>
+
+      <Modal
+        :visible="markdownImportDialogVisible"
+        :width="640"
+        closeButton
+        @update:visible="(visible) => markdownImportDialogVisible = visible"
+      >
+        <MarkdownImportDialog @close="markdownImportDialogVisible = false" />
+      </Modal>
+
+      <Modal
+        :visible="newDeckConfirmVisible"
+        :width="400"
+        closeButton
+        @update:visible="(visible) => newDeckConfirmVisible = visible"
+      >
+        <div class="new-deck-confirm">
+          <div class="new-deck-title">Bài mới</div>
+          <div class="new-deck-text">Tạo bài thuyết trình mới? Bản nháp đã tự lưu sẽ bị xóa và deck hiện tại sẽ trở về trống.</div>
+          <div class="new-deck-actions">
+            <Button @click="newDeckConfirmVisible = false">Hủy</Button>
+            <Button type="primary" @click="confirmNewDeck()">Tạo bài mới</Button>
+          </div>
+        </div>
+      </Modal>
 
       <div class="title">
         <Input 
@@ -111,18 +143,22 @@
 </template>
 
 <script lang="ts" setup>
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
+import { clearDraft, lastSavedAt } from '@/utils/autosave'
 import useScreening from '@/hooks/useScreening'
 import useImport from '@/hooks/useImport'
 import useSlideHandler from '@/hooks/useSlideHandler'
 import type { DialogForExportTypes } from '@/types/export'
 
 import HotkeyDoc from './HotkeyDoc.vue'
+import MarkdownImportDialog from '../MarkdownImportDialog.vue'
 import FileInput from '@/components/FileInput.vue'
 import FullscreenSpin from '@/components/FullscreenSpin.vue'
+import Button from '@/components/Button.vue'
 import Drawer from '@/components/Drawer.vue'
+import Modal from '@/components/Modal.vue'
 import Input from '@/components/Input.vue'
 import Popover from '@/components/Popover.vue'
 import PopoverMenuItem from '@/components/PopoverMenuItem.vue'
@@ -137,6 +173,8 @@ const { resetSlides } = useSlideHandler()
 
 const mainMenuVisible = ref(false)
 const hotkeyDrawerVisible = ref(false)
+const markdownImportDialogVisible = ref(false)
+const newDeckConfirmVisible = ref(false)
 const editingTitle = ref(false)
 const titleValue = ref('')
 const titleInputRef = useTemplateRef<InstanceType<typeof Input>>('titleInputRef')
@@ -168,6 +206,25 @@ const openMarkupPanel = () => {
 
 const openAIPPTDialog = () => {
   mainStore.setAIPPTDialogState(true)
+}
+
+// "Đã lưu HH:MM" — cập nhật mỗi lần tự lưu xong (kể cả lúc vừa khôi phục draft).
+const savedLabel = computed(() => {
+  if (!lastSavedAt.value) return ''
+  const date = new Date(lastSavedAt.value)
+  const hh = String(date.getHours()).padStart(2, '0')
+  const mm = String(date.getMinutes()).padStart(2, '0')
+  return `Đã lưu ${hh}:${mm}`
+})
+
+const confirmNewDeck = async () => {
+  newDeckConfirmVisible.value = false
+  mainMenuVisible.value = false
+  // Xóa draft trước (hủy luôn lần lưu đang chờ), rồi về deck trống.
+  // Lần tự lưu sau đó sẽ ghi lại deck trống nên tải lại trang vẫn trống.
+  await clearDraft()
+  slidesStore.setTitle('')
+  resetSlides()
 }
 </script>
 
@@ -365,5 +422,28 @@ const openAIPPTDialog = () => {
 .github-link {
   display: inline-block;
   height: 30px;
+}
+.autosave-status {
+  font-size: 12px;
+  color: #999;
+  padding: 8px 10px;
+}
+.new-deck-confirm {
+  .new-deck-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  .new-deck-text {
+    font-size: 13px;
+    color: #666;
+    line-height: 1.6;
+    margin-bottom: 16px;
+  }
+  .new-deck-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
 }
 </style>

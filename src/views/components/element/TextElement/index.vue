@@ -50,6 +50,7 @@
           :editable="!elementInfo.lock"
           :value="elementInfo.content"
           @update="({ value, ignore }) => updateContent(value, ignore)"
+          @blur="() => runAutofit()"
           @mousedown="$event => handleSelectElement($event, false)"
         />
 
@@ -70,6 +71,7 @@ import type { PPTTextElement } from '@/types/slides'
 import type { ContextmenuItem } from '@/components/Contextmenu/types'
 import useElementShadow from '@/views/components/element/hooks/useElementShadow'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
+import { autofitTextContent, notifyAutofitted, shouldAutofitOnLoad, markAutofittedOnLoad } from '@/utils/textAutofit'
 
 import ElementOutline from '@/views/components/element/ElementOutline.vue'
 import ProsemirrorEditor from '@/views/components/element/ProsemirrorEditor.vue'
@@ -83,6 +85,7 @@ const props = defineProps<{
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
 const { handleElementId, isScaling } = storeToRefs(mainStore)
+const { slideIndex } = storeToRefs(slidesStore)
 
 const { addHistorySnapshot } = useHistorySnapshot()
 
@@ -184,6 +187,10 @@ const resizeObserver = new ResizeObserver(updateTextElementHeight)
 
 onMounted(() => {
   if (elementRef.value) resizeObserver.observe(elementRef.value)
+  // Tự co chữ khi nạp slide (chỉ hộp chữ cố định chiều cao bị tràn)
+  nextTick(() => {
+    requestAnimationFrame(() => runAutofit(true))
+  })
 })
 onUnmounted(() => {
   if (elementRef.value) resizeObserver.unobserve(elementRef.value)
@@ -196,6 +203,34 @@ const updateContent = (content: string, ignore = false) => {
   })
   
   if (!ignore) addHistorySnapshot()
+}
+
+// Tự co chữ khi tràn khung (tính năng #6).
+// Chỉ áp cho hộp chữ thường có chiều cao cố định, không áp cho hộp chữ dọc
+// (tràn theo chiều ngang) hay hộp đã khóa. Không chạy trong lúc đang gõ,
+// chỉ chạy khi kết thúc sửa (blur) và lúc nạp slide.
+// Co chữ là một lần sửa nên đi qua updateContent bình thường để có trong
+// lịch sử hoàn tác; chỉ thu nhỏ, không bao giờ phóng to lại.
+const getLiveContent = (): string => {
+  // Đọc HTML trực tiếp từ DOM của ProseMirror để lấy nội dung mới nhất,
+  // vì update (debounce 300ms) có thể chưa kịp đồng bộ về store lúc blur.
+  const editor = elementRef.value?.querySelector('.ProseMirror')
+  if (editor) return editor.innerHTML
+  return props.elementInfo.content
+}
+
+const runAutofit = (fromLoad = false): boolean => {
+  if (!props.elementInfo.fixedHeight || props.elementInfo.vertical || props.elementInfo.lock) return false
+  if (!elementRef.value) return false
+  if (fromLoad && !shouldAutofitOnLoad(props.elementInfo.id, props.elementInfo.content)) return false
+
+  const result = autofitTextContent(getLiveContent(), elementRef.value)
+  if (!result.fitted) return false
+
+  updateContent(result.content)
+  markAutofittedOnLoad(props.elementInfo.id, result.content)
+  notifyAutofitted(slideIndex.value + 1)
+  return true
 }
 
 const checkEmptyText = debounce(function() {

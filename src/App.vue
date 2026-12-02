@@ -14,6 +14,7 @@ import { nanoid } from 'nanoid'
 import { useScreenStore, useMainStore, useSnapshotStore, useSlidesStore } from '@/store'
 import { LOCALSTORAGE_KEY_DISCARDED_DB } from '@/configs/storage'
 import { deleteDiscardedDB } from '@/utils/database'
+import { loadDraft, saveDraft, saveDraftNow } from '@/utils/autosave'
 import { isPC } from '@/utils/common'
 import api from '@/services'
 
@@ -47,11 +48,31 @@ onMounted(async () => {
     screenStore.setScreening(true)
   }
   else {
-    const slides = await api.getMockData('slides')
-    slidesStore.setSlides(slides)
+    // Tự lưu: đọc bản nháp trước (DB tự lưu tên 'PPTAutosaveDB' không chứa
+    // chuỗi 'PPTist' nên deleteDiscardedDB() không xóa nó), chỉ nạp slide mẫu khi chưa có draft.
+    const draft = await loadDraft()
+    if (draft) {
+      slidesStore.setTitle(draft.title || '')
+      slidesStore.setSlides(draft.slides)
+    }
+    else {
+      const slides = await api.getMockData('slides')
+      slidesStore.setSlides(slides)
+    }
 
     await deleteDiscardedDB()
     snapshotStore.initSnapshotDatabase()
+
+    // Ghi lại draft vừa đọc để đóng trang không sửa gì cũng không mất bài;
+    // giữ nguyên giờ lưu gốc.
+    if (draft) await saveDraftNow(draft.slides, draft.title, draft.updatedAt)
+
+    // Đăng ký tự lưu SAU khi nạp xong, để lần nạp đầu không tự ghi đè.
+    // Mọi thay đổi sau đó (sửa tay, AIPPT, nhập file, đổi template, hoàn tác...)
+    // đều đi qua store nên đều được tự lưu.
+    slidesStore.$subscribe((_mutation, state) => {
+      saveDraft(state.slides, state.title)
+    })
   }
 })
 

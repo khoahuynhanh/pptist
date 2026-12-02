@@ -117,13 +117,14 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .templates {
-  width: 500px;
+  width: 800px;
+  max-width: calc(100vw - 20px);
   height: 500px;
   display: flex;
   user-select: none;
 }
 .catalogs {
-  width: 108px;
+  width: 175px;
   margin-right: 10px;
   padding-right: 10px;
   border-right: 1px solid $borderColor;
@@ -133,6 +134,7 @@ onMounted(() => {
     padding: 7px 8px;
     border-radius: $borderRadius;
     cursor: pointer;
+    white-space: nowrap;
 
     &:hover {
       background-color: #f5f5f5;
@@ -174,6 +176,8 @@ onMounted(() => {
     padding: 3px 8px;
     font-size: 12px;
     cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
 
     & +.type {
       margin-left: 4px;
@@ -198,7 +202,7 @@ onMounted(() => {
   cursor: pointer;
 }
 .list {
-  width: 392px;
+  width: 100%;
   padding: 2px;
   margin-right: -10px;
   padding-right: 10px;
@@ -207,7 +211,7 @@ onMounted(() => {
 }
 .slide-item {
   position: relative;
-  @include flex-grid-layout-children(2, 48%);
+  @include flex-grid-layout-children(3, 32%);
 
   &:hover .btns {
     opacity: 1;

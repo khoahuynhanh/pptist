@@ -1,0 +1,107 @@
+import Dexie, { type EntityTable } from 'dexie'
+import { ref } from 'vue'
+import type { Slide } from '@/types/slides'
+
+// Tự lưu dùng DB ổn định riêng, KHÔNG dùng DB theo phiên trong utils/database.ts
+// (DB theo phiên bị ghi hủy khi đóng trang và bị deleteDiscardedDB() dọn).
+// Tên DB cố tình KHÔNG chứa chuỗi 'PPTist' để deleteDiscardedDB() không xóa nó
+// (hàm đó xóa mọi DB tên chứa 'PPTist' mà tách '_' không đủ 3 phần).
+export const AUTOSAVE_DB_NAME = 'PPTAutosaveDB'
+
+export interface AutosaveDraft {
+  id: 'current'
+  slides: Slide[]
+  title: string
+  updatedAt: number
+}
+
+const DRAFT_ID = 'current' as const
+const SAVE_DEBOUNCE_MS = 1000
+
+const autosaveDb = new Dexie(AUTOSAVE_DB_NAME) as Dexie & {
+  draft: EntityTable<AutosaveDraft, 'id'>
+}
+
+autosaveDb.version(1).stores({
+  draft: 'id',
+})
+
+// Thời điểm lưu thành công gần nhất (ms), để header hiển thị "Đã lưu HH:MM".
+export const lastSavedAt = ref<number | null>(null)
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null
+let pending: { slides: Slide[]; title: string } | null = null
+
+const writeDraft = async (slides: Slide[], title: string, updatedAt = Date.now()) => {
+  const draft: AutosaveDraft = {
+    id: DRAFT_ID,
+    slides: JSON.parse(JSON.stringify(slides)),
+    title,
+    updatedAt,
+  }
+  await autosaveDb.draft.put(draft)
+  lastSavedAt.value = draft.updatedAt
+}
+
+// Ghi ngay, không debounce — dùng để ghi lại draft sau khi deleteDiscardedDB()
+// đã dọn DB. Giữ nguyên updatedAt gốc để giờ hiển thị không bị đổi.
+export const saveDraftNow = async (slides: Slide[], title: string, updatedAt?: number) => {
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
+  pending = null
+  try {
+    await writeDraft(slides, title, updatedAt)
+  }
+  catch (err) {
+    console.error('[Tự lưu] Không ghi được bản nháp:', err)
+  }
+}
+
+// Tự lưu có debounce ~1s: gom các thay đổi liên tiếp thành một lần ghi.
+export const saveDraft = (slides: Slide[], title: string) => {
+  pending = { slides, title }
+  if (saveTimer) clearTimeout(saveTimer)
+  saveTimer = setTimeout(async () => {
+    saveTimer = null
+    const data = pending
+    pending = null
+    if (!data) return
+    try {
+      await writeDraft(data.slides, data.title)
+    }
+    catch (err) {
+      console.error('[Tự lưu] Không ghi được bản nháp:', err)
+    }
+  }, SAVE_DEBOUNCE_MS)
+}
+
+export const loadDraft = async (): Promise<AutosaveDraft | undefined> => {
+  try {
+    const draft = await autosaveDb.draft.get(DRAFT_ID)
+    if (!draft || !Array.isArray(draft.slides) || !draft.slides.length) return undefined
+    lastSavedAt.value = draft.updatedAt
+    return draft
+  }
+  catch (err) {
+    console.error('[Tự lưu] Không đọc được bản nháp:', err)
+    return undefined
+  }
+}
+
+export const clearDraft = async () => {
+  // Hủy lần lưu đang chờ (nếu có) để bản cũ không bị ghi lại sau khi xóa.
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
+  pending = null
+  lastSavedAt.value = null
+  try {
+    await autosaveDb.draft.delete(DRAFT_ID)
+  }
+  catch (err) {
+    console.error('[Tự lưu] Không xóa được bản nháp:', err)
+  }
+}

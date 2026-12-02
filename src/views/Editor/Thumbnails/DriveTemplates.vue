@@ -106,6 +106,11 @@ const loadFiles = async () => {
 const connect = async () => {
   error.value = ''
   connecting.value = true
+  // Lưới an toàn: nút không bao giờ được kẹt ở "Đang kết nối..." — quá 65 giây
+  // mà luồng xin token chưa xong thì tự trả nút về trạng thái bấm được.
+  const stuckGuard = window.setTimeout(() => {
+    connecting.value = false
+  }, 65000)
   try {
     saveDriveClientId(clientId.value)
     const ok = await ensureDriveAuth(true)
@@ -119,6 +124,7 @@ const connect = async () => {
     message.error(error.value)
   }
   finally {
+    window.clearTimeout(stuckGuard)
     connecting.value = false
   }
 }

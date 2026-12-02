@@ -15,6 +15,7 @@ import message from '@/utils/message'
 import { toPoints } from '@/utils/svgPathParser'
 import { loadGoogleFonts } from '@/utils/font'
 import { parseTableText, serializeTableText } from '@/utils/prosemirror/table'
+import { parseMarkdown, buildSlidesFromMarkdown } from '@/utils/markdown'
 import type {
   Slide,
   TableCellStyle,
@@ -523,6 +524,29 @@ export default () => {
       }
     })
     reader.readAsText(file)
+  }
+
+  // 导入Markdown文本：每段内容追加到演示文稿末尾，不覆盖已有页面
+  const importMarkdown = (text: string) => {
+    const mdSlides = parseMarkdown(text)
+    if (!mdSlides.length) {
+      message.error('Không có nội dung để nhập — dán Markdown có tiêu đề # hoặc gạch đầu dòng -')
+      return 0
+    }
+
+    const width = viewportSize.value
+    const slides = buildSlidesFromMarkdown(mdSlides, {
+      width,
+      height: Math.round(width * viewportRatio.value),
+      fontName: theme.value.fontName,
+      fontColor: theme.value.fontColor,
+      backgroundColor: theme.value.backgroundColor,
+    })
+
+    slidesStore.updateSlideIndex(slidesStore.slides.length - 1)
+    addSlidesFromData(slides)
+    message.success(`Đã nhập ${slides.length} slide từ Markdown`)
+    return slides.length
   }
 
   const rotateLine = (line: PPTLineElement, angleDeg: number) => {
@@ -1490,6 +1514,7 @@ export default () => {
     importSpecificFile,
     importJSON,
     importPPTXFile,
+    importMarkdown,
     exporting,
   }
 }

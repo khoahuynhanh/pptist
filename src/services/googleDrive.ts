@@ -187,8 +187,8 @@ function gisErrorToMessage(err: TokenError): DriveError {
   if (type === 'popup_failed_to_open') {
     return new DriveError('Trình duyệt đã chặn cửa sổ đăng nhập Google. Hãy cho phép cửa sổ bật lên (popup) cho trang này rồi thử lại.', 'popupblocked')
   }
-  if (type === 'popup_closed') {
-    return new DriveError('Cửa sổ đăng nhập Google đã bị đóng trước khi cấp quyền xong. Bấm “Kết nối Google Drive” rồi chọn đúng tài khoản và bấm cho phép.', 'popupclosed')
+  if (type === 'popup_closed_by_user') {
+    return new DriveError('Bạn đã đóng cửa sổ đăng nhập — bấm Kết nối để thử lại.', 'popupclosed')
   }
   if (type === 'access_denied') {
     return new DriveError('Bạn đã từ chối cấp quyền truy cập Drive. Cần cho phép quyền chỉ đọc Drive thì app mới lấy được mẫu.', 'accessdenied')
@@ -228,9 +228,9 @@ async function requestToken(interactive: boolean) {
     if (pendingToken) {
       pendingToken.timer = window.setTimeout(() => {
         settleToken(new DriveError(interactive
-          ? 'Quá 2 phút mà Google chưa cấp quyền xong — cửa sổ đăng nhập có thể đã bị chặn popup hoặc chưa hoàn tất.'
+          ? 'Quá 60 giây mà Google chưa cấp quyền xong — bấm Kết nối để thử lại.'
           : 'Xin lại quyền Google im lặng quá thời gian chờ — phiên đăng nhập Google có thể đã hết.', 'authtimeout'))
-      }, interactive ? 120000 : 20000)
+      }, interactive ? 60000 : 20000)
     }
 
     const opts: { prompt?: string; hint?: string } = { prompt: interactive ? '' : 'none' }

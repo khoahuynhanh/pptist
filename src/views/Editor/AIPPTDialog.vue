@@ -390,7 +390,9 @@ const uploadLocalTemplate = () => {
     align-items: center;
 
     .btn {
-      width: 120px;
+      min-width: 120px;
+      flex: 0 0 auto;
+      white-space: nowrap;
       margin: 0 5px;
     }
   }
@@ -425,7 +427,9 @@ const uploadLocalTemplate = () => {
     align-items: center;
 
     .btn {
-      width: 120px;
+      min-width: 120px;
+      flex: 0 0 auto;
+      white-space: nowrap;
       margin: 0 5px;
     }
   }

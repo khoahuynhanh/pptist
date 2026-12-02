@@ -253,7 +253,7 @@ const contextmenus = (el: HTMLElement): ContextmenuItem[] => {
 <style lang="scss">
 .outline-editor {
   padding: 0 10px;
-  padding-left: 40px;
+  padding-left: 56px;
   position: relative;
 
   .item {
@@ -299,11 +299,11 @@ const contextmenus = (el: HTMLElement): ContextmenuItem[] => {
     }
   }
   .flag {
-    width: 32px;
+    width: 48px;
     height: 32px;
     position: absolute;
     top: 50%;
-    left: -40px;
+    left: -56px;
     margin-top: -16px;
     z-index: 1;
     display: flex;
@@ -320,7 +320,7 @@ const contextmenus = (el: HTMLElement): ContextmenuItem[] => {
     }
     &::after {
       content: '';
-      width: 32px;
+      width: 48px;
       height: 22px;
       border-radius: 2px;
       background-color: #fff;
@@ -332,6 +332,8 @@ const contextmenus = (el: HTMLElement): ContextmenuItem[] => {
       align-items: center;
       font-size: 12px;
       font-weight: 400;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
   }
   .item.lv-1 .flag::after {
