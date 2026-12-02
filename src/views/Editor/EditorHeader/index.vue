@@ -58,6 +58,7 @@
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="setDialogForExport('pptx')"><i-icon-park-outline:download class="icon" /> Xuất file</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; designQADialogVisible = true"><i-icon-park-outline:check-one class="icon" /> Kiểm tra lỗi</PopoverMenuItem>
+          <PopoverMenuItem class="popover-menu-item" @click="convertImagesToGray(); mainMenuVisible = false"><i-icon-park-outline:picture class="icon" /> Đổi hình → khối xám</PopoverMenuItem>
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="resetSlides(); mainMenuVisible = false"><i-icon-park-outline:refresh class="icon" /> Đặt lại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="openMasterEdit(); mainMenuVisible = false"><i-icon-park-outline:copy class="icon" /> Slide Master</PopoverMenuItem>
@@ -166,6 +167,7 @@ import { clearDraft, lastSavedAt } from '@/utils/autosave'
 import useScreening from '@/hooks/useScreening'
 import useImport from '@/hooks/useImport'
 import useSlideHandler from '@/hooks/useSlideHandler'
+import useConvertImagesToGray from '@/hooks/useConvertImagesToGray'
 import type { DialogForExportTypes } from '@/types/export'
 
 import HotkeyDoc from './HotkeyDoc.vue'
@@ -187,6 +189,7 @@ const { title } = storeToRefs(slidesStore)
 const { enterScreening, enterScreeningFromStart } = useScreening()
 const { importSpecificFile, importPPTXFile, importJSON, importWord, exporting } = useImport()
 const { resetSlides } = useSlideHandler()
+const { convertImagesToGray } = useConvertImagesToGray()
 
 const mainMenuVisible = ref(false)
 const hotkeyDrawerVisible = ref(false)
