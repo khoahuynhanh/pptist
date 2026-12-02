@@ -343,7 +343,7 @@
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useSlidesStore } from '@/store'
+import { useMainStore, useSlidesStore } from '@/store'
 import type { 
   Gradient,
   GradientType,
@@ -383,7 +383,9 @@ import Modal from '@/components/Modal.vue'
 import GradientBar from '@/components/GradientBar.vue'
 
 const slidesStore = useSlidesStore()
-const { slides, currentSlide, slideIndex, viewportRatio, viewportSize, theme, masters, defaultMasterId } = storeToRefs(slidesStore)
+const mainStore = useMainStore()
+const { slides, currentSlide, slideIndex, viewportRatio, viewportSize, theme, masters, defaultMasterId, editingMaster } = storeToRefs(slidesStore)
+const { isEditingMaster } = storeToRefs(mainStore)
 
 const moreThemeConfigsVisible = ref(false)
 const themeStylesExtractVisible = ref(false)
@@ -411,8 +413,12 @@ const {
 } = useSlideTheme()
 
 // Master đang áp cho slide hiện tại (theo masterId của slide, nếu không có thì
-// dùng master mặc định); chỉ hiện công tắc ẩn master khi master đó có phần tử
-const currentMaster = computed(() => getMasterForSlide(masters.value, defaultMasterId.value, currentSlide.value))
+// dùng master mặc định); ở chế độ sửa master thì hiện master ĐANG SỬA thay vì
+// master của slide hiện tại. Chỉ hiện công tắc ẩn master khi master đó có phần tử
+const currentMaster = computed(() => {
+  if (isEditingMaster.value && editingMaster.value) return editingMaster.value
+  return getMasterForSlide(masters.value, defaultMasterId.value, currentSlide.value)
+})
 const hasMaster = computed(() => !!currentMaster.value && (currentMaster.value.elements || []).length > 0)
 const updateHideMaster = (value: boolean) => {
   slidesStore.updateSlide({ hideMaster: value })
