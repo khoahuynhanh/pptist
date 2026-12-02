@@ -28,7 +28,6 @@
           <div class="label">Ngôn ngữ:</div>
           <Select 
             class="config-content"
-            style="width: 80px;"
             v-model:value="language"
             :options="[
               { label: 'Tiếng Việt', value: 'Tiếng Việt' },
@@ -42,7 +41,6 @@
           <div class="label">Phong cách:</div>
           <Select 
             class="config-content"
-            style="width: 80px;"
             v-model:value="style"
             :options="[
               { label: 'Chung', value: '通用' },
@@ -57,7 +55,6 @@
           <div class="label">Mô hình:</div>
           <Select 
             class="config-content"
-            style="width: 190px;"
             v-model:value="model"
             :options="[
               { label: 'Gemini 3.5 Flash Lite', value: 'gemini-3.5-flash-lite' },
@@ -70,7 +67,6 @@
           <div class="label">Ảnh minh họa:</div>
           <Select 
             class="config-content"
-            style="width: 100px;"
             v-model:value="img"
             :options="[
               { label: 'Không có', value: '' },
@@ -455,13 +451,26 @@ const uploadLocalTemplate = () => {
 }
 .configs {
   margin-top: 15px;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 24px;
 
   .config-item {
     font-size: 13px;
     display: flex;
     align-items: center;
+    gap: 8px;
+    min-width: 0;
+
+    .label {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .config-content {
+      flex: 1;
+      min-width: 0;
+    }
   }
 }
 .api-key {
@@ -518,21 +527,8 @@ const uploadLocalTemplate = () => {
 
 @media screen and (width <= 800px) {
   .configs {
-    margin-top: 15px;
-    display: flex;
-    flex-direction: column;
-
-    .config-item {
-      margin-top: 8px;
-
-      .label {
-        flex-shrink: 0;
-      }
-
-      .config-content {
-        width: 100% !important;
-      }
-    }
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
   .select-template {
     .templates {
