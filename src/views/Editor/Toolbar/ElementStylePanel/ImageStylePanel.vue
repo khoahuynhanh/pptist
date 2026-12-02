@@ -63,6 +63,9 @@
     <FileInput @change="files => replaceImage(files)">
       <Button class="full-width-btn"><i-icon-park-outline:transform /> Thay ảnh</Button>
     </FileInput>
+    <Button class="full-width-btn" :disabled="isRemovingBackground" @click="removeBackground()">
+      <i-icon-park-outline:erase /> {{ isRemovingBackground ? (removeBgProgress === null ? 'Đang xóa nền…' : `Đang xóa nền… ${removeBgProgress}%`) : 'Xóa nền' }}
+    </Button>
     <Button class="full-width-btn" @click="resetImage()"><i-icon-park-outline:undo /> Đặt lại kiểu</Button>
     <Button class="full-width-btn" @click="setBackgroundImage()"><i-icon-park-outline:theme /> Đặt làm nền</Button>
   </div>
@@ -76,6 +79,7 @@ import type { PPTImageElement, SlideBackground } from '@/types/slides'
 import { CLIPPATHS } from '@/configs/imageClip'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useImageHandler from '@/hooks/useImageHandler'
+import message from '@/utils/message'
 
 import ElementOutline from '../common/ElementOutline.vue'
 import ElementShadow from '../common/ElementShadow.vue'
@@ -131,6 +135,9 @@ const { currentSlide } = storeToRefs(slidesStore)
 const handleImageElement = handleElement as Ref<PPTImageElement>
 
 const clipPanelVisible = ref(false)
+
+const isRemovingBackground = ref(false)
+const removeBgProgress = ref<number | null>(null)
 
 const { addHistorySnapshot } = useHistorySnapshot()
 const { replaceImage } = useImageHandler()
@@ -216,6 +223,41 @@ const presetImageClip = (shape: string, ratio = 0) => {
     updateImage(props)
   }
   clipImage()
+}
+
+// Xóa nền ảnh (WASM, chạy trong trình duyệt; đổi src qua updateImage để Ctrl+Z hoàn tác được)
+const removeBackground = async () => {
+  if (isRemovingBackground.value) return
+
+  const elementId = handleElementId.value
+  const src = handleElement.value ? (handleElement.value as PPTImageElement).src : ''
+  if (!src) {
+    message.error('Không tìm thấy ảnh để xóa nền')
+    return
+  }
+
+  isRemovingBackground.value = true
+  removeBgProgress.value = null
+  try {
+    const { removeBackgroundFromSrc } = await import('@/utils/removeBackground')
+    const newSrc = await removeBackgroundFromSrc(src, percent => {
+      removeBgProgress.value = Math.round(percent)
+    })
+    // User đổi sang phần tử khác trong lúc chờ thì không áp ảnh vào phần tử mới
+    if (handleElementId.value !== elementId) {
+      message.error('Bạn đã đổi sang phần tử khác, ảnh giữ nguyên')
+      return
+    }
+    updateImage({ src: newSrc })
+    message.success('Đã xóa nền')
+  }
+  catch (e) {
+    message.error(e instanceof Error && e.message ? e.message : 'Xóa nền thất bại, vui lòng thử lại')
+  }
+  finally {
+    isRemovingBackground.value = false
+    removeBgProgress.value = null
+  }
 }
 
 // 重置图片：清除全部样式
