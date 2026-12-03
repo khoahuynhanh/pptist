@@ -6,6 +6,7 @@ import type { PPTLineElement, PPTElement, TableCell, TableCellStyle, PPTShapeEle
 import { type ShapePoolItem, SHAPE_PATH_FORMULAS } from '@/configs/shapes'
 import type { LinePoolItem } from '@/configs/lines'
 import { CHART_DEFAULT_DATA } from '@/configs/chart'
+import type { ParsedIconShape } from '@/utils/iconify'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 interface CommonElementPosition {
@@ -289,6 +290,36 @@ export default () => {
   }
   
   /**
+   * 创建图标元素（Iconify）：图标以形状（矢量路径）插入，放大不失真，
+   * 图标填色可改；图标描边则用轮廓线着色
+   * @param icon 解析后的图标数据
+   */
+  const createIconElement = (icon: ParsedIconShape) => {
+    const size = 100
+    const color = theme.value.themeColors[0]
+    const position = {
+      left: (viewportSize.value - size) / 2,
+      top: (viewportSize.value * viewportRatio.value - size) / 2,
+      width: size,
+      height: size,
+    }
+    if (icon.isStroke) {
+      const scale = size / icon.viewBox[0]
+      createShapeElement(position, { viewBox: icon.viewBox, path: icon.path }, {
+        fill: 'transparent',
+        fixedRatio: true,
+        outline: { width: Math.max(2, Math.round(icon.strokeWidth * scale)), style: 'solid', color },
+      })
+    }
+    else {
+      createShapeElement(position, { viewBox: icon.viewBox, path: icon.path }, {
+        fill: color,
+        fixedRatio: true,
+      })
+    }
+  }
+
+  /**
    * 创建视频元素
    * @param src 视频地址
    */
@@ -339,6 +370,7 @@ export default () => {
     createShapeElement,
     createLineElement,
     createLatexElement,
+    createIconElement,
     createVideoElement,
     createAudioElement,
   }
