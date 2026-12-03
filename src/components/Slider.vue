@@ -81,7 +81,17 @@ const tooltipRangeEndValue = computed(() => {
 })
 
 watch(() => props.value, () => {
-  if (props.max === props.min) return
+  if (props.max === props.min) {
+    // Khoảng suy biến (min == max, vd slider Dọc khi chưa phóng to nên
+    // maxPan = 0): giá trị duy nhất nằm chính giữa — vẽ thumb ở 50% thay
+    // vì 0% để thumb không nhảy từ mép trái về giữa mỗi khi khoảng mở
+    // rộng (vd lăn chuột đổi scale làm maxPan từ 0 thành > 0 thì Dọc
+    // nhích dù giá trị vẫn là 0).
+    percentage.value = 50
+    start.value = 50
+    end.value = 50
+    return
+  }
   if (typeof props.value === 'number') {
     percentage.value = clampPercentage((props.value - props.min) / (props.max - props.min) * 100)
   }

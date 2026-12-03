@@ -8,7 +8,9 @@ import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 // Chỉnh hình trực tiếp trong shape (pattern fill) bằng kéo/lăn chuột.
 // Toàn bộ toán map chuột → offset/scale nằm ở đây để component gọn.
 // Công thức pan/zoom bám theo ShapeStylePanel (updatePatternScale) và
-// PatternDefs (patternTransform = translate(0.5-0.5*scale+offset) scale(scale)):
+// PatternDefs (rect ảnh = nướng transform p -> scale*p + (0.5-0.5*scale+offset)
+// vào x/y/width/height của <image> trong tile — KHÔNG dùng patternTransform, vì
+// theo đặc tả SVG nó tính theo đơn vị user, không phải đơn vị tile):
 // offset đơn vị tỉ lệ theo chiều rộng/cao shape, pan kẹp theo TRUE COVER —
 // ngang ±(s·tileW−1)/2, dọc ±(s·tileH−1)/2 (tile từ getPatternTileSize),
 // scale 1–3. Công thức cũ ±(s−1)/2 chỉ đúng khi tile = 1×1; ở scale=1 mà
@@ -109,8 +111,15 @@ export default (
 
   // --- Lăn chuột: phóng to / thu nhỏ hình ---
   const onWheel = (e: WheelEvent) => {
+    // Ctrl/Cmd + lăn = zoom canvas: để sự kiện nổi lên cho canvas xử lý,
+    // không đổi hình trong shape.
+    if (e.ctrlKey || e.metaKey) return
     // preventDefault để không cuộn/zoom trang (listener đăng ký passive: false)
     e.preventDefault()
+    // Chặn nổi bọt lên canvas: nếu không, handler wheel của canvas cũng
+    // chạy và đổi slide khi deck có nhiều slide (lăn để phóng hình trong
+    // shape lại thành lật slide).
+    e.stopPropagation()
     const el = elementInfo.value
     const oldScale = el.patternScale ?? 1
     // Lăn lên (deltaY < 0) → phóng to, lăn xuống → thu nhỏ, kẹp [1, 3].

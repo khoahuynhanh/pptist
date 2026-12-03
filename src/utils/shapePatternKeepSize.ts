@@ -10,7 +10,7 @@
 //
 // Quy ước render (PatternDefs.vue): khi biết tỉ lệ ảnh, ảnh phủ kín khung
 // shape theo TRUE COVER (xem getPatternTileSize trong shapePatternCrop.ts),
-// rồi patternTransform scale(scale) + dịch offset (tỉ lệ theo kích thước
+// rồi rect ảnh scale(scale) + dịch offset (tỉ lệ theo kích thước
 // shape, 0 = căn giữa). Khi thiếu tỉ lệ ảnh (shape cũ gán ảnh trước khi có
 // tính năng đo aspect), PatternDefs fallback về render slice cũ — bù lúc đó
 // dùng fallback a = tỉ lệ shape lúc bắt đầu kéo (xem dưới), chỉ là xấp xỉ

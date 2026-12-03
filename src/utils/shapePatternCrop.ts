@@ -3,8 +3,11 @@
 // Canvas render (src/views/components/element/ShapeElement/PatternDefs.vue):
 // khi biết tỉ lệ ảnh (patternImageAspect), ảnh phủ kín tile theo TRUE COVER
 // (xem getPatternTileSize bên dưới: một chiều vừa khít tile, chiều còn lại
-// tràn ra 2 bên, co giãn đều nên không méo), rồi patternTransform =
-// translate(0.5 - 0.5*scale + offsetX, 0.5 - 0.5*scale + offsetY) scale(scale).
+// tràn ra 2 bên, co giãn đều nên không méo), rồi rect ảnh =
+// (s*x0 + 0.5 - 0.5*s + offsetX, s*y0 + 0.5 - 0.5*s + offsetY,
+// s*tileW, s*tileH) — transform này KHÔNG qua patternTransform (theo đặc tả
+// SVG, patternTransform tính theo đơn vị user nên đưa offset tile vào đó
+// chỉ dịch ~1-2px và scale phóng về góc trên-trái; xem PatternDefs.vue).
 // Khi thiếu tỉ lệ ảnh (shape cũ gán ảnh trước khi có tính năng đo aspect),
 // PatternDefs fallback về render cũ preserveAspectRatio "xMidYMid slice"
 // (1 tile-unit = W px ngang, H px dọc nên ảnh méo theo tỉ lệ khung shape).
@@ -143,7 +146,8 @@ export function getShapePatternVisibleCrop(
   const tileX0 = (1 - tileW) / 2
   const tileY0 = (1 - tileH) / 2
 
-  // 2. patternTransform: p -> scale*p + (0.5 - 0.5*scale + offset).
+  // 2. Rect ảnh trong tile: p -> scale*p + (0.5 - 0.5*scale + offset)
+  //    (PatternDefs.vue nướng transform này vào x/y/width/height của <image>).
   // Góc trái + kích thước của ảnh sau transform, theo tọa độ khung shape (0..1).
   const tx = 0.5 - 0.5 * scale + offsetX
   const ty = 0.5 - 0.5 * scale + offsetY
