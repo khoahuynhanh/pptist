@@ -29,6 +29,9 @@ interface CreateTextData {
   vertical?: boolean
 }
 
+// Đếm số ảnh đã chèn để lệch vị trí ảnh mới (không chồng khít nhau)
+let imageInsertCount = 0
+
 export default () => {
   const mainStore = useMainStore()
   const slidesStore = useSlidesStore()
@@ -59,16 +62,23 @@ export default () => {
    */
   const createImageElement = (src: string) => {
     getImageSize(src).then(({ width, height }) => {
-      const scale = height / width
-  
-      if (scale < viewportRatio.value && width > viewportSize.value) {
-        width = viewportSize.value
-        height = width * scale
+      // Ảnh chèn mặc định trước đây to gần full slide, các ảnh chèn liên
+      // tiếp chồng khít nhau: giới hạn còn tối đa 1/3 slide, lệch vị trí
+      // dần theo thứ tự chèn để không chồng lên nhau.
+      const maxWidth = viewportSize.value / 3
+      const maxHeight = viewportSize.value * viewportRatio.value / 3
+      if (width > maxWidth) {
+        height = height * maxWidth / width
+        width = maxWidth
       }
-      else if (height > viewportSize.value * viewportRatio.value) {
-        height = viewportSize.value * viewportRatio.value
-        width = height / scale
+      if (height > maxHeight) {
+        width = width * maxHeight / height
+        height = maxHeight
       }
+
+      const step = (imageInsertCount++ % 5) * 36
+      const left = Math.min(Math.max((viewportSize.value - width) / 2 + step, 0), viewportSize.value - width)
+      const top = Math.min(Math.max((viewportSize.value * viewportRatio.value - height) / 2 + step, 0), viewportSize.value * viewportRatio.value - height)
 
       createElement({
         type: 'image',
@@ -76,8 +86,8 @@ export default () => {
         src,
         width,
         height,
-        left: (viewportSize.value - width) / 2,
-        top: (viewportSize.value * viewportRatio.value - height) / 2,
+        left,
+        top,
         fixedRatio: true,
         rotate: 0,
       })

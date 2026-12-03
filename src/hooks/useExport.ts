@@ -82,8 +82,10 @@ export default () => {
   }
 
   // 导出图片版PPTX
-  const exportImagePPTX = (domRefs: NodeListOf<Element>) => {
+  const exportImagePPTX = (domRefs: NodeListOf<Element>): Promise<boolean> => {
     exporting.value = true
+    let resolveDone: (ok: boolean) => void = () => {}
+    const done = new Promise<boolean>(resolve => { resolveDone = resolve })
     
     setTimeout(() => {
       const pptx = new pptxgen()
@@ -114,12 +116,21 @@ export default () => {
             h: viewportSize.value * viewportRatio.value / ratioPx2Inch.value,
           })
         }
-        pptx.writeFile({ fileName: `${title.value}.pptx` }).then(() => exporting.value = false)
+        pptx.writeFile({ fileName: `${title.value}.pptx` }).then(() => {
+          exporting.value = false
+          resolveDone(true)
+        }).catch(() => {
+          exporting.value = false
+          message.error('Xuất thất bại')
+          resolveDone(false)
+        })
       }).catch(() => {
         exporting.value = false
         message.error('Xuất thất bại')
+        resolveDone(false)
       })
     }, 200)
+    return done
   }
   
   // 导出pptist文件（特有 .pptist 后缀文件）
@@ -484,8 +495,12 @@ export default () => {
   // async: shape có pattern đã chỉnh offset/scale cần đo kích thước thật
   // của ảnh (getPatternImageSize) trước khi tính vùng crop; phía gọi
   // (ExportPPTX.vue) không await nên chữ ký mới không ảnh hưởng tới nó.
-  const exportPPTX = async (_slides: Slide[], masterOverwrite: boolean, ignoreMedia: boolean) => {
+  const exportPPTX = async (_slides: Slide[], masterOverwrite: boolean, ignoreMedia: boolean): Promise<boolean> => {
     exporting.value = true
+    // Nhường 1 nhịp cho trình duyệt vẽ spinner "Đang xuất..." trước khi
+    // chạy vòng build đồng bộ nặng (không nhường thì spinner không kịp
+    // hiện, người dùng tưởng app đứng yên rồi bấm lặp).
+    await new Promise(resolve => setTimeout(resolve, 30))
     const pptx = new pptxgen()
     setPPTXLayout(pptx)
 
@@ -1082,12 +1097,18 @@ export default () => {
       }
     }
 
-    setTimeout(() => {
-      pptx.writeFile({ fileName: `${title.value}.pptx` }).then(() => exporting.value = false).catch(() => {
-        exporting.value = false
-        message.error('Xuất thất bại')
-      })
-    }, 200)
+    return new Promise<boolean>(resolve => {
+      setTimeout(() => {
+        pptx.writeFile({ fileName: `${title.value}.pptx` }).then(() => {
+          exporting.value = false
+          resolve(true)
+        }).catch(() => {
+          exporting.value = false
+          message.error('Xuất thất bại')
+          resolve(false)
+        })
+      }, 200)
+    })
   }
 
   return {

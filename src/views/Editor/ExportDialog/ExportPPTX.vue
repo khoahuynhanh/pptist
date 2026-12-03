@@ -67,7 +67,7 @@
       </template>
     </div>
     <div class="btns">
-      <Button class="btn export" type="primary" @click="execExport()"><i-icon-park-outline:download /> Xuất PPTX</Button>
+      <Button class="btn export" type="primary" :disabled="exporting" @click="execExport()"><i-icon-park-outline:download /> {{ exporting ? 'Đang xuất...' : 'Xuất PPTX' }}</Button>
       <Button class="btn close" @click="emit('close')">Đóng</Button>
     </div>
 
@@ -118,13 +118,15 @@ const renderSlides = computed(() => {
   return selectedSlides.value
 })
 
-const execExport = () => {
+const execExport = async () => {
   if (exportMode.value === 'standard') {
-    exportPPTX(selectedSlides.value, masterOverwrite.value, ignoreMedia.value)
-  } 
+    const ok = await exportPPTX(selectedSlides.value, masterOverwrite.value, ignoreMedia.value)
+    if (ok) emit('close')
+  }
   else {
     const slideRefs = imageThumbnailsRef.value!.querySelectorAll('.export-thumbnail')
-    exportImagePPTX(slideRefs)
+    const ok = await exportImagePPTX(slideRefs)
+    if (ok) emit('close')
   }
 }
 </script>

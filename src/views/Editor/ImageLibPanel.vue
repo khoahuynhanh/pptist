@@ -53,7 +53,7 @@
           <div class="img-item">
             <img :src="props.src">
             <div class="mask">
-              <Button type="primary" size="small" @click="createImageElement(props.src)">Chèn</Button>
+              <Button type="primary" size="small" :disabled="insertedSrcs.has(props.src)" @click="insertImage(props.src)">{{ insertedSrcs.has(props.src) ? 'Đã chèn' : 'Chèn' }}</Button>
             </div>
           </div>
         </template>
@@ -87,6 +87,15 @@ type Orientation = 'landscape' | 'portrait' | 'square' | 'all'
 const mainStore = useMainStore()
 
 const { createImageElement } = useCreateElement()
+
+// Bấm "Chèn" là chèn ngay 1 bản; vô hiệu hoá nút sau lần chèn đầu để
+// bấm lặp không chèn thêm bản trùng.
+const insertedSrcs = ref(new Set<string>())
+const insertImage = (src: string) => {
+  if (insertedSrcs.value.has(src)) return
+  insertedSrcs.value.add(src)
+  createImageElement(src)
+}
 
 const imgs = ref<ImageItem[]>([])
 const loading = ref(false)
