@@ -33,7 +33,7 @@
 
     <div class="add-element-handler">
       <div class="insert-handler-item group-btn" :class="{ 'active': creatingElement?.type === 'text' }" v-tooltip="'Chèn chữ'">
-        <div class="group-btn-main" @click="drawText()"><i-icon-park-outline:font-size class="icon" /> <span class="text">Hộp văn bản</span></div>
+        <div class="group-btn-main" @click="drawText()"><i-icon-park-outline:font-size class="icon" /></div>
         
         <Popover trigger="click" v-model:value="textTypeSelectVisible" style="height: 100%;" :offset="10">
           <template #content>
@@ -48,7 +48,7 @@
           <template #content>
             <ShapePool @select="shape => drawShape(shape)" />
           </template>
-          <div class="group-btn-main"><i-icon-park-outline:graphic-design class="icon" /> <span class="text">Hình</span></div>
+          <div class="group-btn-main"><i-icon-park-outline:graphic-design class="icon" /></div>
         </Popover>
         
         <Popover trigger="click" v-model:value="shapeMenuVisible" style="height: 100%;" :offset="10">
@@ -62,7 +62,7 @@
       </div>
       <div class="insert-handler-item group-btn" v-tooltip="'Chèn ảnh'">
         <FileInput style="height: 100%;" @change="files => insertImageElement(files)">
-          <div class="group-btn-main"><i-icon-park-outline:picture class="icon" /> <span class="text">Ảnh</span></div>
+          <div class="group-btn-main"><i-icon-park-outline:picture class="icon" /></div>
         </FileInput>
         
         <Popover trigger="click" v-model:value="imageMenuVisible" style="height: 100%;" :offset="10">
@@ -80,7 +80,7 @@
           <LinePool @select="line => drawLine(line)" />
         </template>
         <div class="insert-handler-item" :class="{ 'active': creatingElement?.type === 'line' }" v-tooltip="'Chèn đường thẳng'">
-          <i-icon-park-outline:connection class="icon" /> <span class="text">Đường thẳng</span>
+          <i-icon-park-outline:connection class="icon" />
         </div>
       </Popover>
       <Popover trigger="click" v-model:value="chartPoolVisible" :offset="10">
@@ -88,7 +88,7 @@
           <ChartPool @select="chart => { createChartElement(chart); chartPoolVisible = false }" />
         </template>
         <div class="insert-handler-item" v-tooltip="'Chèn biểu đồ'">
-          <i-icon-park-outline:chart-proportion class="icon" /> <span class="text">Biểu đồ</span>
+          <i-icon-park-outline:chart-proportion class="icon" />
         </div>
       </Popover>
       <Popover trigger="click" v-model:value="tableGeneratorVisible" :offset="10">
@@ -99,11 +99,11 @@
           />
         </template>
         <div class="insert-handler-item" v-tooltip="'Chèn bảng'">
-          <i-icon-park-outline:insert-table class="icon" /> <span class="text">Bảng</span>
+          <i-icon-park-outline:insert-table class="icon" />
         </div>
       </Popover>
       <div class="insert-handler-item" v-tooltip="'Chèn công thức'" @click="latexEditorVisible = true">
-        <i-icon-park-outline:formula class="icon" /> <span class="text">Công thức</span>
+        <i-icon-park-outline:formula class="icon" />
       </div>
       <Popover trigger="click" v-model:value="mediaInputVisible" :offset="10">
         <template #content>
@@ -114,11 +114,11 @@
           />
         </template>
         <div class="insert-handler-item" v-tooltip="'Chèn âm thanh/video'">
-          <i-icon-park-outline:video-two class="icon" /> <span class="text">Âm thanh/Video</span>
+          <i-icon-park-outline:video-two class="icon" />
         </div>
       </Popover>
       <div class="insert-handler-item" :class="{ 'active': showSymbolPanel }" v-tooltip="'Chèn ký tự'" @click="toggleSymbolPanel()">
-        <i-icon-park-outline:symbol class="icon" /> <span class="text">Ký tự</span>
+        <i-icon-park-outline:symbol class="icon" />
       </div>
     </div>
 
@@ -375,7 +375,7 @@ const openImageLibPanel = () => {
     height: 30px;
     font-size: 14px;
     margin: 0 2px;
-    padding: 0 10px;
+    padding: 0 6px;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -392,7 +392,7 @@ const openImageLibPanel = () => {
     }
 
     .icon {
-      margin-right: 4px;
+      margin-right: 0;
     }
 
     &.group-btn {
@@ -471,18 +471,6 @@ const openImageLibPanel = () => {
   }
 }
 
-@media screen and (width <= 1600px) {
-  .add-element-handler {
-    .insert-handler-item {
-      .icon {
-        margin-right: 0;
-      }
-      .text {
-        display: none;
-      }
-    }
-  }
-}
 @media screen and (width <= 1366px) {
   .add-element-handler {
     .insert-handler-item {
