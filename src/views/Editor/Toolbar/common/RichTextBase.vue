@@ -1,5 +1,7 @@
 <template>
   <div class="rich-text-base">
+    <div class="sub-group">
+      <div class="sub-title">Phông &amp; cỡ chữ</div>
     <SelectGroup class="row">
       <Select
         class="font-select"
@@ -33,40 +35,21 @@
     </SelectGroup>
 
     <ButtonGroup class="row" passive>
-      <Popover trigger="click" class="color-popover">
-        <template #content>
-          <ColorPicker
-            :modelValue="richTextAttrs.color"
-            @update:modelValue="value => emitRichTextCommand('color', value)"
-          />
-        </template>
-        <TextColorButton first v-tooltip="'Màu chữ'" :color="richTextAttrs.color">
-          <i-icon-park-outline:text />
-        </TextColorButton>
-      </Popover>
-      <Popover trigger="click" class="color-popover">
-        <template #content>
-          <ColorPicker
-            :modelValue="richTextAttrs.backcolor"
-            @update:modelValue="value => emitRichTextCommand('backcolor', value)"
-          />
-        </template>
-        <TextColorButton v-tooltip="'Tô sáng chữ'" :color="richTextAttrs.backcolor">
-          <i-icon-park-outline:high-light />
-        </TextColorButton>
-      </Popover>
-      <Button 
-        class="font-size-btn step-btn"
-        v-tooltip="'Tăng cỡ chữ'"
-        @click="emitRichTextCommand('fontsize-add')"
-      ><i-icon-park-outline:font-size />+</Button>
       <Button
-        last
-        class="font-size-btn step-btn"
+        class="font-size-btn grow"
         v-tooltip="'Giảm cỡ chữ'"
         @click="emitRichTextCommand('fontsize-reduce')"
       ><i-icon-park-outline:font-size />-</Button>
+      <Button
+        class="font-size-btn grow"
+        v-tooltip="'Tăng cỡ chữ'"
+        @click="emitRichTextCommand('fontsize-add')"
+      ><i-icon-park-outline:font-size />+</Button>
     </ButtonGroup>
+    </div>
+
+    <div class="sub-group">
+      <div class="sub-title">Kiểu dáng</div>
 
     <ButtonGroup class="row">
       <CheckboxButton 
@@ -131,7 +114,38 @@
         @click="emitRichTextCommand('blockquote')"
       ><i-icon-park-outline:quote /></CheckboxButton>
     </ButtonGroup>
+    </div>
 
+    <div class="sub-group">
+      <div class="sub-title">Màu chữ</div>
+      <div class="row">
+        <Popover trigger="click" class="color-popover">
+          <template #content>
+            <ColorPicker
+              :modelValue="richTextAttrs.color"
+              @update:modelValue="value => emitRichTextCommand('color', value)"
+            />
+          </template>
+          <TextColorButton v-tooltip="'Màu chữ'" :color="richTextAttrs.color">
+            <i-icon-park-outline:text />
+          </TextColorButton>
+        </Popover>
+        <Popover trigger="click" class="color-popover">
+          <template #content>
+            <ColorPicker
+              :modelValue="richTextAttrs.backcolor"
+              @update:modelValue="value => emitRichTextCommand('backcolor', value)"
+            />
+          </template>
+          <TextColorButton v-tooltip="'Tô sáng chữ'" :color="richTextAttrs.backcolor">
+            <i-icon-park-outline:high-light />
+          </TextColorButton>
+        </Popover>
+      </div>
+    </div>
+
+    <div class="sub-group">
+      <div class="sub-title">Công cụ</div>
     <ButtonGroup class="row" passive>
       <Popover trigger="click" v-model:value="AIPopoverVisible" class="tool-popover">
         <template #content>
@@ -176,8 +190,11 @@
         ><i-icon-park-outline:link-one /></CheckboxButton>
       </Popover>
     </ButtonGroup>
+    </div>
     <Divider :margin="8" />
 
+    <div class="sub-group">
+      <div class="sub-title">Căn lề &amp; danh sách</div>
     <RadioGroup 
       class="row" 
       button-style="solid" 
@@ -260,6 +277,7 @@
           <Button last class="popover-btn"><i-icon-park-outline:down /></Button>
         </Popover>
       </ButtonGroup>
+    </div>
     </div>
   </div>
 </template>
@@ -436,6 +454,19 @@ const execAI = async (command: string) => {
 .full-width {
   width: 100%;
 }
+.sub-group {
+  margin-bottom: 10px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+.sub-title {
+  font-size: 11px;
+  color: #a6a6a6;
+  letter-spacing: .5px;
+  margin-bottom: 6px;
+}
 .font-select {
   flex: 3;
   min-width: 0;
@@ -445,11 +476,7 @@ const execAI = async (command: string) => {
   min-width: 0;
 }
 .color-popover {
-  flex: 3;
-  min-width: 0;
-}
-.step-btn {
-  flex: 2;
+  flex: 1;
   min-width: 0;
 }
 .tool-popover {

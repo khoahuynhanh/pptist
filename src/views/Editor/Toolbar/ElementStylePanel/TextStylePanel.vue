@@ -1,20 +1,6 @@
 <template>
   <div class="text-style-panel">
     <div class="group">
-      <div class="group-title">Kiểu chữ</div>
-      <div class="preset-style">
-        <div 
-          class="preset-style-item"
-          v-for="item in presetStyles"
-          :key="item.label"
-          :style="item.style"
-          @click="emitBatchRichTextCommand(item.cmd)"
-        >{{item.label}}</div>
-      </div>
-    </div>
-
-    <Divider :margin="8" />
-    <div class="group">
       <div class="group-title">Định dạng</div>
       <RichTextBase />
     </div>
@@ -158,7 +144,7 @@ import { ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { PPTTextElement, TextAlignVertical, TextInset } from '@/types/slides'
-import emitter, { EmitterEvents, type RichTextAction } from '@/utils/emitter'
+import emitter, { EmitterEvents } from '@/utils/emitter'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 import ElementOpacity from '../common/ElementOpacity.vue'
@@ -174,81 +160,6 @@ import RadioGroup from '@/components/RadioGroup.vue'
 import Select from '@/components/Select.vue'
 import Switch from '@/components/Switch.vue'
 import Popover from '@/components/Popover.vue'
-
-// 注意，存在一个未知原因的BUG，如果文本加粗后文本框高度增加，画布的可视区域定位会出现错误
-// 因此在执行预置样式命令时，将加粗命令放在尽可能靠前的位置，避免字号增大后再加粗
-const presetStyles = [
-  {
-    label: 'Tiêu đề lớn',
-    style: {
-      fontSize: '16px',
-      fontWeight: 700,
-    },
-    cmd: [
-      { command: 'clear' },
-      { command: 'bold' },
-      { command: 'fontsize', value: '66px' },
-      { command: 'align', value: 'center' },
-    ],
-  },
-  {
-    label: 'Tiêu đề nhỏ',
-    style: {
-      fontSize: '18px',
-      fontWeight: 700,
-    },
-    cmd: [
-      { command: 'clear' },
-      { command: 'bold' },
-      { command: 'fontsize', value: '40px' },
-      { command: 'align', value: 'center' },
-    ],
-  },
-  {
-    label: 'Nội dung',
-    style: {
-      fontSize: '20px',
-    },
-    cmd: [
-      { command: 'clear' },
-      { command: 'fontsize', value: '20px' },
-    ],
-  },
-  {
-    label: 'Nội dung [nhỏ]',
-    style: {
-      fontSize: '13px',
-    },
-    cmd: [
-      { command: 'clear' },
-      { command: 'fontsize', value: '18px' },
-    ],
-  },
-  {
-    label: 'Chú thích 1',
-    style: {
-      fontSize: '16px',
-      fontStyle: 'italic',
-    },
-    cmd: [
-      { command: 'clear' },
-      { command: 'fontsize', value: '16px' },
-      { command: 'em' },
-    ],
-  },
-  {
-    label: 'Chú thích 2',
-    style: {
-      fontSize: '16px',
-      textDecoration: 'underline',
-    },
-    cmd: [
-      { command: 'clear' },
-      { command: 'fontsize', value: '16px' },
-      { command: 'underline' },
-    ],
-  },
-]
 
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
@@ -285,11 +196,6 @@ watch(handleElement, () => {
 const lineHeightOptions = [0.9, 1.0, 1.15, 1.2, 1.4, 1.5, 1.8, 2.0, 2.5, 3.0]
 const wordSpaceOptions = [0, 1, 2, 3, 4, 5, 6, 8, 10]
 const paragraphSpaceOptions = [0, 5, 10, 15, 20, 25, 30, 40, 50, 80]
-
-// 发送富文本设置命令（批量）
-const emitBatchRichTextCommand = (action: RichTextAction[]) => {
-  emitter.emit(EmitterEvents.RICH_TEXT_COMMAND, { action })
-}
 
 const updateInset = (index: number, value: number) => {
   const _inset: TextInset = [...inset.value]
@@ -355,35 +261,6 @@ const updateFixedHeight = (fixed: boolean) => {
   > * {
     flex: 1 1 0;
     min-width: 0;
-  }
-}
-.preset-style {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.preset-style-item {
-  width: calc(50% - 4px);
-  min-height: 52px;
-  height: auto;
-  padding: 6px 4px;
-  line-height: 1.25;
-  text-align: center;
-  border: solid 1px #d6d6d6;
-  border-radius: $borderRadius;
-  box-sizing: border-box;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  position: relative;
-  cursor: pointer;
-  transition: all $transitionDelay;
-
-  &:hover {
-    border-color: lighten($themeColor, 25%);
-    color: $themeColor;
-    background-color: rgba($themeColor, .04);
-    z-index: 1;
   }
 }
 </style>
