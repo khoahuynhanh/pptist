@@ -116,6 +116,7 @@ import type { AIPPTSlide } from '@/types/AIPPT'
 import type { Slide, SlideTheme } from '@/types/slides'
 import message from '@/utils/message'
 import { decrypt } from '@/utils/crypto'
+import { translateKeywordViToEn, translateKeywordViToEnStrict } from '@/utils/viEnKeywords'
 import { createDefaultAIPPTTemplate } from '@/utils/defaultAipptTemplate'
 import { useMainStore, useSlidesStore } from '@/store'
 import Input from '@/components/Input.vue'
@@ -255,17 +256,26 @@ const createPPT = async (template?: { slides: Slide[], theme: SlideTheme }) => {
   else if (img.value === '') {
     // Không chọn ảnh minh họa: tự lấy vài ảnh miễn phí theo chủ đề
     // (Wikimedia Commons, searchImage đã dịch từ khóa Việt→Anh sẵn).
-    // Best-effort, tối đa 8 giây — lỗi thì bỏ qua, slide dùng shape trang
-    // trí thay khung hình, không làm hỏng luồng tạo slide.
+    // Thử lần lượt các cách viết truy vấn đến khi có ảnh: câu đầy đủ ->
+    // chỉ giữ từ dịch được -> 2 từ khóa đầu (hoặc 'students'); best-effort
+    // tối đa 8 giây — lỗi thì bỏ qua, slide dùng shape trang trí thay
+    // khung hình, không làm hỏng luồng tạo slide.
     try {
-      const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), 8000))
-      const res = await Promise.race([
-        api.searchImage({ query: keyword.value, per_page: 8 }).catch(() => null),
-        timeout,
-      ]) as { data?: { id: number | string; width: number; height: number; src: string }[] } | null
-      const items = (res?.data || []).filter(item => item && item.src && item.width > 0 && item.height > 0)
-      if (items.length) {
-        presetImgPool(items.map(item => ({ id: String(item.id), src: item.src, width: item.width, height: item.height })))
+      const deadline = Date.now() + 8000
+      const strict = translateKeywordViToEnStrict(keyword.value)
+      const candidates = [
+        translateKeywordViToEn(keyword.value),
+        strict,
+        strict.split(' ').slice(0, 2).join(' ') || 'students',
+      ].map(q => q.trim()).filter((q, i, arr) => q && arr.indexOf(q) === i)
+      for (const q of candidates) {
+        if (Date.now() > deadline) break
+        const res = await api.searchImage({ query: q, per_page: 8 }).catch(() => null) as { data?: { id: number | string; width: number; height: number; src: string }[] } | null
+        const items = (res?.data || []).filter(item => item && item.src && item.width > 0 && item.height > 0)
+        if (items.length) {
+          presetImgPool(items.map(item => ({ id: String(item.id), src: item.src, width: item.width, height: item.height })))
+          break
+        }
       }
     }
     catch {

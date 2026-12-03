@@ -232,9 +232,11 @@ export default () => {
 
   const RECT_PATH = 'M 0 0 L 200 0 L 200 200 L 0 200 Z'
 
-  // Điền ảnh từ pool; pool rỗng thì trả về shape trang trí (panel màu nhấn)
-  // cùng vị trí/kích thước để không bao giờ còn khung ảnh trống/broken.
-  const getImageOrFallback = (el: PPTImageElement, accent: string): PPTElement => {
+  // Điền ảnh từ pool; pool rỗng thì trả về shape trang trí (panel màu
+  // fallbackFill — mặc định màu nhấn) cùng vị trí/kích thước để không bao
+  // giờ còn khung ảnh trống/broken. Slide nền màu nhấn (transition) thì
+  // truyền fallbackFill trắng để panel còn nhìn thấy được.
+  const getImageOrFallback = (el: PPTImageElement, accent: string, fallbackFill?: string): PPTElement => {
     if (imgPool.value.length) return getNewImgElement(el)
     return {
       type: 'shape',
@@ -245,7 +247,7 @@ export default () => {
       height: el.height,
       viewBox: [200, 200],
       path: RECT_PATH,
-      fill: accent,
+      fill: fallbackFill || accent,
       fixedRatio: false,
       rotate: 0,
       lock: true,
@@ -516,7 +518,7 @@ export default () => {
       else if (item.type === 'transition') {
         transitionIndex.value = transitionIndex.value + 1
         const elements = transitionTemplate.value.elements.map(el => {
-          if (el.type === 'image' && el.imageType) return getImageOrFallback(el, fallbackAccent)
+          if (el.type === 'image' && el.imageType) return getImageOrFallback(el, fallbackAccent, '#ffffff')
           if (el.type !== 'text' && el.type !== 'shape') return el
           if (checkTextType(el, 'title') && item.data.title) {
             return getNewTextElement({ el, text: item.data.title, maxLine: 2 })

@@ -119,12 +119,46 @@ export const VI_EN_KEYWORDS: Record<string, string> = {
   'công nghệ': 'technology',
   'nghệ thuật': 'art',
 
+  // Nghề nghiệp / học tập (dùng cho AIPPT: tìm ảnh theo chủ đề)
+  'kế hoạch': 'plan',
+  'nghề nghiệp': 'career',
+  'nghề': 'career',
+  'sinh viên': 'student',
+  'công việc': 'job',
+  'việc làm': 'job',
+  'kỹ năng': 'skill',
+  'phát triển': 'development',
+  'mục tiêu': 'goal',
+  'tương lai': 'future',
+  'đại học': 'university',
+  'trường': 'school',
+  'phỏng vấn': 'interview',
+  'hồ sơ': 'resume',
+  'mạng lưới': 'network',
+  'thị trường': 'market',
+  'lao động': 'labor',
+  'kinh nghiệm': 'experience',
+  'thực tập': 'internship',
+  'thành công': 'success',
+  'định hướng': 'orientation',
+  'tuyển dụng': 'recruitment',
+  'làm việc': 'work',
+
   // Từ đệm / chỉ loại: bỏ đi khi dịch (VD "con chó" -> "dog")
   'con': '',
   'cái': '',
   'chiếc': '',
   'các': '',
   'những': '',
+  'lập': '',
+  'cho': '',
+  'của': '',
+  'và': '',
+  'với': '',
+  'để': '',
+  'là': '',
+  'trong': '',
+  'theo': '',
 }
 
 // Chỉ mục tra không dấu, dựng 1 lần từ bảng trên. Khi nhiều từ cùng dạng
@@ -187,6 +221,35 @@ export function translateKeywordViToEn(query: string): string {
     }
     else {
       out.push(words[i]) // Không dịch được: giữ nguyên từ gốc
+    }
+    i += 1
+  }
+  return out.join(' ')
+}
+
+// Bản strict: chỉ giữ từ dịch được, bỏ hẳn từ không dịch được.
+// Dùng làm phương án dự phòng khi tìm ảnh: truy vấn tiếng Việt nguyên
+// văn gần như không có kết quả trên Commons (VD "Lập kế hoạch nghề
+// nghiệp cho sinh viên" chỉ ra 1 file), còn truy vấn chỉ gồm từ tiếng
+// Anh dịch được thì vẫn ra ảnh đúng chủ đề.
+export function translateKeywordViToEnStrict(query: string): string {
+  const words = (query || '').trim().split(/\s+/).filter(Boolean)
+  if (!words.length) return ''
+
+  const out: string[] = []
+  let i = 0
+  while (i < words.length) {
+    if (i + 1 < words.length) {
+      const mapped = lookup(`${words[i]} ${words[i + 1]}`)
+      if (mapped !== undefined) {
+        if (mapped) out.push(mapped)
+        i += 2
+        continue
+      }
+    }
+    const mapped = lookup(words[i])
+    if (mapped !== undefined) {
+      if (mapped) out.push(mapped)
     }
     i += 1
   }

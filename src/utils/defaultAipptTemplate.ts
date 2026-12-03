@@ -303,16 +303,19 @@ function transitionSlide(p: Palette, fontName: string): Slide {
         textType: 'partNumber', lineHeight: 1, fontColor: p.white, fontName,
       }),
       textElement({
-        left: 64, top: 176, width: 720, height: 116,
+        left: 64, top: 176, width: 600, height: 116,
         html: pHtml('Tiêu đề phần', 38, { bold: true, color: '#ffffff' }),
         textType: 'title', lineHeight: 1.25, fontColor: p.white, fontName,
       }),
       rectShape(64, 306, 110, 6, '#ffffff', { lock: true }),
       textElement({
-        left: 64, top: 330, width: 720, height: 96,
+        left: 64, top: 330, width: 600, height: 96,
         html: pHtml('Nội dung phần', 18, { color: softWhite }),
         textType: 'content', lineHeight: 1.55, fontColor: p.white, fontName,
       }),
+      // Khung hình bên phải (trên dải trắng mờ): có ảnh trong pool thì
+      // điền ảnh, không có thì useAIPPT thay bằng panel trắng.
+      imageFrame(700, 80, 240, 400),
     ],
   }
 }
