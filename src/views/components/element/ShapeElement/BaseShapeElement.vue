@@ -46,6 +46,13 @@
               :colors="elementInfo.gradient.colors"
               :rotate="elementInfo.gradient.rotate"
             />
+            <StrokeClipPath
+              v-if="outlinePosition !== 'center'"
+              :id="`stroke-clip-base-${elementInfo.id}`"
+              :position="outlinePosition"
+            >
+              <path :d="elementInfo.path" />
+            </StrokeClipPath>
           </defs>
           <g 
             :transform="`scale(${elementInfo.width / elementInfo.viewBox[0]}, ${elementInfo.height / elementInfo.viewBox[1]}) translate(0,0) matrix(1,0,0,1,0,0)`"
@@ -57,8 +64,9 @@
               :d="elementInfo.path" 
               :fill="fill"
               :stroke="outlineColor"
-              :stroke-width="outlineWidth" 
-              :stroke-dasharray="strokeDashArray" 
+              :stroke-width="renderStrokeWidth" 
+              :stroke-dasharray="renderStrokeDashArray" 
+              :clip-path="outlinePosition === 'center' ? undefined : `url(#stroke-clip-base-${elementInfo.id})`"
             ></path>
           </g>
         </svg>
@@ -91,6 +99,7 @@ import useElementFill from '@/views/components/element/hooks/useElementFill'
 
 import GradientDefs from './GradientDefs.vue'
 import PatternDefs from './PatternDefs.vue'
+import StrokeClipPath from '@/views/components/element/StrokeClipPath.vue'
 
 const props = defineProps<{
   elementInfo: PPTShapeElement
@@ -103,7 +112,7 @@ const element = computed(() => props.elementInfo)
 const { fill } = useElementFill(element, 'base')
 
 const outline = computed(() => props.elementInfo.outline)
-const { outlineWidth, outlineColor, strokeDashArray } = useElementOutline(outline)
+const { outlineColor, outlinePosition, renderStrokeWidth, renderStrokeDashArray } = useElementOutline(outline)
 
 const shadow = computed(() => props.elementInfo.shadow)
 const { shadowStyle } = useElementShadow(shadow)

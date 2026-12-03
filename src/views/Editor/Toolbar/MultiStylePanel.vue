@@ -48,6 +48,19 @@
         style="width: 60%;" 
       />
     </div>
+    <div class="row">
+      <div style="width: 40%;">Vị trí viền:</div>
+      <RadioGroup
+        button-style="solid"
+        :value="outline.position || 'center'"
+        @update:value="value => updateOutline({ position: value as OutlinePosition })"
+        style="width: 60%;"
+      >
+        <RadioButton value="inside">Trong</RadioButton>
+        <RadioButton value="center">Giữa</RadioButton>
+        <RadioButton value="outside">Ngoài</RadioButton>
+      </RadioGroup>
+    </div>
 
     <Divider />
 
@@ -136,7 +149,7 @@
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
-import type { LineStyleType, PPTElement, PPTElementOutline, TableCell } from '@/types/slides'
+import type { LineStyleType, PPTElement, PPTElementOutline, TableCell, OutlinePosition } from '@/types/slides'
 import emitter, { EmitterEvents } from '@/utils/emitter'
 import { FONTS } from '@/configs/font'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'

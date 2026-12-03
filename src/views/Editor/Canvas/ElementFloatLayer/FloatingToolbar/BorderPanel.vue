@@ -40,6 +40,19 @@
             @update:value="value => updateOutline({ width: value })"
           />
         </div>
+        <div class="row">
+          <div class="label">Vị trí viền:</div>
+          <RadioGroup
+            button-style="solid"
+            class="control"
+            :value="outline?.position || 'center'"
+            @update:value="value => updateOutline({ position: value as OutlinePosition })"
+          >
+            <RadioButton value="inside">Trong</RadioButton>
+            <RadioButton value="center">Giữa</RadioButton>
+            <RadioButton value="outside">Ngoài</RadioButton>
+          </RadioGroup>
+        </div>
       </div>
     </template>
     <div class="toolbar-btn">
@@ -53,7 +66,7 @@
 import { computed, type Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
-import type { LineStyleType, PPTElementOutline, PPTShapeElement, PPTTableElement } from '@/types/slides'
+import type { LineStyleType, PPTElementOutline, PPTShapeElement, PPTTableElement, OutlinePosition } from '@/types/slides'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 import SVGLine from '@/views/Editor/Toolbar/common/SVGLine.vue'
@@ -62,6 +75,8 @@ import ColorButton from '@/components/ColorButton.vue'
 import ColorPicker from '@/components/ColorPicker/index.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import SelectCustom from '@/components/SelectCustom.vue'
+import RadioGroup from '@/components/RadioGroup.vue'
+import RadioButton from '@/components/RadioButton.vue'
 
 const slidesStore = useSlidesStore()
 const { theme } = storeToRefs(slidesStore)

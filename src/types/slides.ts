@@ -102,10 +102,16 @@ export interface PPTElementShadow {
  * 
  * color?: 边框颜色
  */
+export type OutlinePosition = 'inside' | 'center' | 'outside'
+
 export interface PPTElementOutline {
   style?: LineStyleType
   width?: number
   color?: string
+  // Vị trí viền so với mép shape: 'center' (mặc định, viền ôm đều 2 bên mép
+  // như trước giờ), 'inside' (viền nằm gọn trong shape), 'outside' (viền
+  // nằm hẳn ngoài shape, không che nội dung/hình bên trong).
+  position?: OutlinePosition
 }
 
 export type ElementLinkType = 'web' | 'slide'

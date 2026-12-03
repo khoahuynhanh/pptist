@@ -43,6 +43,19 @@
           style="width: 60%;" 
         />
       </div>
+      <div class="row">
+        <div style="width: 40%;">Vị trí viền:</div>
+        <RadioGroup
+          button-style="solid"
+          :value="outline.position || 'center'"
+          @update:value="value => updateOutline({ position: value as OutlinePosition })"
+          style="width: 60%;"
+        >
+          <RadioButton value="inside">Trong</RadioButton>
+          <RadioButton value="center">Giữa</RadioButton>
+          <RadioButton value="outside">Ngoài</RadioButton>
+        </RadioGroup>
+      </div>
     </template>
   </div>
 </template>
@@ -51,7 +64,7 @@
 import { ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
-import type { LineStyleType, PPTElementOutline } from '@/types/slides'
+import type { LineStyleType, PPTElementOutline, OutlinePosition } from '@/types/slides'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 import SVGLine from '../common/SVGLine.vue'
@@ -60,6 +73,8 @@ import ColorPicker from '@/components/ColorPicker/index.vue'
 import Switch from '@/components/Switch.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import SelectCustom from '@/components/SelectCustom.vue'
+import RadioGroup from '@/components/RadioGroup.vue'
+import RadioButton from '@/components/RadioButton.vue'
 import Popover from '@/components/Popover.vue'
 
 withDefaults(defineProps<{
