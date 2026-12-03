@@ -20,7 +20,9 @@ export default () => {
 
     if (!e.clipboardData) return
 
-    const { isFile, dataTransferFirstItem } = pasteDataTransfer(e.clipboardData)
+    // Dán file ảnh ngoài: nếu đang chọn toàn shape không khóa thì gán ảnh
+    // vào shape thay vì tạo phần tử ảnh mới (xem usePasteDataTransfer).
+    const { isFile, dataTransferFirstItem } = pasteDataTransfer(e.clipboardData, { applyToSelectedShapes: true })
     if (isFile) return
     
     // 如果剪贴板内不存在有效文件，但有文字内容，尝试解析文字内容

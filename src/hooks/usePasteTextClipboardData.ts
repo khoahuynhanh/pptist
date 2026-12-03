@@ -5,8 +5,10 @@ import { parseText2Paragraphs } from '@/utils/textParser'
 import { isSVGString, svg2File } from '@/utils/image'
 import { compressImageFile, compressImageUrl } from '@/utils/imageCompress'
 import { isValidURL } from '@/utils/common'
+import type { PPTElement } from '@/types/slides'
 import useCreateElement from '@/hooks/useCreateElement'
 import useAddSlidesOrElements from '@/hooks/useAddSlidesOrElements'
+import useShapeImage from '@/hooks/useShapeImage'
 
 interface PasteTextClipboardDataOptions {
   onlySlide?: boolean
@@ -30,6 +32,7 @@ export default () => {
 
   const { createTextElement, createImageElement } = useCreateElement()
   const { addElementsFromData, addSlidesFromData } = useAddSlidesOrElements()
+  const { applyImageToSelectedShapes } = useShapeImage()
 
   /**
    * 粘贴普通文本：创建为新的文本元素
@@ -59,7 +62,18 @@ export default () => {
     if (typeof clipboardData === 'object') {
       const { type, data } = clipboardData
 
-      if (type === 'elements' && !onlySlide) addElementsFromData(data)
+      // Dán 1 ảnh đã copy (Ctrl+C) vào shape đang chọn: chỉ khi clipboard
+      // đúng 1 phần tử ảnh và selection toàn shape không khóa; các trường
+      // hợp khác (nhiều phần tử, không phải ảnh, không chọn shape, shape
+      // bị khóa, chọn lẫn) rơi về hành vi cũ — tạo phần tử mới.
+      // Cut (Ctrl+X) ghi cùng format clipboard nên đi chung đường này.
+      if (type === 'elements' && !onlySlide) {
+        const elements = data as PPTElement[]
+        if (elements.length === 1 && elements[0].type === 'image') {
+          if (applyImageToSelectedShapes(elements[0].src)) return
+        }
+        addElementsFromData(data)
+      }
       else if (type === 'slides' && !onlyElements) addSlidesFromData(data)
     }
 
