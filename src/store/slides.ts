@@ -147,16 +147,7 @@ export const useSlidesStore = defineStore('slides', {
       defaultLayoutId: firstLayoutId, // Layout mặc định áp cho slide mới / slide chưa chọn layout
       editingMasterId: firstMasterId, // Master đang được sửa ở chế độ master
       editingLayoutId: null, // Layout con đang sửa (null = đang sửa master cha)
-      templates: [
-        { name: 'Sơn hà ánh đỏ', id: 'template_1', cover: './imgs/template_1.webp', origin: 'Chính thức' },
-        { name: 'Nhịp điệu xanh đô thị', id: 'template_2', cover: './imgs/template_2.webp', origin: 'Chính thức' },
-        { name: 'Hình học thông minh', id: 'template_3', cover: './imgs/template_3.webp', origin: 'Chính thức' },
-        { name: 'Ánh sáng dịu Morandi', id: 'template_4', cover: './imgs/template_4.webp', origin: 'Chính thức' },
-        { name: 'Xanh lá giản dị', id: 'template_5', cover: './imgs/template_5.webp', origin: 'Cộng đồng đóng góp + chính thức hoàn thiện chuyên sâu' },
-        { name: 'Hoài cổ tông ấm', id: 'template_6', cover: './imgs/template_6.webp', origin: 'Cộng đồng đóng góp + chính thức hoàn thiện chuyên sâu' },
-        { name: 'Trầm lắng sâu sắc', id: 'template_7', cover: './imgs/template_7.webp', origin: 'Cộng đồng đóng góp + chính thức hoàn thiện chuyên sâu' },
-        { name: 'Xanh nhạt tươi mát', id: 'template_8', cover: './imgs/template_8.webp', origin: 'Cộng đồng đóng góp + chính thức hoàn thiện chuyên sâu' },
-      ], // 模板
+      templates: [], // 模板
     }
   },
 

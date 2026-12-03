@@ -111,7 +111,8 @@ const changeCatalog = (id: string) => {
 }
 
 onMounted(() => {
-  changeCatalog(templates.value[0].id)
+  if (templates.value.length) changeCatalog(templates.value[0].id)
+  else changeCatalog('drive')
 })
 </script>
 

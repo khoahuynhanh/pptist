@@ -2,8 +2,7 @@
   <div class="aippt-dialog">
     <div class="header">
       <span class="title">AIPPT</span>
-      <span class="subtite" v-if="step === 'template'">Chọn mẫu phù hợp bên dưới để tạo PPT, hoặc<span class="local" v-tooltip="'Tải lên tệp mẫu định dạng .pptist'" @click="uploadLocalTemplate()">Dùng mẫu trên máy để tạo</span></span>
-      <span class="subtite" v-else-if="step === 'outline'">Xác nhận dàn ý bên dưới (bấm để sửa nội dung, chuột phải để thêm/xóa mục dàn ý), rồi bắt đầu chọn mẫu</span>
+      <span class="subtite" v-if="step === 'outline'">Xác nhận dàn ý bên dưới (bấm để sửa nội dung, chuột phải để thêm/xóa mục dàn ý), rồi bấm Tạo để tạo PPT</span>
       <span class="subtite" v-else>Nhập chủ đề PPT bên dưới và bổ sung thêm thông tin như ngành nghề, vị trí, môn học, mục đích sử dụng…</span>
     </div>
     
@@ -97,24 +96,9 @@
          <OutlineEditor v-model:value="outline" />
        </div>
       <div class="btns" v-if="!outlineCreating">
-        <Button class="btn" type="primary" @click="step = 'template'">Chọn mẫu</Button>
-        <Button class="btn" @click="outline = ''; step = 'setup'">Quay lại tạo lại</Button>
-      </div>
-    </div>
-    <div class="select-template" v-if="step === 'template'">
-      <div class="templates">
-        <div class="template" 
-          :class="{ 'selected': selectedTemplate === template.id }" 
-          v-for="template in templates" 
-          :key="template.id" 
-          @click="selectedTemplate = template.id"
-        >
-          <img :src="template.cover" :alt="template.name">
-        </div>
-      </div>
-      <div class="btns">
         <Button class="btn" type="primary" @click="createPPT()">Tạo</Button>
-        <Button class="btn" @click="step = 'outline'">Quay lại dàn ý</Button>
+        <Button class="btn" title="Tải lên tệp mẫu định dạng .pptist" @click="uploadLocalTemplate()">Dùng mẫu trên máy</Button>
+        <Button class="btn" @click="outline = ''; step = 'setup'">Quay lại tạo lại</Button>
       </div>
     </div>
 
@@ -124,7 +108,6 @@
 
 <script lang="ts" setup>
 import { ref, onMounted, useTemplateRef } from 'vue'
-import { storeToRefs } from 'pinia'
 import { jsonrepair } from 'jsonrepair'
 import api, { getGeminiApiKey, setGeminiApiKey } from '@/services'
 import useAIPPT from '@/hooks/useAIPPT'
@@ -133,6 +116,7 @@ import type { AIPPTSlide } from '@/types/AIPPT'
 import type { Slide, SlideTheme } from '@/types/slides'
 import message from '@/utils/message'
 import { decrypt } from '@/utils/crypto'
+import { createDefaultAIPPTTemplate } from '@/utils/defaultAipptTemplate'
 import { useMainStore, useSlidesStore } from '@/store'
 import Input from '@/components/Input.vue'
 import Button from '@/components/Button.vue'
@@ -143,7 +127,6 @@ import Checkbox from '@/components/Checkbox.vue'
 
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
-const { templates } = storeToRefs(slidesStore)
 
 const { resetSlides, isEmptySlide } = useSlideHandler()
 const { AIPPT, presetImgPool, getMdContent } = useAIPPT()
@@ -154,11 +137,10 @@ const img = ref('')
 const keyword = ref('')
 const apiKey = ref('')
 const outline = ref('')
-const selectedTemplate = ref('template_1')
 const loading = ref(false)
 const outlineCreating = ref(false)
 const overwrite = ref(true)
-const step = ref<'setup' | 'outline' | 'template'>('setup')
+const step = ref<'setup' | 'outline'>('setup')
 const model = ref('gemini-3.5-flash-lite')
 const outlineRef = useTemplateRef<HTMLElement>('outlineRef')
 const inputRef = useTemplateRef<InstanceType<typeof Input>>('inputRef')
@@ -271,10 +253,12 @@ const createPPT = async (template?: { slides: Slide[], theme: SlideTheme }) => {
     presetImgPool(imgs)
   }
 
-  let templateData = template
-  if (!templateData) templateData = await api.getMockData(selectedTemplate.value)
-  const templateSlides: Slide[] = templateData!.slides
-  const templateTheme: SlideTheme = templateData!.theme
+  // Không còn mẫu JSON có sẵn: dùng mẫu mặc định tạo bằng code (đủ 5 loại
+  // slide cho useAIPPT) với theme hiện tại của bài; chỉ khi người dùng tải
+  // tệp .pptist lên thì mới dùng mẫu đó thay thế.
+  const templateData = template ?? createDefaultAIPPTTemplate(slidesStore.theme)
+  const templateSlides: Slide[] = templateData.slides
+  const templateTheme: SlideTheme = templateData.theme
 
   const reader: ReadableStreamDefaultReader = stream.body.getReader()
   const decoder = new TextDecoder('utf-8')
@@ -331,7 +315,7 @@ const uploadLocalTemplate = () => {
           createPPT({ slides, theme })
         }
         catch {
-          message.error('Dữ liệu tệp mẫu tải lên không hợp lệ, vui lòng tải lại hoặc dùng mẫu có sẵn')
+          message.error('Dữ liệu tệp mẫu tải lên không hợp lệ, vui lòng tải lại tệp khác')
         }
       })
       reader.readAsText(file)
@@ -361,12 +345,6 @@ const uploadLocalTemplate = () => {
   .subtite {
     color: #888;
     font-size: 12px;
-
-    .local {
-      color: $themeColor;
-      text-decoration: underline;
-      cursor: pointer;
-    }
   }
 }
 .preview {
@@ -383,43 +361,6 @@ const uploadLocalTemplate = () => {
     margin-bottom: 15px;
     background-color: #f1f1f1;
     overflow: auto;
-  }
-  .btns {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-
-    .btn {
-      min-width: 120px;
-      flex: 0 0 auto;
-      white-space: nowrap;
-      margin: 0 5px;
-    }
-  }
-}
-.select-template {
-  .templates {
-    max-height: 450px;
-    overflow: auto;
-    display: flex;
-    margin-bottom: 10px;
-    padding-right: 5px;
-    @include flex-grid-layout();
-  
-    .template {
-      border: 2px solid $borderColor;
-      border-radius: $borderRadius;
-      @include flex-grid-layout-children(2, 49%);
-
-      &.selected {
-        border-color: $themeColor;
-      }
-  
-      img {
-        width: 100%;
-        min-height: 175px;
-      }
-    }
   }
   .btns {
     display: flex;
@@ -534,17 +475,6 @@ const uploadLocalTemplate = () => {
     grid-template-columns: 1fr;
     gap: 8px;
   }
-  .select-template {
-    .templates {
-      padding-right: 0;
-  
-      .template {
-        img {
-          min-height: 60px;
-        }
-      }
-    }
-  }
 }
 
 @media screen and (width <= 380px) {
@@ -553,11 +483,6 @@ const uploadLocalTemplate = () => {
       max-height: 400px;
     }
     .outline-view {
-      max-height: 400px;
-    }
-  }
-  .select-template {
-    .templates {
       max-height: 400px;
     }
   }
