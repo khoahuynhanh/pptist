@@ -2,21 +2,28 @@ import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { PPTShapeElement } from '@/types/slides'
+import { getPatternPanLimits } from '@/utils/shapePatternCrop'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 // Chỉnh hình trực tiếp trong shape (pattern fill) bằng kéo/lăn chuột.
 // Toàn bộ toán map chuột → offset/scale nằm ở đây để component gọn.
 // Công thức pan/zoom bám theo ShapeStylePanel (updatePatternScale) và
 // PatternDefs (patternTransform = translate(0.5-0.5*scale+offset) scale(scale)):
-// offset đơn vị tỉ lệ theo chiều rộng/cao shape, clamp pan = ±(scale-1)/2, scale 1–3.
+// offset đơn vị tỉ lệ theo chiều rộng/cao shape, pan kẹp theo TRUE COVER —
+// ngang ±(s·tileW−1)/2, dọc ±(s·tileH−1)/2 (tile từ getPatternTileSize),
+// scale 1–3. Công thức cũ ±(s−1)/2 chỉ đúng khi tile = 1×1; ở scale=1 mà
+// ảnh tràn tile (shape hẹp cao + ảnh ngang) nó khóa cứng oan.
 
 const MIN_SCALE = 1
 const MAX_SCALE = 3
 const WHEEL_ZOOM_SPEED = 0.0015
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
-// Hình phóng scale lần thì chỉ dịch tối đa ±(scale-1)/2 (giữ mép hình không lộ nền)
-const clampPan = (value: number, scale: number) => clamp(value, -(scale - 1) / 2, (scale - 1) / 2)
+// Pan kẹp theo TRUE COVER theo từng trục (giữ mép hình không lộ nền);
+// thiếu tỉ lệ ảnh thì tile = 1×1 nên ra đúng công thức cũ ±(s−1)/2.
+const getPanLimits = (el: PPTShapeElement) => getPatternPanLimits(
+  el.width, el.height, el.patternImageAspect ?? 0, el.patternScale ?? 1,
+)
 
 export default (
   elementInfo: Ref<PPTShapeElement>,
@@ -50,7 +57,6 @@ export default (
 
   const onDragMove = (e: MouseEvent) => {
     const el = elementInfo.value
-    const scale = el.patternScale ?? 1
     // Delta chuột (px màn hình) → px canvas → tỉ lệ theo kích thước shape
     const dx = (e.clientX - dragStartX) / canvasScale.value / el.width
     const dy = (e.clientY - dragStartY) / canvasScale.value / el.height
@@ -64,8 +70,9 @@ export default (
     // .element-content bị lật (flipH/flipV) nên đảo dấu cho hình đi theo hướng chuột
     const fx = el.flipH ? -rx : rx
     const fy = el.flipV ? -ry : ry
-    const offsetX = clampPan(dragStartOffsetX + fx, scale)
-    const offsetY = clampPan(dragStartOffsetY + fy, scale)
+    const { maxPanX, maxPanY } = getPanLimits(el)
+    const offsetX = clamp(dragStartOffsetX + fx, -maxPanX, maxPanX)
+    const offsetY = clamp(dragStartOffsetY + fy, -maxPanY, maxPanY)
     if (offsetX !== (el.patternOffsetX ?? 0) || offsetY !== (el.patternOffsetY ?? 0)) dragMoved = true
     applyPatternProps({ patternOffsetX: offsetX, patternOffsetY: offsetY })
   }
@@ -110,11 +117,14 @@ export default (
     // Lăn lên (deltaY < 0) → phóng to, lăn xuống → thu nhỏ, kẹp [1, 3]
     const newScale = clamp(oldScale * Math.exp(-e.deltaY * WHEEL_ZOOM_SPEED), MIN_SCALE, MAX_SCALE)
     if (newScale === oldScale) return
-    // Đổi scale thì clamp luôn 2 offset vào khoảng mới trong cùng 1 lần cập nhật
+    // Đổi scale thì clamp luôn 2 offset vào khoảng mới (theo từng trục) trong cùng 1 lần cập nhật
+    const { maxPanX, maxPanY } = getPatternPanLimits(
+      el.width, el.height, el.patternImageAspect ?? 0, newScale,
+    )
     applyPatternProps({
       patternScale: newScale,
-      patternOffsetX: clampPan(el.patternOffsetX ?? 0, newScale),
-      patternOffsetY: clampPan(el.patternOffsetY ?? 0, newScale),
+      patternOffsetX: clamp(el.patternOffsetX ?? 0, -maxPanX, maxPanX),
+      patternOffsetY: clamp(el.patternOffsetY ?? 0, -maxPanY, maxPanY),
     })
     // addHistorySnapshot đã debounce 300ms bên trong → 1 đợt lăn = 1 snapshot
     // sau lần lăn cuối 300ms.

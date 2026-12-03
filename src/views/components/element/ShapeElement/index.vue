@@ -46,6 +46,9 @@
               :offset-x="elementInfo.patternOffsetX ?? 0"
               :offset-y="elementInfo.patternOffsetY ?? 0"
               :scale="elementInfo.patternScale ?? 1"
+              :shape-width="elementInfo.width"
+              :shape-height="elementInfo.height"
+              :image-aspect="elementInfo.patternImageAspect"
             />
             <GradientDefs
               v-else-if="elementInfo.gradient"

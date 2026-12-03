@@ -8,9 +8,14 @@
 // giữ nguyên kích thước tuyệt đối (px) VÀ giữ nguyên vị trí trên canvas
 // (neo theo tọa độ slide — hình đứng yên, shape chỉ cắt bớt phần thừa).
 //
-// Quy ước render (PatternDefs.vue): ảnh phủ kín khung shape theo cover,
+// Quy ước render (PatternDefs.vue): khi biết tỉ lệ ảnh, ảnh phủ kín khung
+// shape theo TRUE COVER (xem getPatternTileSize trong shapePatternCrop.ts),
 // rồi patternTransform scale(scale) + dịch offset (tỉ lệ theo kích thước
-// shape, 0 = căn giữa). Suy ra:
+// shape, 0 = căn giữa). Khi thiếu tỉ lệ ảnh (shape cũ gán ảnh trước khi có
+// tính năng đo aspect), PatternDefs fallback về render slice cũ — bù lúc đó
+// dùng fallback a = tỉ lệ shape lúc bắt đầu kéo (xem dưới), chỉ là xấp xỉ
+// vì slice méo theo khung; shape mới (đã đo aspect khi gán ảnh / bật
+// toggle) thì bù chính xác. Suy ra:
 // - Hình hiển thị rộng (px) = scale * max(W, H * a), với a = iw/ih.
 // - Tâm hình trên canvas = tâm shape + R(θ)·(offsetX * W, offsetY * H),
 //   với θ = góc xoay của shape.

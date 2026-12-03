@@ -104,12 +104,12 @@
         <div style="width: 40%;">Ngang:</div>
         <Slider
           style="width: 60%;"
-          :key="'pan-x-' + patternScale"
-          :min="-maxPan"
-          :max="maxPan"
+          :key="'pan-x-' + patternScale + '-' + maxPanX"
+          :min="-maxPanX"
+          :max="maxPanX"
           :step="0.01"
           :value="patternOffsetX"
-          :disabled="patternScale <= 1"
+          :disabled="maxPanX <= 0"
           @update:value="value => updatePatternOffsetX(value as number)"
         />
       </div>
@@ -117,12 +117,12 @@
         <div style="width: 40%;">Dọc:</div>
         <Slider
           style="width: 60%;"
-          :key="'pan-y-' + patternScale"
-          :min="-maxPan"
-          :max="maxPan"
+          :key="'pan-y-' + patternScale + '-' + maxPanY"
+          :min="-maxPanY"
+          :max="maxPanY"
           :step="0.01"
           :value="patternOffsetY"
-          :disabled="patternScale <= 1"
+          :disabled="maxPanY <= 0"
           @update:value="value => updatePatternOffsetY(value as number)"
         />
       </div>
@@ -284,7 +284,7 @@ import { useMainStore, useSlidesStore } from '@/store'
 import type { GradientType, PPTShapeElement, Gradient, ShapeText, TextInset } from '@/types/slides'
 import { type ShapePoolItem, SHAPE_LIST, SHAPE_PATH_FORMULAS } from '@/configs/shapes'
 import { compressImageFile } from '@/utils/imageCompress'
-import { getPatternImageSize } from '@/utils/shapePatternCrop'
+import { getPatternImageSize, getPatternPanLimits } from '@/utils/shapePatternCrop'
 import emitter, { EmitterEvents } from '@/utils/emitter'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useShapeFormatPainter from '@/hooks/useShapeFormatPainter'
@@ -322,8 +322,19 @@ const patternOffsetY = ref(0)
 const patternScale = ref(1)
 // Giữ nguyên cỡ hình khi đổi cỡ shape (mặc định tắt: hành vi cũ, hình co theo shape)
 const patternKeepSize = ref(false)
-// Độ lệch tối đa cho phép: hình phóng scale lần thì tâm chỉ dịch được tối đa (scale - 1) / 2
-const maxPan = computed(() => (patternScale.value - 1) / 2)
+// Giới hạn pan theo TRUE COVER: ngang ±(s·tileW−1)/2, dọc ±(s·tileH−1)/2
+// (tile từ getPatternTileSize). Khác công thức cũ (s−1)/2 vốn khóa cứng ở
+// scale=1: ở scale=1 mà ảnh tràn tile (vd shape hẹp cao + ảnh ngang,
+// tileW = 6,25) vẫn pan được tới ±2,625; tile 1×1 (hoặc thiếu tỉ lệ ảnh)
+// thì ra đúng công thức cũ.
+const panLimits = computed(() => getPatternPanLimits(
+  handleShapeElement.value.width,
+  handleShapeElement.value.height,
+  handleShapeElement.value.patternImageAspect ?? 0,
+  patternScale.value,
+))
+const maxPanX = computed(() => panLimits.value.maxPanX)
+const maxPanY = computed(() => panLimits.value.maxPanY)
 const gradient = ref<Gradient>({
   type: 'linear', 
   rotate: 0,
@@ -436,18 +447,21 @@ const uploadPattern = (files: FileList) => {
 const clampPan = (value: number, max: number) => Math.min(Math.max(value, -max), max)
 
 const updatePatternOffsetX = (value: number) => {
-  updateElement({ patternOffsetX: clampPan(value, maxPan.value) })
+  updateElement({ patternOffsetX: clampPan(value, maxPanX.value) })
 }
 const updatePatternOffsetY = (value: number) => {
-  updateElement({ patternOffsetY: clampPan(value, maxPan.value) })
+  updateElement({ patternOffsetY: clampPan(value, maxPanY.value) })
 }
-// Đổi độ phóng thì clamp luôn 2 offset vào khoảng mới trong cùng 1 lần cập nhật
+// Đổi độ phóng thì clamp luôn 2 offset vào khoảng mới (theo từng trục) trong cùng 1 lần cập nhật
 const updatePatternScale = (value: number) => {
-  const newMaxPan = (value - 1) / 2
+  const el = handleShapeElement.value
+  const { maxPanX: newMaxPanX, maxPanY: newMaxPanY } = getPatternPanLimits(
+    el.width, el.height, el.patternImageAspect ?? 0, value,
+  )
   updateElement({
     patternScale: value,
-    patternOffsetX: clampPan(patternOffsetX.value, newMaxPan),
-    patternOffsetY: clampPan(patternOffsetY.value, newMaxPan),
+    patternOffsetX: clampPan(patternOffsetX.value, newMaxPanX),
+    patternOffsetY: clampPan(patternOffsetY.value, newMaxPanY),
   })
 }
 const resetPatternTransform = () => {

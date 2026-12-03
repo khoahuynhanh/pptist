@@ -1,11 +1,15 @@
 // Vùng hiển thị của ảnh pattern trong shape — dùng khi xuất PPTX.
 //
 // Canvas render (src/views/components/element/ShapeElement/PatternDefs.vue):
-// pattern tile = khung shape, ảnh phủ kín tile theo preserveAspectRatio
-// "xMidYMid slice" (cover, căn giữa), rồi patternTransform =
+// khi biết tỉ lệ ảnh (patternImageAspect), ảnh phủ kín tile theo TRUE COVER
+// (xem getPatternTileSize bên dưới: một chiều vừa khít tile, chiều còn lại
+// tràn ra 2 bên, co giãn đều nên không méo), rồi patternTransform =
 // translate(0.5 - 0.5*scale + offsetX, 0.5 - 0.5*scale + offsetY) scale(scale).
-// Công thức dưới đây là nghịch đảo chính xác của phép biến đổi đó: từ
-// kích thước shape/ảnh + offset/scale suy ra phần ảnh (tỉ lệ 0..1 theo mỗi
+// Khi thiếu tỉ lệ ảnh (shape cũ gán ảnh trước khi có tính năng đo aspect),
+// PatternDefs fallback về render cũ preserveAspectRatio "xMidYMid slice"
+// (1 tile-unit = W px ngang, H px dọc nên ảnh méo theo tỉ lệ khung shape).
+// Công thức dưới đây là nghịch đảo chính xác của phép biến đổi true-cover:
+// từ kích thước shape/ảnh + offset/scale suy ra phần ảnh (tỉ lệ 0..1 theo mỗi
 // chiều) đang nằm trong khung shape. Xuất PPTX dùng phần này làm srcRect
 // (qua pptxgenjs sizing crop): ảnh phóng to, cửa sổ crop = đúng khung shape.
 
@@ -21,6 +25,69 @@ export interface ShapePatternVisibleCrop {
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+
+export interface PatternTileSize {
+  /** Rộng ảnh theo đơn vị tile (tile = khung shape, rộng 1): >= 1. */
+  tileW: number
+  /** Cao ảnh theo đơn vị tile (tile = khung shape, cao 1): >= 1. */
+  tileH: number
+}
+
+/**
+ * Kích thước ảnh pattern trong tile theo TRUE COVER — hàm thuần dùng chung
+ * cho render (PatternDefs.vue) và các nơi suy từ render (bù resize, xuất
+ * PPTX). Tile = khung shape W×H px: ảnh hiển thị s*max(W, H*a) x
+ * s*max(H, W/a) px (a = iw/ih), co giãn đều nên không méo; một chiều vừa
+ * khít tile (= 1), chiều còn lại tràn ra 2 bên.
+ * Trả { tileW: 1, tileH: 1 } khi kích thước không hợp lệ (phía gọi fallback
+ * về render slice cũ).
+ */
+export function getPatternTileSize(
+  shapeWidth: number,
+  shapeHeight: number,
+  imageAspect: number,
+): PatternTileSize {
+  if (
+    !(shapeWidth > 0) || !(shapeHeight > 0) ||
+    !(imageAspect > 0) || !Number.isFinite(imageAspect)
+  ) return { tileW: 1, tileH: 1 }
+  return {
+    tileW: Math.max(1, (shapeHeight * imageAspect) / shapeWidth),
+    tileH: Math.max(1, shapeWidth / (imageAspect * shapeHeight)),
+  }
+}
+
+export interface PatternPanLimits {
+  /** Dịch ngang tối đa (đơn vị tỉ lệ theo chiều rộng shape): >= 0. */
+  maxPanX: number
+  /** Dịch dọc tối đa (đơn vị tỉ lệ theo chiều cao shape): >= 0. */
+  maxPanY: number
+}
+
+/**
+ * Giới hạn pan hình trong shape theo TRUE COVER — hàm thuần dùng chung cho
+ * slider panel (ShapeStylePanel) và kéo/lăn double-click
+ * (useShapePatternAdjust). Ảnh sau transform chiếm [leftX, leftX + s*tileW]
+ * ngang, với leftX = s*(1-tileW)/2 + 0.5 - 0.5*s + offsetX; để khung [0,1]
+ * luôn phủ kín (không lọt mép tile gây lặp/trống) thì offsetX phải nằm
+ * trong ±(s*tileW - 1)/2, tương tự dọc ±(s*tileH - 1)/2. Công thức cũ
+ * ±(s-1)/2 chỉ đúng khi tile = 1×1 (ảnh vừa khít khung); ở scale=1 mà ảnh
+ * tràn tile (vd shape hẹp cao + ảnh ngang, tileW = 6,25) thì công thức cũ
+ * cho 0 và khóa cứng slider oan. Khi thiếu tỉ lệ ảnh, tile = 1×1 nên ra
+ * đúng công thức cũ (khớp render slice cũ).
+ */
+export function getPatternPanLimits(
+  shapeWidth: number,
+  shapeHeight: number,
+  imageAspect: number,
+  scale: number,
+): PatternPanLimits {
+  const { tileW, tileH } = getPatternTileSize(shapeWidth, shapeHeight, imageAspect)
+  return {
+    maxPanX: Math.max(0, (scale * tileW - 1) / 2),
+    maxPanY: Math.max(0, (scale * tileH - 1) / 2),
+  }
+}
 
 /**
  * Tính vùng ảnh đang hiển thị trong shape.
