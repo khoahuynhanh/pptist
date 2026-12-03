@@ -3,12 +3,15 @@
     <div class="status-row">
       <div class="status-text">
         <template v-if="connected">
-          <span class="dot" />Đã kết nối<span v-if="accountEmail"> — {{ accountEmail }}</span>
+          <span class="dot" />Đã kết nối<span v-if="accountEmail"> — {{ accountEmail }}</span><span class="saved-tag" v-if="accountSaved"> · Đã lưu</span>
         </template>
         <template v-else>Chưa kết nối Google Drive</template>
       </div>
       <Button v-if="!connected" type="primary" size="small" @click="connect" :disabled="connecting">{{ connecting ? 'Đang kết nối...' : 'Kết nối Google Drive' }}</Button>
-      <Button v-else size="small" @click="disconnect">Ngắt kết nối</Button>
+      <div v-else class="status-actions">
+        <Button size="small" @click="saveAccount">Lưu tài khoản</Button>
+        <Button size="small" @click="disconnect">Ngắt kết nối</Button>
+      </div>
     </div>
 
     <template v-if="connected">
@@ -56,6 +59,8 @@ import {
   clearDriveConnection,
   driveConnected,
   driveAccountEmail,
+  saveDriveAccount,
+  driveAccountSaved,
   listTemplateFiles,
   downloadTemplateFile,
   DriveError,
@@ -74,6 +79,7 @@ const folderName = ref('')
 // menu thì panel cũng tự hiện "Chưa kết nối" và ngược lại.
 const connected = driveConnected
 const accountEmail = driveAccountEmail
+const accountSaved = driveAccountSaved
 const connecting = ref(false)
 const loadingFiles = ref(false)
 const files = ref<DriveTemplateFile[]>([])
@@ -148,6 +154,12 @@ const disconnect = () => {
   folderName.value = ''
   error.value = ''
   message.info('Đã ngắt kết nối Google Drive.')
+}
+
+const saveAccount = () => {
+  const record = saveDriveAccount()
+  if (record) message.success(`Đã lưu tài khoản Drive: ${record.email}`)
+  else message.error('Chưa có tài khoản Drive nào để lưu.')
 }
 
 const applyFolder = async () => {
@@ -230,6 +242,17 @@ onMounted(async () => {
     margin-right: 6px;
     flex-shrink: 0;
   }
+
+  .saved-tag {
+    flex-shrink: 0;
+    color: #52c41a;
+    margin-left: 2px;
+  }
+}
+.status-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
 }
 .folder-row {
   display: flex;

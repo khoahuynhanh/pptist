@@ -20,6 +20,12 @@ export interface DriveFolderTemplates {
   files: DriveTemplateFile[]
 }
 
+export interface SavedDriveAccount {
+  email: string
+  folderId: string
+  savedAt: string
+}
+
 export const DEFAULT_TEMPLATE_FOLDER_ID = '1rlhH1bkxC7ZbvfpUFCGl5i1yni0barhm'
 
 const GOOGLE_CLIENT_ID_DEFAULT = '275489509262-ujiomnu8fd2ci6oerj4bb81bj24rfb3o.apps.googleusercontent.com'
@@ -30,6 +36,9 @@ const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client'
 const LS_CLIENT_ID = 'pptist_drive_client_id'
 const LS_FOLDER_ID = 'pptist_drive_folder_id'
 const LS_ACCOUNT_HINT = 'pptist_drive_account_hint'
+// Bản lưu tường minh bằng nút "Lưu tài khoản" (khác hint email tự lưu âm thầm
+// khi cấp token): JSON { email, folderId, savedAt }.
+const LS_SAVED_ACCOUNT = 'pptist_drive_saved_account'
 
 const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 
@@ -116,17 +125,81 @@ export function getConnectedAccountEmail(): string {
   return lsGet(LS_ACCOUNT_HINT)
 }
 
+// Bản lưu tường minh bằng nút "Lưu tài khoản": đọc/ghi key riêng
+// pptist_drive_saved_account (JSON { email, folderId, savedAt }).
+export function getSavedDriveAccount(): SavedDriveAccount | null {
+  try {
+    const raw = window.localStorage.getItem(LS_SAVED_ACCOUNT)
+    if (!raw) return null
+    const data = JSON.parse(raw) as Partial<SavedDriveAccount>
+    if (!data || typeof data.email !== 'string' || !data.email) return null
+    return {
+      email: data.email,
+      folderId: typeof data.folderId === 'string' ? data.folderId : '',
+      savedAt: typeof data.savedAt === 'string' ? data.savedAt : '',
+    }
+  }
+  catch {
+    return null
+  }
+}
+
+// Lưu tường minh tài khoản Drive đang kết nối (email + ID thư mục mẫu đang
+// dùng). Trả về bản lưu, hoặc null khi chưa có tài khoản nào để lưu (hay
+// trình duyệt không ghi được localStorage).
+export function saveDriveAccount(): SavedDriveAccount | null {
+  const email = driveAccountEmail.value || lsGet(LS_ACCOUNT_HINT)
+  if (!email) return null
+  const record: SavedDriveAccount = {
+    email,
+    folderId: getTemplateFolderId(),
+    savedAt: new Date().toISOString(),
+  }
+  try {
+    window.localStorage.setItem(LS_SAVED_ACCOUNT, JSON.stringify(record))
+  }
+  catch {
+    return null
+  }
+  driveAccountSaved.value = true
+  return record
+}
+
+export function clearSavedDriveAccount() {
+  try {
+    window.localStorage.removeItem(LS_SAVED_ACCOUNT)
+  }
+  catch {
+    // Bộ nhớ trình duyệt không ghi được thì bỏ qua.
+  }
+  driveAccountSaved.value = false
+}
+
+// Đồng bộ cờ "đã lưu" với bản lưu + email đang kết nối: chỉ true khi bản lưu
+// khớp đúng email hiện tại (đổi sang tài khoản khác mà chưa bấm Lưu thì false).
+function refreshSavedState() {
+  const saved = getSavedDriveAccount()
+  driveAccountSaved.value = !!saved && !!driveAccountEmail.value && saved.email === driveAccountEmail.value
+}
+
 // Trạng thái kết nối Drive dùng chung cho panel kho mẫu + menu ☰: trước đây
 // DriveTemplates giữ ref riêng nên ngắt kết nối ở chỗ khác thì panel không
 // biết (2 nơi lệch nhau). Mọi chỗ đổi trạng thái kết nối đều cập nhật 2 ref
 // này (xem clearDriveConnection / callback cấp token / invalidateDriveToken).
 export const driveConnected = ref(false)
 export const driveAccountEmail = ref(lsGet(LS_ACCOUNT_HINT))
+// Tài khoản đã lưu tường minh bằng nút "Lưu tài khoản" (khác hint email tự
+// lưu âm thầm khi cấp token). Panel kho mẫu hiện "· Đã lưu" theo ref này.
+export const driveAccountSaved = ref(false)
+
+// Khởi tạo từ bản lưu cũ khi mở lại app: khớp email hint thì coi là đã lưu.
+refreshSavedState()
 
 export function clearDriveConnection() {
   accessToken = ''
   tokenExpiresAt = 0
   lsSet(LS_ACCOUNT_HINT, '')
+  clearSavedDriveAccount()
   driveConnected.value = false
   driveAccountEmail.value = ''
 }
@@ -320,6 +393,7 @@ function rememberAccountHint(): Promise<void> {
       if (email) {
         lsSet(LS_ACCOUNT_HINT, email)
         driveAccountEmail.value = email
+        refreshSavedState()
       }
     })
     .catch(() => {
