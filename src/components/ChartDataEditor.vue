@@ -66,6 +66,22 @@
       </table>
     </div>
 
+    <div class="paste-box" v-if="pasteBoxVisible">
+      <div class="paste-tip">Copy bảng trong Excel rồi dán vào ô dưới (hàng đầu là tên chuỗi số liệu, cột đầu là tên mục, các ô còn lại là số). Mở bảng này rồi bấm Ctrl+V cũng dán được.</div>
+      <textarea
+        class="paste-input"
+        ref="pasteTextareaRef"
+        v-model="pasteText"
+        rows="6"
+        placeholder="Dán bảng từ Excel vào đây…"
+      ></textarea>
+      <div class="paste-error" v-if="pasteError">{{ pasteError }}</div>
+      <div class="paste-btns">
+        <Button class="btn" @click="closePasteBox()">Hủy</Button>
+        <Button type="primary" class="btn" @click="applyPastedData()">Áp dụng</Button>
+      </div>
+    </div>
+
     <div class="btns">
       <div class="left">
         Loại biểu đồ:{{ CHART_TYPE_MAP[chartType] }}
@@ -82,6 +98,7 @@
         </Popover>
       </div>
       <div class="right">
+        <Button class="btn" @click="openPasteBox()">Dán từ Excel</Button>
         <Button class="btn" @click="closeEditor()">Hủy</Button>
         <Button class="btn" @click="clear()">Xóa dữ liệu</Button>
         <Button type="primary" class="btn" @click="getTableData()">Xác nhận</Button>
@@ -91,11 +108,12 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import type { ChartData, ChartType } from '@/types/slides'
 import { KEYS } from '@/configs/hotkey'
 import { CHART_TYPE_MAP } from '@/configs/chart'
 import { pasteCustomClipboardString, pasteExcelClipboardString, pasteHTMLTableClipboardString } from '@/utils/clipboard'
+import message from '@/utils/message'
 import Button from '@/components/Button.vue'
 import Popover from '@/components/Popover.vue'
 import PopoverMenuItem from '@/components/PopoverMenuItem.vue'
@@ -122,6 +140,12 @@ const selectedRange = ref([0, 0])
 const tempRangeSize = ref({ width: 0, height: 0 })
 const focusCell = ref<[number, number] | null>(null)
 const chartType = ref<ChartType>('bar')
+
+// Dán dữ liệu từ Excel: ô dán, thông báo lỗi, tham chiếu textarea
+const pasteBoxVisible = ref(false)
+const pasteText = ref('')
+const pasteError = ref('')
+const pasteTextareaRef = ref<HTMLTextAreaElement | null>(null)
 
 // 当前选区的边框线条位置
 const rangeLines = computed(() => {
@@ -186,6 +210,7 @@ const moveNextRow = () => {
 const keyboardListener = (e: KeyboardEvent) => {
   const key = e.key.toUpperCase()
   if (key === KEYS.ENTER) moveNextRow()
+  if ((e.ctrlKey || e.metaKey) && key === 'V') handleQuickPaste()
 }
 
 onMounted(() => {
@@ -257,6 +282,166 @@ const clear = () => {
       if (!inputRef) continue
       inputRef.value = ''
     }
+  }
+}
+
+// Mở ô dán dữ liệu từ Excel
+const openPasteBox = () => {
+  pasteBoxVisible.value = true
+  pasteError.value = ''
+  nextTick(() => pasteTextareaRef.value?.focus())
+}
+
+// Đóng ô dán dữ liệu từ Excel
+const closePasteBox = () => {
+  pasteBoxVisible.value = false
+  pasteText.value = ''
+  pasteError.value = ''
+}
+
+// Chuyển một ô số trong bảng Excel thành số chuẩn
+// Hỗ trợ kiểu Việt Nam: dấu phẩy thập phân (1,5), dấu chấm phân cách hàng nghìn (1.000, 1.000,5)
+const parseExcelNumber = (raw: string): number => {
+  let text = raw.trim().replace(/[\s\u00A0]/g, '')
+  if (!text) return 0
+  if (text.endsWith('%')) text = text.slice(0, -1)
+  if (!text) return 0
+
+  if (text.includes(',') && text.includes('.')) {
+    // Có cả hai dấu: dấu xuất hiện cuối cùng là thập phân
+    // 1.000,5 (kiểu Việt Nam) -> 1000.5; 1,000.5 (kiểu Mỹ) -> 1000.5
+    if (text.lastIndexOf(',') > text.lastIndexOf('.')) {
+      text = text.replace(/\./g, '').replace(',', '.')
+    }
+    else {
+      text = text.replace(/,/g, '')
+    }
+  }
+  else if (text.includes(',')) {
+    // Chỉ có dấu phẩy: 1,5 là thập phân, 1,000 là hàng nghìn
+    if (/^-?\d{1,3}(,\d{3})+$/.test(text)) text = text.replace(/,/g, '')
+    else text = text.replace(',', '.')
+  }
+  else if (text.includes('.')) {
+    // Chỉ có dấu chấm: 1.000 là hàng nghìn, 1.5 là thập phân
+    if (/^-?\d{1,3}(\.\d{3})+$/.test(text)) text = text.replace(/\./g, '')
+  }
+
+  const value = parseFloat(text)
+  return isNaN(value) ? 0 : value
+}
+
+// Kiểm tra một ô có phải số không (để xác nhận bảng dán có số liệu thật)
+const isNumericCell = (raw: string): boolean => {
+  const text = raw.trim().replace(/[\s\u00A0]/g, '').replace(/%$/, '')
+  if (!text) return false
+  return /^-?[\d.,]+$/.test(text) && isFinite(parseExcelNumber(raw))
+}
+
+// Phân tích bảng TSV copy từ Excel: hàng đầu là tên chuỗi, cột đầu là tên mục
+// Bảng trong trình sửa tối đa 6 chuỗi (7 cột) và 30 mục (31 hàng), phần thừa sẽ bị cắt
+const parsePastedExcelData = (text: string): { data: ChartData, truncated: boolean } | { error: string } => {
+  const lines = text.split(/\r\n|\n|\r/).filter(line => line.trim() !== '')
+  if (lines.length < 2) {
+    return { error: 'Dữ liệu dán chưa đủ: cần ít nhất 2 hàng (hàng đầu là tên chuỗi số liệu, các hàng sau là số liệu từng mục).' }
+  }
+
+  let rows = lines.map(line => line.split('\t'))
+  const maxCols = Math.max(...rows.map(row => row.length))
+  if (maxCols < 2) {
+    return { error: 'Dữ liệu dán chưa đủ: cần ít nhất 2 cột (cột đầu là tên mục, các cột sau là số liệu từng chuỗi).' }
+  }
+  rows = rows.map(row => {
+    while (row.length < maxCols) row.push('')
+    return row
+  })
+
+  let truncated = false
+  if (rows.length > 31) {
+    rows = rows.slice(0, 31)
+    truncated = true
+  }
+  if (maxCols > 7) {
+    rows = rows.map(row => row.slice(0, 7))
+    truncated = true
+  }
+
+  const legends: string[] = []
+  for (let colIndex = 1; colIndex < rows[0].length; colIndex++) {
+    legends.push(rows[0][colIndex].trim() || `Chuỗi ${colIndex}`)
+  }
+
+  const labels: string[] = []
+  const series: number[][] = legends.map(() => [])
+  let hasNumber = false
+  for (let rowIndex = 1; rowIndex < rows.length; rowIndex++) {
+    labels.push(rows[rowIndex][0].trim() || `Danh mục ${rowIndex}`)
+    for (let colIndex = 1; colIndex < rows[rowIndex].length; colIndex++) {
+      const cell = rows[rowIndex][colIndex]
+      if (isNumericCell(cell)) hasNumber = true
+      series[colIndex - 1].push(parseExcelNumber(cell))
+    }
+  }
+
+  if (!hasNumber) {
+    return { error: 'Không tìm thấy số liệu trong dữ liệu đã dán. Hãy kiểm tra lại: hàng đầu là tên chuỗi, cột đầu là tên mục, các ô còn lại là số.' }
+  }
+
+  return { data: { labels, legends, series }, truncated }
+}
+
+// Một số loại biểu đồ cần xử lý dữ liệu riêng (giống khi bấm Xác nhận)
+const adjustDataForChartType = (data: ChartData): ChartData => {
+  let { labels, legends, series } = data
+  // 散点图至少有两列数据
+  if (chartType.value === 'scatter') {
+    if (legends.length < 2) {
+      legends = [...legends, 'Y']
+      series = [...series, [...series[0]]]
+    }
+  }
+  // 饼图、环形图和漏斗图只有一列数据
+  if (chartType.value === 'ring' || chartType.value === 'pie' || chartType.value === 'funnel') {
+    if (legends.length > 1) {
+      legends = legends.slice(0, 1)
+      series = series.slice(0, 1)
+    }
+  }
+  return { labels, legends, series }
+}
+
+// Áp dụng dữ liệu đã dán vào biểu đồ (lưu ngay, một lần Ctrl+Z là khôi phục)
+const applyPastedData = () => {
+  if (!pasteText.value.trim()) {
+    pasteError.value = 'Chưa có dữ liệu để dán. Hãy copy bảng trong Excel rồi dán vào ô trên.'
+    return
+  }
+
+  const result = parsePastedExcelData(pasteText.value)
+  if ('error' in result) {
+    pasteError.value = result.error
+    return
+  }
+
+  const data = adjustDataForChartType(result.data)
+  emit('save', { data, type: chartType.value })
+  if (result.truncated) message.warning('Bảng quá lớn nên chỉ lấy 6 chuỗi và 30 mục đầu tiên.')
+}
+
+// Dán nhanh bằng Ctrl+V khi đang mở bảng sửa dữ liệu (không focus trong ô nhập)
+const handleQuickPaste = () => {
+  if (pasteBoxVisible.value) return
+  const active = document.activeElement
+  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return
+
+  openPasteBox()
+  if (navigator.clipboard?.readText) {
+    navigator.clipboard.readText().then(text => {
+      if (text) pasteText.value = text
+    }).catch(() => {
+      // Không đọc được clipboard (chưa cấp quyền): người dùng dán tay vào ô
+      pasteTextareaRef.value?.focus()
+    })
   }
 }
 
@@ -466,6 +651,50 @@ table {
     font-size: 13px;
     text-align: center;
     background-color: transparent;
+  }
+}
+.paste-box {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid $themeColor;
+  border-radius: 6px;
+  background-color: rgba($color: $themeColor, $alpha: .04);
+
+  .paste-tip {
+    font-size: 12px;
+    color: #666;
+    line-height: 1.6;
+    margin-bottom: 8px;
+  }
+  .paste-input {
+    width: 100%;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+    outline: 0;
+    resize: vertical;
+    box-sizing: border-box;
+
+    &:focus {
+      border-color: $themeColor;
+    }
+  }
+  .paste-error {
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #dc2626;
+  }
+  .paste-btns {
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-end;
+
+    .btn {
+      margin-left: 10px;
+    }
   }
 }
 .btns {
