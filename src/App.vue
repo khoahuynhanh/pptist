@@ -45,14 +45,14 @@ import {
 import { migrateLegacyMaster, remapSlidesToLayouts } from '@/utils/master'
 import { isPC } from '@/utils/common'
 import message from '@/utils/message'
-import { buildSpecificFileContent } from '@/utils/specificFile'
+import { buildSpecificFileJson, hashPlaintext } from '@/utils/specificFile'
 import useImport from '@/hooks/useImport'
 import {
   downloadCloudDeck,
   getCloudFileId,
   getCloudFileMeta,
   isCloudSaveEnabled,
-  noteCloudContent,
+  noteCloudHash,
   scheduleCloudSave,
 } from '@/services/driveCloudSave'
 
@@ -152,7 +152,7 @@ const handleDownloadCloudDeck = async () => {
       const activeId = decksStore.activeDeckId
       if (activeId) {
         await saveDraftNow(activeId, slidesStore.slides, slidesStore.title, undefined, [], slidesStore.masters, slidesStore.defaultLayoutId, slidesStore.theme)
-        noteCloudContent(buildSpecificFileContent(slidesStore.slides))
+        noteCloudHash(hashPlaintext(buildSpecificFileJson(slidesStore.slides)))
       }
     }
   }
@@ -175,7 +175,7 @@ const syncCloudOnStartup = async (draft: AutosaveDraft | undefined) => {
       // (a) Chưa có bản nháp local: tải im lặng bản trên Drive (nếu có).
       try {
         if (await downloadAndApplyCloudDeck(false)) {
-          noteCloudContent(buildSpecificFileContent(slidesStore.slides))
+          noteCloudHash(hashPlaintext(buildSpecificFileJson(slidesStore.slides)))
         }
       }
       catch {
@@ -283,7 +283,10 @@ onMounted(async () => {
     slidesStore.$subscribe((_mutation, state) => {
       const activeId = decksStore.activeDeckId
       if (!activeId) return
-      decksStore.serializeActiveDeck()
+      // Chỉ đồng bộ trường rẻ vào record (tiêu đề/vị trí slide...); KHÔNG
+      // deep-copy toàn bài ở đây — bản sao nặng chỉ làm lúc chuyển tab
+      // (switchDeck gọi serializeActiveDeck) và lúc ghi autosave (debounce).
+      decksStore.syncActiveDeckMeta()
       decksStore.setDeckDirty(activeId, true)
       saveDraft(activeId, state.slides, state.title, slidesStore.masterElements, state.masters, state.defaultLayoutId, state.theme)
       scheduleCloudSave()

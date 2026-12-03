@@ -24,7 +24,8 @@
         <div class="image-content" :style="{ clipPath: clipShape.style }">
           <img 
             :src="elementInfo.src" 
-            :draggable="false" 
+            :draggable="false"
+            decoding="async"
             :style="{
               top: imgPosition.top,
               left: imgPosition.left,

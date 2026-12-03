@@ -21,19 +21,6 @@ const getActiveDeckId = (): string => {
   return (pinia?.state.value.decks?.activeDeckId as string) || ''
 }
 
-// Bài đầu tiên trong danh sách tab (bài được migrate từ draft 'current').
-const getFirstDeckId = (): string => {
-  const pinia = getActivePinia()
-  const decks = pinia?.state.value.decks?.decks as { id: string }[] | undefined
-  return decks?.[0]?.id || ''
-}
-
-// Snapshot cũ không có deckId thì coi như của bài đầu tiên sau migrate
-// (bài được nhận từ draft 'current' lúc nâng cấp).
-const snapshotOwnerDeckId = (snapshot: Snapshot): string => {
-  return snapshot.deckId || getFirstDeckId() || getActiveDeckId()
-}
-
 export interface SnapshotData {
   index: number
   slides: Snapshot['slides']
@@ -89,11 +76,12 @@ export const useSnapshotStore = defineStore('snapshot', {
     // lúc này đã là bài đang mở).
     async activateDeck(deckId: string, firstSnapshot?: SnapshotData) {
       if (!deckId) return
-      const own = (await db.snapshots.orderBy('id').toArray())
-        .filter(snapshot => snapshotOwnerDeckId(snapshot) === deckId)
-      if (own.length) {
-        this.snapshotCursors[deckId] = own.length - 1
-        this.snapshotLengths[deckId] = own.length
+      // Chỉ đếm snapshot của bài này qua index `deckId` — không tải body
+      // snapshot (mỗi cái có thể ~13 MB với bài ảnh lớn).
+      const count = await db.snapshots.where('deckId').equals(deckId).count()
+      if (count) {
+        this.snapshotCursors[deckId] = count - 1
+        this.snapshotLengths[deckId] = count
         return
       }
       const data = firstSnapshot ?? buildSnapshotDataFromSlidesStore()
@@ -116,10 +104,10 @@ export const useSnapshotStore = defineStore('snapshot', {
 
       // 新建等防抖快照与排序快照按调用顺序写入，保留两个操作之间的状态。
       await db.transaction('rw', db.snapshots, async () => {
-        // Chỉ làm việc với snapshot của bài này (lọc bằng JS, không thêm index).
-        const own = (await db.snapshots.orderBy('id').toArray())
-          .filter(snapshot => snapshotOwnerDeckId(snapshot) === deckId)
-        const ownKeys = own.map(snapshot => snapshot.id)
+        // Chỉ lấy KEY snapshot của bài này qua index `deckId` — không tải
+        // body snapshot (mỗi cái có thể ~13 MB). Trước đây toArray() +
+        // giải mã toàn bộ lịch sử mỗi lần chụp, đo được tới ~4,5 s.
+        const ownKeys = (await db.snapshots.where('deckId').equals(deckId).keys()) as number[]
         const previousSnapshotKey = ownKeys[cursor]
 
         let needDeleteKeys: IndexableTypeArray = []
@@ -200,9 +188,10 @@ export const useSnapshotStore = defineStore('snapshot', {
       const mainStore = useMainStore()
 
       const snapshotCursor = cursor - 1
-      const snapshots: Snapshot[] = (await db.snapshots.orderBy('id').toArray())
-        .filter(snapshot => snapshotOwnerDeckId(snapshot) === deckId)
-      const snapshot = snapshots[snapshotCursor]
+      // Chỉ lấy key rồi đọc đúng 1 snapshot cần khôi phục — không tải toàn
+      // bộ lịch sử như trước.
+      const keys = (await db.snapshots.where('deckId').equals(deckId).keys()) as number[]
+      const snapshot = await db.snapshots.get(keys[snapshotCursor])
       if (!snapshot) return
       const { index, slides } = snapshot
 
@@ -226,9 +215,10 @@ export const useSnapshotStore = defineStore('snapshot', {
       const mainStore = useMainStore()
 
       const snapshotCursor = cursor + 1
-      const snapshots: Snapshot[] = (await db.snapshots.orderBy('id').toArray())
-        .filter(snapshot => snapshotOwnerDeckId(snapshot) === deckId)
-      const snapshot = snapshots[snapshotCursor]
+      // Chỉ lấy key rồi đọc đúng 1 snapshot cần khôi phục — không tải toàn
+      // bộ lịch sử như trước.
+      const keys = (await db.snapshots.where('deckId').equals(deckId).keys()) as number[]
+      const snapshot = await db.snapshots.get(keys[snapshotCursor])
       if (!snapshot) return
       const { index, slides } = snapshot
 

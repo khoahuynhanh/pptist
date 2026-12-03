@@ -188,6 +188,26 @@ export const useDecksStore = defineStore('decks', {
       record.editingLayoutId = slidesStore.editingLayoutId || ''
     },
 
+    // Đồng bộ CHỈ các trường rẻ (scalar) của bài đang mở vào record — dùng
+    // trong $subscribe mỗi lần store đổi. Trước đây $subscribe gọi
+    // serializeActiveDeck() nên mỗi lần gõ/đổi thuộc tính đều deep-copy
+    // toàn bộ slides+theme+masters (~13 MB với bài ảnh lớn, đo ~33 ms).
+    // Bản sao nặng (slides/theme/masters) chỉ cần lúc chuyển tab — switchDeck
+    // đã gọi serializeActiveDeck() cho bài cũ trước khi nạp bài mới — còn
+    // tự lưu/Drive đều đọc state live của slidesStore nên không cần record.
+    syncActiveDeckMeta(): void {
+      const record = this.activeDeck
+      if (!record) return
+      const slidesStore = useSlidesStore()
+      record.title = slidesStore.title
+      record.defaultLayoutId = slidesStore.defaultLayoutId
+      record.viewportSize = slidesStore.viewportSize
+      record.viewportRatio = slidesStore.viewportRatio
+      record.slideIndex = slidesStore.slideIndex
+      record.editingMasterId = slidesStore.editingMasterId
+      record.editingLayoutId = slidesStore.editingLayoutId || ''
+    },
+
     createDeck(input?: DeckInput): string {
       const masters = input?.masters?.length ? clone(input.masters) : [newDefaultMaster()]
       let defaultLayoutId = input?.defaultLayoutId || ''

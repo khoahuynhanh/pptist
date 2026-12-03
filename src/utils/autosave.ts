@@ -34,6 +34,27 @@ export interface AutosaveDraft {
 
 const LEGACY_DRAFT_ID = 'current' as const
 const SAVE_DEBOUNCE_MS = 1000
+// Bài lớn thì chờ lâu hơn mới ghi draft: mỗi lần ghi là deep-copy toàn bài
+// + structured-clone khi đưa vào IndexedDB, bài ~13 MB tốn ~30 ms clone
+// chưa kể ghi đĩa — debounce 1 s làm "Đã lưu" nhấp nháy liên tục lúc gõ.
+const SAVE_DEBOUNCE_LARGE_MS = 3000
+// Ngưỡng bài lớn: tổng độ dài chuỗi ảnh base64 trong bài (ảnh chiếm gần
+// hết dung lượng bài). Ước lượng bằng cách cộng độ dài src — rẻ, không
+// copy chuỗi.
+const LARGE_DECK_SRC_CHARS = 5_000_000
+
+const estimateSrcChars = (slides: Slide[]): number => {
+  let total = 0
+  for (const slide of slides) {
+    for (const el of slide.elements || []) {
+      const src = (el as { src?: unknown }).src
+      if (typeof src === 'string') total += src.length
+      const pattern = (el as { pattern?: unknown }).pattern
+      if (typeof pattern === 'string') total += pattern.length
+    }
+  }
+  return total
+}
 
 const autosaveDb = new Dexie(AUTOSAVE_DB_NAME) as Dexie & {
   draft: EntityTable<AutosaveDraft, 'id'>
@@ -148,11 +169,13 @@ export const saveDraftNow = async (deckId: string, slides: Slide[], title: strin
   }
 }
 
-// Tự lưu có debounce ~1s: gom các thay đổi liên tiếp thành một lần ghi.
+// Tự lưu có debounce: gom các thay đổi liên tiếp thành một lần ghi. Bài
+// lớn (nhiều ảnh base64) thì debounce dài hơn để không ghi liên tục.
 export const saveDraft = (deckId: string, slides: Slide[], title: string, master?: PPTElement[], masters?: Master[], defaultLayoutId?: string, theme?: SlideTheme) => {
   pendingByDeck.set(deckId, { slides, title, theme, master, masters, defaultLayoutId })
   const oldTimer = timersByDeck.get(deckId)
   if (oldTimer) clearTimeout(oldTimer)
+  const delay = estimateSrcChars(slides) > LARGE_DECK_SRC_CHARS ? SAVE_DEBOUNCE_LARGE_MS : SAVE_DEBOUNCE_MS
   const timer = setTimeout(async () => {
     timersByDeck.delete(deckId)
     const data = pendingByDeck.get(deckId)
@@ -164,7 +187,7 @@ export const saveDraft = (deckId: string, slides: Slide[], title: string, master
     catch (err) {
       console.error('[Tự lưu] Không ghi được bản nháp:', err)
     }
-  }, SAVE_DEBOUNCE_MS)
+  }, delay)
   timersByDeck.set(deckId, timer)
 }
 

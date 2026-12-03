@@ -11,8 +11,8 @@ export interface writingBoardImg {
 export interface Snapshot {
   id: number
   // Bài (tab) sở hữu snapshot — hoàn tác tách theo từng bài trong phiên.
-  // Snapshot cũ (trước khi có trường này) không có deckId thì được coi
-  // như của bài đầu tiên (xem snapshotOwnerDeckId trong store/snapshot.ts).
+  // Mọi snapshot đều có deckId (ghi kèm lúc chụp) nên query theo index
+  // `deckId` trong store/snapshot.ts là đủ, không cần lọc bằng JS.
   deckId?: string
   index: number
   slides: Slide[]
@@ -65,7 +65,12 @@ const db = new Dexie(`${databaseNamePrefix}_${databaseId}_${new Date().getTime()
 }
 
 db.version(1).stores({
-  snapshots: '++id',
+  // Index `deckId`: mọi thao tác lịch sử (thêm snapshot, undo/redo, nạp
+  // tab) đều chỉ cần snapshot của 1 bài — trước đây không có index nên
+  // mỗi lần đều `toArray()` + giải mã TOÀN BỘ snapshot (bài ~13 MB × tối
+  // đa 100 bước, đo được tới ~4,5 s). DB này tạo mới mỗi phiên nên thêm
+  // index ở version(1) không cần migrate.
+  snapshots: '++id, deckId',
   writingBoardImgs: 'id',
 })
 

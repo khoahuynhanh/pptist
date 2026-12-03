@@ -788,16 +788,15 @@ const applyLayoutToSelectedSlides = (layoutId: string) => {
   align-items: center;
   padding: 5px 0;
   position: relative;
+  // Bỏ qua layout/paint cho thumbnail ngoài viewport (bài nhiều slide):
+  // thumbnail là bản sao DOM đầy đủ với ảnh full-res nên render lại cả
+  // cột mỗi lần slides đổi khá tốn.
+  content-visibility: auto;
+  contain-intrinsic-size: 120px 78px;
 
   .thumbnail {
     border-radius: $borderRadius;
     outline: 2px solid rgba($color: $themeColor, $alpha: .15);
-    transition: transform .15s ease, box-shadow .15s ease;
-  }
-
-  &:hover .thumbnail {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(15, 23, 42, .12);
   }
 
   &.active {
@@ -849,7 +848,7 @@ const applyLayoutToSelectedSlides = (layoutId: string) => {
 }
 .label {
   font-size: 12px;
-  color: $textColorSecondary;
+  color: #999;
   width: 20px;
   cursor: grab;
 
@@ -964,7 +963,7 @@ const applyLayoutToSelectedSlides = (layoutId: string) => {
     flex-shrink: 0;
     width: 14px;
     text-align: center;
-    color: $textColorSecondary;
+    color: #999;
     cursor: pointer;
   }
   .master-row-name {

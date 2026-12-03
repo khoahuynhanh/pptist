@@ -1,8 +1,8 @@
 import { ref, type Ref } from 'vue'
 import { getActivePinia } from 'pinia'
 import { useSlidesStore, useDecksStore } from '@/store'
-import { buildSpecificFileContent } from '@/utils/specificFile'
-import { decrypt } from '@/utils/crypto'
+import { buildSpecificFileJson, hashPlaintext } from '@/utils/specificFile'
+import { decrypt, encrypt } from '@/utils/crypto'
 import {
   DriveError,
   DRIVE_API_BASE,
@@ -145,8 +145,18 @@ export function setCloudSaveEnabled(v: boolean): void {
 // tự lưu sau không upload lại cùng nội dung).
 const lastSyncedContentByDeck = new Map<string, string>()
 
-export function noteCloudContent(content: string, deckId: string = getActiveDeckId()): void {
-  if (deckId) lastSyncedContentByDeck.set(deckId, content)
+// Hash plaintext của bản vừa lưu/tải về, theo từng bài. So sánh bằng hash
+// thay cho giải mã: encrypt() dùng salt ngẫu nhiên nên 2 lần mã hóa cùng
+// JSON cho chuỗi khác nhau, trước đây phải decrypt cả 2 bản (~3,4 s với
+// bài ~13 MB) mới biết có đổi không — giờ chỉ cần hash JSON mới (vài chục
+// ms) rồi so hash, chưa đổi thì khỏi mã hóa lẫn upload.
+const lastSyncedHashByDeck = new Map<string, string>()
+
+// Hash plaintext của bản vừa tải về từ Drive, theo từng bài — để lần tự
+// lưu sau so hash mà biết chưa đổi, khỏi mã hóa/giải mã. Trước đây App.vue
+// ghi nhớ bằng cách mã hóa lại toàn bộ bài vừa tải (~2,4 s với bài ~13 MB).
+export function noteCloudHash(hash: string, deckId: string = getActiveDeckId()): void {
+  if (deckId) lastSyncedHashByDeck.set(deckId, hash)
 }
 
 // Tên file trên Drive từ 1 tiêu đề: làm sạch ký tự cấm, rỗng thì dùng tên mặc định.
@@ -189,11 +199,12 @@ function resolveUniqueFileName(baseName: string, deckId: string): string {
   return candidate
 }
 
-function finishSave(content: string, fileId: string, deckId: string, fileName: string): void {
+function finishSave(content: string, fileId: string, deckId: string, fileName: string, hash?: string): void {
   const now = Date.now()
   lsSet(cloudFileIdKey(deckId), fileId)
   lsSet(cloudUpdatedAtKey(deckId), String(now))
   lastSyncedContentByDeck.set(deckId, content)
+  if (hash) lastSyncedHashByDeck.set(deckId, hash)
   // Chỉ cập nhật ref header khi bài vừa lưu là bài đang mở.
   if (deckId === getActiveDeckId()) {
     lastCloudSavedAt.value = now
@@ -362,10 +373,12 @@ export async function saveDeckToDriveNow(interactive: boolean): Promise<void> {
   try {
     const deckId = getActiveDeckId()
     if (!deckId) throw new DriveError('Chưa có bài nào đang mở.', 'driveapi')
-    const content = buildSpecificFileContent(getSlidesStore().slides)
+    const plaintext = buildSpecificFileJson(getSlidesStore().slides)
+    const hash = hashPlaintext(plaintext)
+    const content = encrypt(plaintext)
     const fileName = resolveUniqueFileName(deckFileName(), deckId)
     const { id } = await uploadDeck(content, fileName, interactive, deckId)
-    finishSave(content, id, deckId, fileName)
+    finishSave(content, id, deckId, fileName, hash)
   }
   catch (e) {
     cloudSaveStatus.value = 'error'
@@ -380,13 +393,24 @@ async function runScheduledSave(): Promise<void> {
   // luôn là bài đang mở).
   const deckId = getActiveDeckId()
   if (!deckId) return
-  const content = buildSpecificFileContent(getSlidesStore().slides)
-  // encrypt() dùng salt ngẫu nhiên nên 2 lần mã hóa cùng JSON cho chuỗi khác
-  // nhau — phải giải mã rồi mới so sánh nội dung thật.
+  // So sánh bằng hash plaintext TRƯỚC khi mã hóa: chưa đổi thì về ngay,
+  // khỏi trả ~2,4 s mã hóa + ~3,4 s giải mã 2 bản như trước. Hash của bản
+  // vừa lưu/tải về được ghi ở finishSave/noteCloudHash.
+  const plaintext = buildSpecificFileJson(getSlidesStore().slides)
+  const hash = hashPlaintext(plaintext)
+  const lastHash = lastSyncedHashByDeck.get(deckId)
+  if (lastHash && lastHash === hash) return
+  const content = encrypt(plaintext)
   const lastSyncedContent = lastSyncedContentByDeck.get(deckId)
-  if (lastSyncedContent) {
+  if (!lastHash && lastSyncedContent) {
+    // Chưa biết hash (bản trên Drive tải về từ trước, hoặc lưu lần đầu sau
+    // khi mở app): giữ đường so sánh cũ bằng giải mã 1 lần này, rồi ghi
+    // hash để các lần sau đi đường nhanh.
     try {
-      if (decrypt(content) === decrypt(lastSyncedContent)) return
+      if (decrypt(content) === decrypt(lastSyncedContent)) {
+        lastSyncedHashByDeck.set(deckId, hash)
+        return
+      }
     }
     catch {
       // Giải mã bản cũ thất bại thì cứ lưu lại cho chắc.
@@ -395,7 +419,7 @@ async function runScheduledSave(): Promise<void> {
   try {
     const fileName = resolveUniqueFileName(deckFileName(), deckId)
     const { id } = await uploadDeck(content, fileName, false, deckId)
-    finishSave(content, id, deckId, fileName)
+    finishSave(content, id, deckId, fileName, hash)
   }
   catch {
     // Lưu im lặng thất bại: chỉ đổi trạng thái, không throw, không toast,
@@ -404,9 +428,11 @@ async function runScheduledSave(): Promise<void> {
   }
 }
 
-// Hẹn lưu tự động sau 5 giây kể từ lần thay đổi cuối (debounce). Không làm
-// gì nếu chưa bật lưu đám mây. deckId (nếu truyền) khác bài đang mở thì bỏ
-// qua — chỉ lưu bài đang mở.
+// Hẹn lưu tự động sau 10 giây kể từ lần thay đổi cuối (debounce). Trước đây
+// 5 giây — với bài ảnh lớn, mỗi lần lưu tự động chặn main thread ~6 giây
+// (mã hóa + giải mã + upload) nên kéo dài ra để không khựng lúc đang gõ.
+// Không làm gì nếu chưa bật lưu đám mây. deckId (nếu truyền) khác bài đang
+// mở thì bỏ qua — chỉ lưu bài đang mở.
 export function scheduleCloudSave(deckId?: string): void {
   if (!isCloudSaveEnabled()) return
   if (deckId && deckId !== getActiveDeckId()) return
@@ -414,7 +440,7 @@ export function scheduleCloudSave(deckId?: string): void {
   saveTimer = window.setTimeout(() => {
     saveTimer = null
     void runScheduledSave()
-  }, 5000)
+  }, 10000)
 }
 
 export interface CloudDeckInfo {
