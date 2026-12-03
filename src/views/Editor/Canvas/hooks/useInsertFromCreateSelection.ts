@@ -1,19 +1,33 @@
 import type { ShallowRef } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useMainStore } from '@/store'
+import { useMainStore, useSlidesStore } from '@/store'
 import type { CreateElementSelectionData } from '@/types/edit'
 import useCreateElement from '@/hooks/useCreateElement'
 
 export default (viewportRef: ShallowRef<HTMLElement | null>) => {
   const mainStore = useMainStore()
   const { canvasScale, creatingElement } = storeToRefs(mainStore)
+  const slidesStore = useSlidesStore()
+  const { viewportSize, viewportRatio } = storeToRefs(slidesStore)
 
   // Kéo vẽ quá tay sẽ tràn ra ngoài slide: kẹp khung chọn vào trong slide
   // (chỉ áp cho lúc VẼ MỚI — kéo di chuyển phần tử có sẵn vẫn tự do).
-  const clampPointToViewport = (x: number, y: number, viewportRect: DOMRect) => ({
-    x: Math.min(Math.max(x, viewportRect.x), viewportRect.x + viewportRect.width),
-    y: Math.min(Math.max(y, viewportRect.y), viewportRect.y + viewportRect.height),
-  })
+  //
+  // QUAN TRỌNG: phải kẹp trong TOẠ ĐỘ SLIDE, không được kẹp bằng
+  // viewportRect.width/height. Phần tử .viewport không có kích thước riêng
+  // (kích thước nằm ở .viewport-wrapper qua viewportStyles, còn .viewport
+  // chỉ có transform: scale) và mọi phần tử con của nó đều position:
+  // absolute, nên getBoundingClientRect() của .viewport là 0×0. Kẹp điểm
+  // theo rect 0×0 sẽ ép mọi khung chọn sụp thành 1 điểm rồi bị chặn bởi
+  // điều kiện width/height <= 0 — vẽ shape/hộp chữ/đường thẳng đều không
+  // tạo ra phần tử nào (hồi quy sau c9eef23). Chỉ gốc rect.x/rect.y của
+  // .viewport là đúng (transform-origin 0 0, nằm đúng góc trái-trên của
+  // slide), nên đổi điểm chuột sang toạ độ slide rồi kẹp theo kích thước
+  // slide thật lấy từ store (viewportSize, viewportRatio).
+  const clampPointToSlide = (x: number, y: number, viewportRect: DOMRect): [number, number] => ([
+    Math.min(Math.max((x - viewportRect.x) / canvasScale.value, 0), viewportSize.value),
+    Math.min(Math.max((y - viewportRect.y) / canvasScale.value, 0), viewportSize.value * viewportRatio.value),
+  ])
 
   // 通过鼠标框选时的起点和终点，计算选区的位置大小
   const formatCreateSelection = (selectionData: CreateElementSelectionData) => {
@@ -24,17 +38,17 @@ export default (viewportRef: ShallowRef<HTMLElement | null>) => {
 
     const [startX, startY] = start
     const [endX, endY] = end
-    const p1 = clampPointToViewport(startX, startY, viewportRect)
-    const p2 = clampPointToViewport(endX, endY, viewportRect)
-    const minX = Math.min(p1.x, p2.x)
-    const maxX = Math.max(p1.x, p2.x)
-    const minY = Math.min(p1.y, p2.y)
-    const maxY = Math.max(p1.y, p2.y)
+    const [p1x, p1y] = clampPointToSlide(startX, startY, viewportRect)
+    const [p2x, p2y] = clampPointToSlide(endX, endY, viewportRect)
+    const minX = Math.min(p1x, p2x)
+    const maxX = Math.max(p1x, p2x)
+    const minY = Math.min(p1y, p2y)
+    const maxY = Math.max(p1y, p2y)
 
-    const left = (minX - viewportRect.x) / canvasScale.value
-    const top = (minY - viewportRect.y) / canvasScale.value
-    const width = (maxX - minX) / canvasScale.value
-    const height = (maxY - minY) / canvasScale.value
+    const left = minX
+    const top = minY
+    const width = maxX - minX
+    const height = maxY - minY
 
     // Kéo hoàn toàn ngoài slide thì không tạo phần tử
     if (width <= 0 || height <= 0) return
@@ -51,28 +65,28 @@ export default (viewportRef: ShallowRef<HTMLElement | null>) => {
 
     const [startX, startY] = start
     const [endX, endY] = end
-    const p1 = clampPointToViewport(startX, startY, viewportRect)
-    const p2 = clampPointToViewport(endX, endY, viewportRect)
-    const minX = Math.min(p1.x, p2.x)
-    const maxX = Math.max(p1.x, p2.x)
-    const minY = Math.min(p1.y, p2.y)
-    const maxY = Math.max(p1.y, p2.y)
+    const [p1x, p1y] = clampPointToSlide(startX, startY, viewportRect)
+    const [p2x, p2y] = clampPointToSlide(endX, endY, viewportRect)
+    const minX = Math.min(p1x, p2x)
+    const maxX = Math.max(p1x, p2x)
+    const minY = Math.min(p1y, p2y)
+    const maxY = Math.max(p1y, p2y)
 
-    const left = (minX - viewportRect.x) / canvasScale.value
-    const top = (minY - viewportRect.y) / canvasScale.value
-    const width = (maxX - minX) / canvasScale.value
-    const height = (maxY - minY) / canvasScale.value
+    const left = minX
+    const top = minY
+    const width = maxX - minX
+    const height = maxY - minY
 
     // Kéo hoàn toàn ngoài slide thì không tạo đường thẳng
     if (width <= 0 && height <= 0) return
 
     const _start: [number, number] = [
-      p1.x === minX ? 0 : width,
-      p1.y === minY ? 0 : height,
+      p1x === minX ? 0 : width,
+      p1y === minY ? 0 : height,
     ]
     const _end: [number, number] = [
-      p2.x === minX ? 0 : width,
-      p2.y === minY ? 0 : height,
+      p2x === minX ? 0 : width,
+      p2y === minY ? 0 : height,
     ]
 
     return {
