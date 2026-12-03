@@ -90,6 +90,31 @@ export function getPatternPanLimits(
 }
 
 /**
+ * Độ phóng mới của ảnh pattern sau 1 nhịp lăn chuột (double-click chỉnh
+ * hình trong shape, useShapePatternAdjust) — hàm thuần dùng chung để
+ * harness kiểm chứng được. Bước CỘNG cố định, tuyến tính: 0,1 mỗi nấc
+ * chuẩn (deltaY ≈ ±100 px), kẹp [1, 3]; deltaMode = 1 (đơn vị dòng,
+ * Firefox) thì quy 3 dòng ≈ 1 nấc. Bản cũ nhân theo hàm mũ
+ * scale * exp(-deltaY * 0.0015): bước nhảy tỉ lệ với deltaY và với scale
+ * hiện tại — chuột/trackpad nhạy (deltaY 200–400 một nhịp) thì 1 nhịp đã
+ * nhân ~1,35–1,82×, 2 nhịp từ 1 lên ~2,5–2,7, không chỉnh tinh được.
+ */
+export const PATTERN_WHEEL_MIN_SCALE = 1
+export const PATTERN_WHEEL_MAX_SCALE = 3
+const PATTERN_WHEEL_STEP_PER_NOTCH = 0.1
+const PATTERN_WHEEL_DELTA_PER_NOTCH = 100
+
+export function calcPatternWheelScale(
+  oldScale: number,
+  deltaY: number,
+  deltaMode = 0,
+): number {
+  const deltaPx = deltaMode === 1 ? deltaY * (PATTERN_WHEEL_DELTA_PER_NOTCH / 3) : deltaY
+  const next = oldScale - deltaPx * (PATTERN_WHEEL_STEP_PER_NOTCH / PATTERN_WHEEL_DELTA_PER_NOTCH)
+  return Math.min(PATTERN_WHEEL_MAX_SCALE, Math.max(PATTERN_WHEEL_MIN_SCALE, next))
+}
+
+/**
  * Tính vùng ảnh đang hiển thị trong shape.
  * Trả null khi không đo được ảnh (kích thước <= 0 / scale <= 0) hoặc khi
  * ảnh bị dịch/phóng ra khỏi khung shape hoàn toàn (không còn pixel nào

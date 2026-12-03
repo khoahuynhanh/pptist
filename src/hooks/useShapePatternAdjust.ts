@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { PPTShapeElement } from '@/types/slides'
-import { getPatternPanLimits } from '@/utils/shapePatternCrop'
+import { getPatternPanLimits, calcPatternWheelScale, PATTERN_WHEEL_MIN_SCALE, PATTERN_WHEEL_MAX_SCALE } from '@/utils/shapePatternCrop'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 // Chỉnh hình trực tiếp trong shape (pattern fill) bằng kéo/lăn chuột.
@@ -14,9 +14,8 @@ import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 // scale 1–3. Công thức cũ ±(s−1)/2 chỉ đúng khi tile = 1×1; ở scale=1 mà
 // ảnh tràn tile (shape hẹp cao + ảnh ngang) nó khóa cứng oan.
 
-const MIN_SCALE = 1
-const MAX_SCALE = 3
-const WHEEL_ZOOM_SPEED = 0.0015
+const MIN_SCALE = PATTERN_WHEEL_MIN_SCALE
+const MAX_SCALE = PATTERN_WHEEL_MAX_SCALE
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
 // Pan kẹp theo TRUE COVER theo từng trục (giữ mép hình không lộ nền);
@@ -114,8 +113,10 @@ export default (
     e.preventDefault()
     const el = elementInfo.value
     const oldScale = el.patternScale ?? 1
-    // Lăn lên (deltaY < 0) → phóng to, lăn xuống → thu nhỏ, kẹp [1, 3]
-    const newScale = clamp(oldScale * Math.exp(-e.deltaY * WHEEL_ZOOM_SPEED), MIN_SCALE, MAX_SCALE)
+    // Lăn lên (deltaY < 0) → phóng to, lăn xuống → thu nhỏ, kẹp [1, 3].
+    // Bước cộng cố định 0,1 mỗi nấc (xem calcPatternWheelScale) — bản cũ
+    // nhân theo hàm mũ nên 2 nấc đã nhảy từ 1 lên gần 3.
+    const newScale = calcPatternWheelScale(oldScale, e.deltaY, e.deltaMode)
     if (newScale === oldScale) return
     // Đổi scale thì clamp luôn 2 offset vào khoảng mới (theo từng trục) trong cùng 1 lần cập nhật
     const { maxPanX, maxPanY } = getPatternPanLimits(

@@ -341,15 +341,28 @@ const handleDblClick = (e: MouseEvent) => {
   font-family: $textElementFont;
   cursor: move;
 
-  // Đang chỉnh hình trong shape: grab/grabbing + viền đứt nét (khác với
-  // viền chọn thường là nét liền 1px $themeColor ở ShapeElementOperate).
+  // Đang chỉnh hình trong shape: viền + con trỏ phải khác hẳn lúc chọn
+  // thường, nếu không user không biết mình đang trong hay ngoài chế độ.
+  // NGUYÊN NHÂN GỐC bản cũ không thấy: viền chọn thường (BorderLine ở
+  // ShapeElementOperate) CŨNG là nét đứt 1px $themeColor — comment cũ ghi
+  // nhầm là "nét liền" — nên viền chỉnh hình cũ (2px dashed $themeColor,
+  // offset 2px) chìm hẳn vào viền chọn, nhìn như chỉ đang chọn thường.
+  // Bản mới: cam đậm #d97706 (khác hẳn xanh $themeColor), đứt nét to hơn,
+  // cách xa viền chọn 5px. Con trỏ grab/grabbing ép bằng !important cho
+  // cả phần tử con bên trong shape (khung chữ, ProseMirror/contenteditable,
+  // svg) — nếu không, rê chuột lên vùng chữ sẽ hiện con trỏ soạn thảo hay
+  // mũi tên thay vì bàn tay.
   &.adjusting-pattern {
-    cursor: grab;
-    outline: 2px dashed $themeColor;
-    outline-offset: 2px;
+    outline: 2px dashed #d97706;
+    outline-offset: 5px;
   }
-  &.adjusting-pattern.dragging-pattern {
-    cursor: grabbing;
+  &.adjusting-pattern,
+  &.adjusting-pattern * {
+    cursor: grab !important;
+  }
+  &.adjusting-pattern.dragging-pattern,
+  &.adjusting-pattern.dragging-pattern * {
+    cursor: grabbing !important;
   }
 
   svg {

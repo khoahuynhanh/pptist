@@ -117,18 +117,26 @@ const updateRange = (e: MouseEvent | TouchEvent) => {
 
   if (handler.value === 'start') start.value = value
   else end.value = value
+
+  // Chỉ đồng bộ percentage nội bộ, KHÔNG phát qua updatePercentage (nó phát
+  // số đơn — sai kiểu cho slider khoảng, phía nhận chờ [number, number]).
+  setPercentage(e)
+  emitRangeValue()
 }
 
-const updateRangeEnd = (e: MouseEvent | TouchEvent) => {
-  updatePercentage(e)
+const emitRangeValue = () => {
   const newValue = getNewValue(percentage.value)
   const oldValueArr = props.value as [number, number]
   const newValueArr: [number, number] = handler.value === 'start' ? [newValue, oldValueArr[1]] : [oldValueArr[0], newValue]
   if (newValueArr[0] > newValueArr[1]) {
     [newValueArr[0], newValueArr[1]] = [newValueArr[1], newValueArr[0]]
   }
-
   emit('update:value', newValueArr)
+}
+
+const updateRangeEnd = (e: MouseEvent | TouchEvent) => {
+  setPercentage(e)
+  emitRangeValue()
 
   document.removeEventListener('mousemove', updateRange)
   document.removeEventListener('touchmove', updateRange)
@@ -137,15 +145,26 @@ const updateRangeEnd = (e: MouseEvent | TouchEvent) => {
 }
 
 // 单滑块模式
-const updatePercentage = (e: MouseEvent | TouchEvent) => {
+// Kéo tới đâu phát giá trị tới đó để hình/vật thể theo kịp LÚC ĐANG KÉO:
+// bản cũ chỉ phát ở mouseup (updatePercentageEnd) nên lúc kéo thumb chạy
+// mà store không hề đổi — đó là nguyên nhân gốc khiến thanh Ngang/Dọc
+// trong panel "Chỉnh hình trong shape" kéo mà hình đứng yên (kiểm chứng
+// bằng harness mount Slider thật: lúc kéo emitted = [], thả chuột mới có
+// [[0.22]]). Các slider kéo khác trong app (ColorPicker Hue/Saturation/
+// Alpha) đều phát ở từng mousemove — Slider là ngoại lệ duy nhất.
+const setPercentage = (e: MouseEvent | TouchEvent) => {
   percentage.value = getPercentage(e)
 }
 
-const updatePercentageEnd = (e: MouseEvent | TouchEvent) => {
-  updatePercentage(e)
-  const newValue = getNewValue(percentage.value)
+const updatePercentage = (e: MouseEvent | TouchEvent) => {
+  setPercentage(e)
+  emit('update:value', getNewValue(percentage.value))
+}
 
-  emit('update:value', newValue)
+const updatePercentageEnd = (e: MouseEvent | TouchEvent) => {
+  // updatePercentage đã phát giá trị cuối (kể cả click đơn không kéo);
+  // ở đây chỉ gỡ listener, không phát trùng.
+  updatePercentage(e)
 
   document.removeEventListener('mousemove', updatePercentage)
   document.removeEventListener('touchmove', updatePercentage)
