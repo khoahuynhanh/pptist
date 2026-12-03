@@ -797,6 +797,12 @@ const applyLayoutToSelectedSlides = (layoutId: string) => {
   .thumbnail {
     border-radius: $borderRadius;
     outline: 2px solid rgba($color: $themeColor, $alpha: .15);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+
+  &:hover .thumbnail {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, .12);
   }
 
   &.active {
@@ -848,7 +854,7 @@ const applyLayoutToSelectedSlides = (layoutId: string) => {
 }
 .label {
   font-size: 12px;
-  color: #999;
+  color: $textColorSecondary;
   width: 20px;
   cursor: grab;
 
@@ -963,7 +969,7 @@ const applyLayoutToSelectedSlides = (layoutId: string) => {
     flex-shrink: 0;
     width: 14px;
     text-align: center;
-    color: #999;
+    color: $textColorSecondary;
     cursor: pointer;
   }
   .master-row-name {

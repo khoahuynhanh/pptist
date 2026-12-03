@@ -71,7 +71,6 @@
               <PopoverMenuItem center><i-icon-park-outline:upload class="icon" /> Tải ảnh lên</PopoverMenuItem>
             </FileInput>
             <PopoverMenuItem center @click="openImageLibPanel(); imageMenuVisible = false"><i-icon-park-outline:picture class="icon" /> Thư viện ảnh trực tuyến</PopoverMenuItem>
-            <PopoverMenuItem center @click="openIconLibPanel(); imageMenuVisible = false"><i-icon-park-outline:application class="icon" /> Thư viện icon</PopoverMenuItem>
           </template>
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
@@ -331,11 +330,6 @@ const toggleSymbolPanel = () => {
 const openImageLibPanel = () => {
   mainStore.setImageLibPanelState(true)
 }
-
-// 打开图标库面板
-const openIconLibPanel = () => {
-  mainStore.setIconLibPanelState(true)
-}
 </script>
 
 <style lang="scss" scoped>
@@ -393,11 +387,12 @@ const openIconLibPanel = () => {
     cursor: pointer;
 
     &:not(.group-btn):hover {
-      background-color: #f1f1f1;
+      background-color: rgba(37, 99, 235, .08);
     }
 
     &.active {
-      background-color: #f1f1f1;
+      background-color: $primarySoft;
+      color: $themeColor;
     }
 
     .icon {
@@ -409,7 +404,7 @@ const openIconLibPanel = () => {
       padding: 0;
 
       &:hover {
-        background-color: #f3f3f3;
+        background-color: rgba(37, 99, 235, .08);
       }
 
       .group-btn-main {
@@ -420,7 +415,7 @@ const openIconLibPanel = () => {
         padding: 0 5px;
 
         &:hover {
-          background-color: #e9e9e9;
+          background-color: rgba(37, 99, 235, .12);
         }
       }
 
@@ -433,7 +428,7 @@ const openIconLibPanel = () => {
         padding: 0 1px;
   
         &:hover {
-          background-color: #e9e9e9;
+          background-color: rgba(37, 99, 235, .12);
         }
       }
     }
@@ -458,9 +453,12 @@ const openIconLibPanel = () => {
   .handler-item {
     padding: 0 8px;
 
-    &.active,
+    &.active {
+      background-color: $primarySoft;
+      color: $themeColor;
+    }
     &:not(.disable):hover {
-      background-color: #f1f1f1;
+      background-color: rgba(37, 99, 235, .08);
     }
   }
 }

@@ -18,27 +18,21 @@
                 <span class="label">JSON</span>
                 <span class="sub-label">(Chỉ để thử nghiệm)</span>
               </div>
-              <FileInput class="import-block" accept=".pptist" @change="files => {
-                importSpecificFile(files)
-                mainMenuVisible = false
-              }">
+              <div class="import-block import-block--disabled" aria-disabled="true" title="Tạm vô hiệu hóa">
                 <span class="icon"><i-custom:file-pptist /></span>
                 <span class="label">PPTIST</span>
                 <span class="sub-label">(Định dạng riêng)</span>
-              </FileInput>
-              <div class="import-block" @click="mainMenuVisible = false; markdownImportDialogVisible = true">
+              </div>
+              <div class="import-block import-block--disabled" aria-disabled="true" title="Tạm vô hiệu hóa">
                 <span class="icon"><i-custom:file-md /></span>
                 <span class="label">Markdown</span>
                 <span class="sub-label">(Dán văn bản)</span>
               </div>
-              <FileInput class="import-block" accept="application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx" @change="files => {
-                importWord(files)
-                mainMenuVisible = false
-              }">
+              <div class="import-block import-block--disabled" aria-disabled="true" title="Tạm vô hiệu hóa">
                 <span class="icon"><i-custom:file-word /></span>
                 <span class="label">Word</span>
                 <span class="sub-label">(.docx)</span>
-              </FileInput>
+              </div>
             </div>
           </div>
           <Divider :margin="10" />
@@ -176,7 +170,7 @@ const slidesStore = useSlidesStore()
 const decksStore = useDecksStore()
 const { title } = storeToRefs(slidesStore)
 const { enterScreening, enterScreeningFromStart } = useScreening()
-const { importSpecificFile, importPPTXFile, importWord, exporting } = useImport()
+const { importPPTXFile, exporting } = useImport()
 const { resetSlides } = useSlideHandler()
 const { convertImagesToGray } = useConvertImagesToGray()
 
