@@ -69,6 +69,7 @@ import tinycolor from 'tinycolor2'
 import { useSlidesStore } from '@/store'
 import { FONTS } from '@/configs/font'
 import useSlideTheme from '@/hooks/useSlideTheme'
+import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import Tabs from '@/components/Tabs.vue'
 import Button from '@/components/Button.vue'
 import type { SlideTheme } from '@/types/slides'
@@ -81,6 +82,7 @@ const emit = defineEmits<{
 const slidesStore = useSlidesStore()
 const { slides, currentSlide } = storeToRefs(slidesStore)
 const { getSlidesThemeStyles } = useSlideTheme()
+const { addHistorySnapshot } = useHistorySnapshot()
 
 interface TabItem {
   key: 'single' | 'all'
@@ -134,6 +136,7 @@ watch(activeTab, () => {
 
 const updateTheme = (themeProps: Partial<SlideTheme>) => {
   slidesStore.setTheme(themeProps)
+  addHistorySnapshot()
 }
 
 const updateAllThemes = () => {
@@ -154,6 +157,7 @@ const updateAllThemes = () => {
   if (themeColors.length) data.themeColors = themeColors
 
   slidesStore.setTheme(data)
+  addHistorySnapshot()
   emit('close')
 }
 

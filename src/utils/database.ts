@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { databaseId } from '@/store/main'
-import type { Master, PPTElement, Slide } from '@/types/slides'
+import type { Master, PPTElement, Slide, SlideTheme } from '@/types/slides'
 import { LOCALSTORAGE_KEY_DISCARDED_DB } from '@/configs/storage'
 
 export interface writingBoardImg {
@@ -12,6 +12,11 @@ export interface Snapshot {
   id: number
   index: number
   slides: Slide[]
+  // Theme lúc chụp snapshot — undo/redo khôi phục lại theme, nếu không
+  // Ctrl+Z sau khi đổi theme chỉ trả lại slide mà theme vẫn là bản mới.
+  // Snapshot cũ (trước khi có trường này) không có theme thì giữ theme
+  // hiện tại, không crash.
+  theme?: SlideTheme
   // Dạng cũ (1 master): phần tử của master đang sửa lúc chụp snapshot, giữ lại
   // để đọc được snapshot tạo trước đợt nhiều master.
   master?: PPTElement[]

@@ -257,6 +257,15 @@ const removeBackground = async () => {
   finally {
     isRemovingBackground.value = false
     removeBgProgress.value = null
+    // Nút "Xóa nền" nằm ngoài canvas nên khi bấm, v-click-outside của
+    // Canvas đã đặt editorAreaFocus = false; nút lại giữ DOM focus nên
+    // Ctrl+Z bị chặn ngay ở đầu keydownListener (useGlobalHotkey.ts:179:
+    // return khi cả editorAreaFocus và thumbnailsFocus đều false) — phải
+    // bấm vào canvas trước mới undo được, dù snapshot đã có sẵn
+    // (updateImage -> addHistorySnapshot). Nhả focus khỏi nút và trả lại
+    // focus cho vùng soạn thảo để Ctrl+Z chạy ngay sau khi xóa nền xong.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    mainStore.setEditorareaFocus(true)
   }
 }
 

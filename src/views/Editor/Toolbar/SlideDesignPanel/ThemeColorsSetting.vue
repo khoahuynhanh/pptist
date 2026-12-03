@@ -36,6 +36,7 @@
 import { ref, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useSlidesStore } from '@/store'
+import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import Popover from '@/components/Popover.vue'
 import ColorPicker from '@/components/ColorPicker/index.vue'
 import ColorButton from '@/components/ColorButton.vue'
@@ -48,6 +49,7 @@ const emit = defineEmits<{
 
 const slidesStore = useSlidesStore()
 const { theme } = storeToRefs(slidesStore)
+const { addHistorySnapshot } = useHistorySnapshot()
 
 const themeColors = ref<string[]>([])
 
@@ -66,6 +68,7 @@ const setThemeColors = () => {
   if (!colors.length) colors = ['#00000000']
 
   slidesStore.setTheme({ themeColors: colors })
+  addHistorySnapshot()
   emit('close')
 }
 

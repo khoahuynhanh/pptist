@@ -172,42 +172,61 @@ export async function ensureCloudFolder(interactive = true): Promise<string> {
 
 // Upload 1 bản deck lên Drive: lần đầu POST tạo file mới, các lần sau PATCH
 // đè lên file cũ. Dùng chung cho lưu ngay và lưu tự động im lặng.
+// File .pptist bị user xóa tay trên Drive thì PATCH trả 404 — lần lưu đó
+// tạo lại file mới bằng POST (chỉ thử lại 1 lần) và trả về id mới để phía
+// gọi lưu đè lên id cũ trong localStorage (qua finishSave).
 async function uploadDeck(content: string, fileName: string, interactive: boolean): Promise<{ id: string }> {
   const existingId = lsGet(LS_CLOUD_FILE_ID)
-  let folderId = ''
-  if (!existingId) folderId = await ensureCloudFolder(interactive)
   const token = await getDriveAccessToken(interactive)
-  const boundary = 'pptist-cloud-' + Math.random().toString(36).slice(2)
-  const metadata = existingId
-    ? { name: fileName }
-    : { name: fileName, mimeType: 'application/octet-stream', parents: [folderId] }
-  const body = [
-    `--${boundary}`,
-    'Content-Type: application/json; charset=UTF-8',
-    '',
-    JSON.stringify(metadata),
-    `--${boundary}`,
-    'Content-Type: application/octet-stream',
-    '',
-    content,
-    `--${boundary}--`,
-    '',
-  ].join('\r\n')
-  const url = existingId
-    ? `${UPLOAD_API_BASE}/${encodeURIComponent(existingId)}?uploadType=multipart`
-    : `${UPLOAD_API_BASE}?uploadType=multipart`
-  const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 20000)
+
+  const doUpload = async (fileId: string | null): Promise<Response> => {
+    let folderId = ''
+    if (!fileId) folderId = await ensureCloudFolder(interactive)
+    const boundary = 'pptist-cloud-' + Math.random().toString(36).slice(2)
+    const metadata = fileId
+      ? { name: fileName }
+      : { name: fileName, mimeType: 'application/octet-stream', parents: [folderId] }
+    const body = [
+      `--${boundary}`,
+      'Content-Type: application/json; charset=UTF-8',
+      '',
+      JSON.stringify(metadata),
+      `--${boundary}`,
+      'Content-Type: application/octet-stream',
+      '',
+      content,
+      `--${boundary}--`,
+      '',
+    ].join('\r\n')
+    const url = fileId
+      ? `${UPLOAD_API_BASE}/${encodeURIComponent(fileId)}?uploadType=multipart`
+      : `${UPLOAD_API_BASE}?uploadType=multipart`
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort(), 20000)
+    try {
+      return await fetch(url, {
+        method: fileId ? 'PATCH' : 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': `multipart/related; boundary=${boundary}`,
+        },
+        body,
+        signal: controller.signal,
+      })
+    }
+    finally {
+      window.clearTimeout(timer)
+    }
+  }
+
   try {
-    const res = await fetch(url, {
-      method: existingId ? 'PATCH' : 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': `multipart/related; boundary=${boundary}`,
-      },
-      body,
-      signal: controller.signal,
-    })
+    let res = await doUpload(existingId || null)
+    if (!res.ok && res.status === 404 && existingId) {
+      // File cũ không còn trên Drive: bỏ id đã lưu để lần lưu sau không
+      // PATCH vào id chết nữa, rồi tạo file mới bằng POST.
+      lsSet(LS_CLOUD_FILE_ID, '')
+      res = await doUpload(null)
+    }
     if (!res.ok) throw await driveErrorFromResponse(res)
     const data = await res.json() as { id?: string }
     if (!data?.id) throw new DriveError('Google Drive không trả về ID file.', 'driveapi')
@@ -217,9 +236,6 @@ async function uploadDeck(content: string, fileName: string, interactive: boolea
     if (e instanceof DriveError) throw e
     if ((e as Error)?.name === 'AbortError') throw new DriveError('Google Drive không phản hồi trong 20 giây (quá thời gian chờ).', 'timeout')
     throw new DriveError('Không gọi được Google Drive. Kiểm tra mạng rồi thử lại.', 'network')
-  }
-  finally {
-    window.clearTimeout(timer)
   }
 }
 

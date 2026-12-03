@@ -106,7 +106,7 @@ const handleDownloadCloudDeck = async () => {
   cloudNewerModalVisible.value = false
   try {
     if (await downloadAndApplyCloudDeck(true)) {
-      await saveDraftNow(slidesStore.slides, slidesStore.title, undefined, [], slidesStore.masters, slidesStore.defaultLayoutId)
+      await saveDraftNow(slidesStore.slides, slidesStore.title, undefined, [], slidesStore.masters, slidesStore.defaultLayoutId, slidesStore.theme)
       noteCloudContent(buildSpecificFileContent(slidesStore.slides))
     }
   }
@@ -175,6 +175,9 @@ onMounted(async () => {
       const migrated = migrateLegacyMaster(draft)
       const draftSlides = remapSlidesToLayouts(draft.slides, migrated.masterIdToLayoutId, migrated.defaultLayoutId)
       slidesStore.setTitle(draft.title || '')
+      // Khôi phục theme đã tự lưu; draft cũ không có trường theme thì giữ
+      // theme mặc định của store, không lỗi.
+      if (draft.theme) slidesStore.setTheme(draft.theme)
       // Khôi phục masters TRƯỚC setSlides để slide chưa có layoutId được gán
       // đúng layout mặc định của draft. Draft không có master thì giữ master
       // mặc định sẵn có của store (Master 1 trống + layout "Bố cục 1").
@@ -190,7 +193,7 @@ onMounted(async () => {
 
     // Ghi lại draft vừa đọc để đóng trang không sửa gì cũng không mất bài;
     // giữ nguyên giờ lưu gốc.
-    if (draft) await saveDraftNow(draft.slides, draft.title, draft.updatedAt, draft.master || [], slidesStore.masters, slidesStore.defaultLayoutId)
+    if (draft) await saveDraftNow(draft.slides, draft.title, draft.updatedAt, draft.master || [], slidesStore.masters, slidesStore.defaultLayoutId, draft.theme ?? slidesStore.theme)
 
     // Đăng ký tự lưu SAU khi nạp xong, để lần nạp đầu không tự ghi đè.
     // Mọi thay đổi sau đó (sửa tay, AIPPT, nhập file, đổi template, hoàn tác...)
@@ -199,7 +202,7 @@ onMounted(async () => {
     // hoặc master cha), không nằm trong state nên đọc qua slidesStore, còn
     // masters/defaultLayoutId là state.
     slidesStore.$subscribe((_mutation, state) => {
-      saveDraft(state.slides, state.title, slidesStore.masterElements, state.masters, state.defaultLayoutId)
+      saveDraft(state.slides, state.title, slidesStore.masterElements, state.masters, state.defaultLayoutId, state.theme)
       scheduleCloudSave()
     })
 

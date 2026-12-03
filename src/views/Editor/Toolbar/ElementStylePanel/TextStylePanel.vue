@@ -181,7 +181,7 @@ const presetStyles = [
   {
     label: 'Tiêu đề lớn',
     style: {
-      fontSize: '20px',
+      fontSize: '16px',
       fontWeight: 700,
     },
     cmd: [
@@ -217,7 +217,7 @@ const presetStyles = [
   {
     label: 'Nội dung [nhỏ]',
     style: {
-      fontSize: '16px',
+      fontSize: '13px',
     },
     cmd: [
       { command: 'clear' },

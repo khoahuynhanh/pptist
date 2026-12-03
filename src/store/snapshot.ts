@@ -40,6 +40,7 @@ export const useSnapshotStore = defineStore('snapshot', {
       const newFirstSnapshot = {
         index: slidesStore.slideIndex,
         slides: JSON.parse(JSON.stringify(slidesStore.slides)),
+        theme: JSON.parse(JSON.stringify(slidesStore.theme)),
         master: JSON.parse(JSON.stringify(slidesStore.masterElements)),
         masters: JSON.parse(JSON.stringify(slidesStore.masters)),
         defaultLayoutId: slidesStore.defaultLayoutId,
@@ -55,6 +56,7 @@ export const useSnapshotStore = defineStore('snapshot', {
       const snapshot = {
         index: slidesStore.slideIndex,
         slides: JSON.parse(JSON.stringify(slidesStore.slides)),
+        theme: JSON.parse(JSON.stringify(slidesStore.theme)),
         master: JSON.parse(JSON.stringify(slidesStore.masterElements)),
         masters: JSON.parse(JSON.stringify(slidesStore.masters)),
         defaultLayoutId: slidesStore.defaultLayoutId,
@@ -143,6 +145,7 @@ export const useSnapshotStore = defineStore('snapshot', {
       const slideIndex = index > slides.length - 1 ? slides.length - 1 : index
   
       this.restoreMastersFromSnapshot(snapshot)
+      if (snapshot.theme) slidesStore.setTheme(snapshot.theme)
       slidesStore.setSlides(slides)
       slidesStore.updateSlideIndex(slideIndex)
       this.setSnapshotCursor(snapshotCursor)
@@ -163,6 +166,7 @@ export const useSnapshotStore = defineStore('snapshot', {
       const slideIndex = index > slides.length - 1 ? slides.length - 1 : index
   
       this.restoreMastersFromSnapshot(snapshot)
+      if (snapshot.theme) slidesStore.setTheme(snapshot.theme)
       slidesStore.setSlides(slides)
       slidesStore.updateSlideIndex(slideIndex)
       this.setSnapshotCursor(snapshotCursor)

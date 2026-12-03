@@ -12,6 +12,7 @@ import { resolveLayoutElements } from '@/utils/master'
 import { type AST, toAST } from '@/utils/htmlParser'
 import { type SvgPoints, toPoints } from '@/utils/svgPathParser'
 import { buildSpecificFileContent } from '@/utils/specificFile'
+import { getPatternImageSize, getShapePatternVisibleCrop } from '@/utils/shapePatternCrop'
 import { svg2Base64 } from '@/utils/svg2Base64'
 import message from '@/utils/message'
 import { parseTableText, serializeTableText } from '@/utils/prosemirror/table'
@@ -480,7 +481,10 @@ export default () => {
   }
 
   // 导出PPTX文件
-  const exportPPTX = (_slides: Slide[], masterOverwrite: boolean, ignoreMedia: boolean) => {
+  // async: shape có pattern đã chỉnh offset/scale cần đo kích thước thật
+  // của ảnh (getPatternImageSize) trước khi tính vùng crop; phía gọi
+  // (ExportPPTX.vue) không await nên chữ ký mới không ảnh hưởng tới nó.
+  const exportPPTX = async (_slides: Slide[], masterOverwrite: boolean, ignoreMedia: boolean) => {
     exporting.value = true
     const pptx = new pptxgen()
     setPPTXLayout(pptx)
@@ -765,6 +769,36 @@ export default () => {
             }
             if (isBase64Image(el.pattern)) options.data = el.pattern
             else options.path = el.pattern
+
+            // Ảnh trong shape đã chỉnh vị trí/độ phóng (patternOffsetX/Y,
+            // patternScale): không phủ đầy khung như trước mà crop đúng vùng
+            // đang hiển thị trên canvas (công thức trong
+            // utils/shapePatternCrop.ts, khớp PatternDefs.vue). Ảnh được
+            // phóng to theo tỉ lệ vùng hiển thị, cửa sổ crop = đúng khung
+            // shape nên PowerPoint render đúng vị trí/độ phóng đã chỉnh.
+            // Không đo được ảnh hoặc ảnh nằm ngoài khung thì giữ cách cũ.
+            const patternScale = el.patternScale ?? 1
+            const patternOffsetX = el.patternOffsetX ?? 0
+            const patternOffsetY = el.patternOffsetY ?? 0
+            if (patternScale !== 1 || patternOffsetX !== 0 || patternOffsetY !== 0) {
+              const imageSize = await getPatternImageSize(el.pattern)
+              const crop = imageSize
+                ? getShapePatternVisibleCrop(el.width, el.height, imageSize.width, imageSize.height, patternOffsetX, patternOffsetY, patternScale)
+                : null
+              if (crop) {
+                const fracW = crop.x1 - crop.x0
+                const fracH = crop.y1 - crop.y0
+                options.w = el.width / fracW / ratioPx2Inch.value
+                options.h = el.height / fracH / ratioPx2Inch.value
+                options.sizing = {
+                  type: 'crop',
+                  x: crop.x0 * options.w,
+                  y: crop.y0 * options.h,
+                  w: el.width / ratioPx2Inch.value,
+                  h: el.height / ratioPx2Inch.value,
+                }
+              }
+            }
   
             if (el.flipH) options.flipH = el.flipH
             if (el.flipV) options.flipV = el.flipV
