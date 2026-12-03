@@ -141,6 +141,7 @@ onMounted(() => {
   }
   editorView = new EditorView(editorRef.value as HTMLElement, {
     state,
+    attributes: { spellcheck: 'false' },
     dispatchTransaction(tr) {
       if (!editorView) return
       editorView.updateState(editorView.state.apply(tr))

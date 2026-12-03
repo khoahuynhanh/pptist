@@ -3,16 +3,6 @@
     <div class="left">
       <Popover trigger="click" placement="bottom-start" v-model:value="mainMenuVisible">
         <template #content>
-          <div class="main-menu">
-            <div class="ai-menu" @click="openAIPPTDialog(); mainMenuVisible = false">
-              <div class="icon"><i-custom:click /></div>
-              <div class="aippt-content">
-                <div class="aippt"><span>AIPPT</span></div>
-                <div class="aippt-subtitle">Nhập một câu, AI tạo bài thuyết trình</div>
-              </div>
-            </div>
-          </div>
-          <Divider :margin="10" />
           <div class="import-section">
             <div class="import-label">Nhập file</div>
             <div class="import-grid">
@@ -59,17 +49,15 @@
           <PopoverMenuItem class="popover-menu-item" @click="setDialogForExport('pptx')"><i-icon-park-outline:download class="icon" /> Xuất file</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; designQADialogVisible = true"><i-icon-park-outline:check-one class="icon" /> Kiểm tra lỗi</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="convertImagesToGray(); mainMenuVisible = false"><i-icon-park-outline:picture class="icon" /> Đổi hình → khối xám</PopoverMenuItem>
+          <PopoverMenuItem class="popover-menu-item" @click="toggleCloudSave(); mainMenuVisible = false"><i-icon-park-outline:cloud-storage class="icon" /> <span v-if="cloudEnabled">✓ </span>Tự lưu lên Drive</PopoverMenuItem>
+          <PopoverMenuItem class="popover-menu-item" @click="saveToDriveNow(); mainMenuVisible = false"><i-icon-park-outline:upload class="icon" /> Lưu lên Drive ngay</PopoverMenuItem>
+          <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; cloudDecksDialogVisible = true"><i-icon-park-outline:folder-open class="icon" /> Mở từ Drive</PopoverMenuItem>
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="resetSlides(); mainMenuVisible = false"><i-icon-park-outline:refresh class="icon" /> Đặt lại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="openMasterEdit(); mainMenuVisible = false"><i-icon-park-outline:copy class="icon" /> Slide Master</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; newDeckConfirmVisible = true"><i-icon-park-outline:plus class="icon" /> Bài mới</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="openMarkupPanel(); mainMenuVisible = false"><i-icon-park-outline:mark class="icon" /> Gắn nhãn loại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; hotkeyDrawerVisible = true"><i-icon-park-outline:command class="icon" /> Thao tác nhanh</PopoverMenuItem>
-          <PopoverMenuItem class="popover-menu-item" @click="goLink('https://github.com/pipipi-pikachu/PPTist/issues')"><i-icon-park-outline:comment class="icon" /> Góp ý</PopoverMenuItem>
-          <PopoverMenuItem class="popover-menu-item" @click="goLink('https://github.com/pipipi-pikachu/PPTist/blob/master/doc/Q&A.md')"><i-icon-park-outline:helpcenter class="icon" /> Câu hỏi thường gặp</PopoverMenuItem>
-          <Divider :margin="10" />
-          <div class="autosave-status" v-if="savedLabel">{{ savedLabel }}</div>
-          <div class="statement">Lưu ý: Trang này chỉ dùng để thử nghiệm/demo, không cung cấp dịch vụ nào</div>
         </template>
         <div class="menu-item"><i-icon-park-outline:hamburger-button class="icon" /></div>
       </Popover>
@@ -90,6 +78,15 @@
         @update:visible="(visible) => designQADialogVisible = visible"
       >
         <DesignQADialog @close="designQADialogVisible = false" />
+      </Modal>
+
+      <Modal
+        :visible="cloudDecksDialogVisible"
+        :width="560"
+        closeButton
+        @update:visible="(visible) => cloudDecksDialogVisible = visible"
+      >
+        <CloudDecksDialog @close="cloudDecksDialogVisible = false" />
       </Modal>
 
       <Modal
@@ -123,6 +120,7 @@
           v-else
         >{{ title }}</div>
       </div>
+      <div class="save-status" v-if="savedLabel">{{ savedLabel }}</div>
     </div>
 
     <div class="right">
@@ -164,6 +162,15 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import { clearDraft, lastSavedAt } from '@/utils/autosave'
+import message from '@/utils/message'
+import { ensureDriveAuth } from '@/services/googleDrive'
+import {
+  cloudSaveStatus,
+  lastCloudSavedAt,
+  isCloudSaveEnabled,
+  setCloudSaveEnabled,
+  saveDeckToDriveNow,
+} from '@/services/driveCloudSave'
 import useScreening from '@/hooks/useScreening'
 import useImport from '@/hooks/useImport'
 import useSlideHandler from '@/hooks/useSlideHandler'
@@ -172,6 +179,7 @@ import type { DialogForExportTypes } from '@/types/export'
 
 import HotkeyDoc from './HotkeyDoc.vue'
 import MarkdownImportDialog from '../MarkdownImportDialog.vue'
+import CloudDecksDialog from '../CloudDecksDialog.vue'
 import DesignQADialog from '@/components/DesignQADialog.vue'
 import FileInput from '@/components/FileInput.vue'
 import FullscreenSpin from '@/components/FullscreenSpin.vue'
@@ -195,6 +203,8 @@ const mainMenuVisible = ref(false)
 const hotkeyDrawerVisible = ref(false)
 const markdownImportDialogVisible = ref(false)
 const designQADialogVisible = ref(false)
+const cloudDecksDialogVisible = ref(false)
+const cloudEnabled = ref(isCloudSaveEnabled())
 const newDeckConfirmVisible = ref(false)
 const editingTitle = ref(false)
 const titleValue = ref('')
@@ -209,11 +219,6 @@ const startEditTitle = () => {
 const handleUpdateTitle = () => {
   slidesStore.setTitle(titleValue.value)
   editingTitle.value = false
-}
-
-const goLink = (url: string) => {
-  window.open(url)
-  mainMenuVisible.value = false
 }
 
 const setDialogForExport = (type: DialogForExportTypes) => {
@@ -246,13 +251,62 @@ const openMasterEdit = () => {
 }
 
 // "Đã lưu HH:MM" — cập nhật mỗi lần tự lưu xong (kể cả lúc vừa khôi phục draft).
+// Khi tự lưu Drive đang bật thì thêm hậu tố trạng thái Drive.
 const savedLabel = computed(() => {
   if (!lastSavedAt.value) return ''
   const date = new Date(lastSavedAt.value)
   const hh = String(date.getHours()).padStart(2, '0')
   const mm = String(date.getMinutes()).padStart(2, '0')
-  return `Đã lưu ${hh}:${mm}`
+  let label = `Đã lưu ${hh}:${mm}`
+  if (cloudEnabled.value) {
+    if (cloudSaveStatus.value === 'saving') label += ' · Đang lưu Drive…'
+    else if (cloudSaveStatus.value === 'saved' && lastCloudSavedAt.value) {
+      const cloudDate = new Date(lastCloudSavedAt.value)
+      label += ` · Drive ${String(cloudDate.getHours()).padStart(2, '0')}:${String(cloudDate.getMinutes()).padStart(2, '0')}`
+    }
+    else if (cloudSaveStatus.value === 'error' || cloudSaveStatus.value === 'idle') label += ' · Drive chưa lưu'
+  }
+  return label
 })
+
+// Bật/tắt tự lưu lên Drive. Lúc bật: xin quyền Drive trước, rồi lưu ngay 1 lần.
+const toggleCloudSave = async () => {
+  if (cloudEnabled.value) {
+    setCloudSaveEnabled(false)
+    cloudEnabled.value = false
+    message.success('Đã tắt tự lưu lên Drive')
+    return
+  }
+  try {
+    const ok = await ensureDriveAuth(true)
+    if (!ok) {
+      message.error('Không cấp được quyền truy cập Drive.')
+      return
+    }
+    setCloudSaveEnabled(true)
+    cloudEnabled.value = true
+    try {
+      await saveDeckToDriveNow(true)
+    }
+    catch (e) {
+      message.error(e instanceof Error ? e.message : 'Lưu lên Drive thất bại')
+    }
+    message.success('Đã bật tự lưu lên Drive')
+  }
+  catch (e) {
+    message.error(e instanceof Error ? e.message : 'Không kết nối được Google Drive.')
+  }
+}
+
+const saveToDriveNow = async () => {
+  try {
+    await saveDeckToDriveNow(true)
+    message.success('Đã lưu lên Drive')
+  }
+  catch (e) {
+    message.error(e instanceof Error ? e.message : 'Lưu lên Drive thất bại')
+  }
+}
 
 const confirmNewDeck = async () => {
   newDeckConfirmVisible.value = false
@@ -460,10 +514,12 @@ const confirmNewDeck = async () => {
   display: inline-block;
   height: 30px;
 }
-.autosave-status {
+.save-status {
   font-size: 12px;
   color: #999;
-  padding: 8px 10px;
+  margin-left: 8px;
+  line-height: 30px;
+  white-space: nowrap;
 }
 .new-deck-confirm {
   .new-deck-title {

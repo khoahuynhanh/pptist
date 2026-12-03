@@ -11,7 +11,7 @@ import { getElementRange, getLineElementPath, getTableSubThemeColor } from '@/ut
 import { resolveLayoutElements } from '@/utils/master'
 import { type AST, toAST } from '@/utils/htmlParser'
 import { type SvgPoints, toPoints } from '@/utils/svgPathParser'
-import { encrypt } from '@/utils/crypto'
+import { buildSpecificFileContent } from '@/utils/specificFile'
 import { svg2Base64 } from '@/utils/svg2Base64'
 import message from '@/utils/message'
 import { parseTableText, serializeTableText } from '@/utils/prosemirror/table'
@@ -123,19 +123,7 @@ export default () => {
   
   // 导出pptist文件（特有 .pptist 后缀文件）
   const exportSpecificFile = (_slides: Slide[]) => {
-    const json = {
-      title: title.value,
-      width: viewportSize.value,
-      height: viewportSize.value * viewportRatio.value,
-      theme: theme.value,
-      // `master` (mảng phần tử của thứ đang sửa) giữ lại để bản cũ đọc được;
-      // `masters` + `defaultLayoutId` là dạng mới (master cha-con).
-      master: slidesStore.masterElements,
-      masters: slidesStore.masters,
-      defaultLayoutId: slidesStore.defaultLayoutId,
-      slides: _slides,
-    }
-    const blob = new Blob([encrypt(JSON.stringify(json))], { type: '' })
+    const blob = new Blob([buildSpecificFileContent(_slides)], { type: '' })
     saveAs(blob, `${title.value}.pptist`)
   }
   

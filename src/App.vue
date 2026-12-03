@@ -5,23 +5,51 @@
     <Mobile v-else />
   </template>
   <FullscreenSpin tip="Đang khởi tạo dữ liệu, vui lòng đợi ..." v-else  loading :mask="false" />
+
+  <Modal
+    :visible="cloudNewerModalVisible"
+    :width="400"
+    closeButton
+    @update:visible="(visible) => cloudNewerModalVisible = visible"
+  >
+    <div class="cloud-newer-confirm">
+      <div class="cloud-newer-title">Bản trên Drive mới hơn</div>
+      <div class="cloud-newer-text">Trên Drive có bản mới hơn (lưu lúc {{ cloudTimeText }}). Tải về?</div>
+      <div class="cloud-newer-actions">
+        <Button @click="cloudNewerModalVisible = false">Giữ bản này</Button>
+        <Button type="primary" @click="handleDownloadCloudDeck()">Tải bản Drive</Button>
+      </div>
+    </div>
+  </Modal>
 </template>
 
 <script lang="ts" setup>
-import { onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { nanoid } from 'nanoid'
 import { useScreenStore, useMainStore, useSnapshotStore, useSlidesStore } from '@/store'
 import { LOCALSTORAGE_KEY_DISCARDED_DB } from '@/configs/storage'
 import { deleteDiscardedDB } from '@/utils/database'
-import { loadDraft, saveDraft, saveDraftNow } from '@/utils/autosave'
+import { loadDraft, saveDraft, saveDraftNow, type AutosaveDraft } from '@/utils/autosave'
 import { migrateLegacyMaster, remapSlidesToLayouts } from '@/utils/master'
 import { isPC } from '@/utils/common'
+import message from '@/utils/message'
+import { buildSpecificFileContent } from '@/utils/specificFile'
+import useImport from '@/hooks/useImport'
+import {
+  downloadCloudDeck,
+  getCloudFileMeta,
+  isCloudSaveEnabled,
+  noteCloudContent,
+  scheduleCloudSave,
+} from '@/services/driveCloudSave'
 
 import Editor from './views/Editor/index.vue'
 import Screen from './views/Screen/index.vue'
 import Mobile from './views/Mobile/index.vue'
 import FullscreenSpin from '@/components/FullscreenSpin.vue'
+import Modal from '@/components/Modal.vue'
+import Button from '@/components/Button.vue'
 
 const _isPC = isPC()
 
@@ -34,6 +62,91 @@ const { slides } = storeToRefs(slidesStore)
 const { screening } = storeToRefs(screenStore)
 
 const isAudienceMode = new URLSearchParams(window.location.search).get('mode') === 'audience'
+
+// --- Lưu đám mây (Google Drive) ---
+const { importSpecificFile } = useImport()
+const cloudNewerModalVisible = ref(false)
+const cloudModifiedTime = ref(0)
+
+// Giờ bản Drive lưu, định dạng HH:MM ngày DD/MM (giờ địa phương).
+const cloudTimeText = computed(() => {
+  if (!cloudModifiedTime.value) return ''
+  const date = new Date(cloudModifiedTime.value)
+  const hh = String(date.getHours()).padStart(2, '0')
+  const mm = String(date.getMinutes()).padStart(2, '0')
+  const dd = String(date.getDate()).padStart(2, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  return `${hh}:${mm} ngày ${dd}/${month}`
+})
+
+const getCloudFileId = () => {
+  try {
+    return localStorage.getItem('pptist_drive_cloud_file_id') || ''
+  }
+  catch {
+    return ''
+  }
+}
+
+// Tải bản trên Drive về rồi nạp đè deck hiện tại. importSpecificFile đọc
+// file bất đồng bộ (FileReader) nên đợi 1 nhịp rồi mới cho caller đọc
+// slidesStore — tránh ghi local / ghi nhớ nội dung khi deck chưa nạp xong.
+const downloadAndApplyCloudDeck = async (interactive: boolean) => {
+  const fileId = getCloudFileId()
+  if (!fileId) return false
+  const blob = await downloadCloudDeck(fileId, interactive)
+  const file = new File([blob], 'deck.pptist')
+  importSpecificFile([file], true)
+  await new Promise(resolve => setTimeout(resolve, 300))
+  return true
+}
+
+// User bấm "Tải bản Drive" trong modal hỏi bản mới hơn.
+const handleDownloadCloudDeck = async () => {
+  cloudNewerModalVisible.value = false
+  try {
+    if (await downloadAndApplyCloudDeck(true)) {
+      await saveDraftNow(slidesStore.slides, slidesStore.title, undefined, [], slidesStore.masters, slidesStore.defaultLayoutId)
+      noteCloudContent(buildSpecificFileContent(slidesStore.slides))
+    }
+  }
+  catch {
+    message.error('Không tải được bản trên Drive')
+  }
+}
+
+// Đồng bộ khi mở app: chỉ chạy khi đã bật lưu đám mây, lỗi cloud không bao
+// giờ làm hỏng khởi động app.
+const syncCloudOnStartup = async (draft: AutosaveDraft | undefined) => {
+  try {
+    if (!isCloudSaveEnabled()) return
+    const meta = await getCloudFileMeta()
+    if (!meta) return
+    const cloudTime = Date.parse(meta.modifiedTime)
+    if (Number.isNaN(cloudTime)) return
+    const localTime = draft?.updatedAt ?? 0
+    if (!draft) {
+      // (a) Chưa có bản nháp local: tải im lặng bản trên Drive (nếu có).
+      try {
+        if (await downloadAndApplyCloudDeck(false)) {
+          noteCloudContent(buildSpecificFileContent(slidesStore.slides))
+        }
+      }
+      catch {
+        // Tải thất bại thì bỏ qua im lặng, giữ slide trắng mặc định.
+      }
+    }
+    else if (cloudTime > localTime + 1000) {
+      // (b) Bản trên Drive mới hơn hẳn: hỏi 1 lần, để user chọn.
+      cloudModifiedTime.value = cloudTime
+      cloudNewerModalVisible.value = true
+    }
+    // (c) Local mới hơn hoặc bằng: không làm gì.
+  }
+  catch {
+    // Lỗi cloud không làm hỏng khởi động app.
+  }
+}
 
 if (import.meta.env.MODE !== 'development') {
   window.onbeforeunload = () => false
@@ -87,7 +200,11 @@ onMounted(async () => {
     // masters/defaultLayoutId là state.
     slidesStore.$subscribe((_mutation, state) => {
       saveDraft(state.slides, state.title, slidesStore.masterElements, state.masters, state.defaultLayoutId)
+      scheduleCloudSave()
     })
+
+    // Đồng bộ đám mây khi mở app (chạy nền, không chặn khởi động).
+    syncCloudOnStartup(draft)
   }
 })
 
@@ -106,5 +223,26 @@ window.addEventListener('beforeunload', () => {
 <style lang="scss">
 #app {
   height: 100%;
+}
+</style>
+
+<style lang="scss" scoped>
+.cloud-newer-confirm {
+  .cloud-newer-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  .cloud-newer-text {
+    font-size: 13px;
+    color: #666;
+    line-height: 1.6;
+    margin-bottom: 16px;
+  }
+  .cloud-newer-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
 }
 </style>

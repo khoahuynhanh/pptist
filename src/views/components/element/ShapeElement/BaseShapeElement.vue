@@ -32,6 +32,9 @@
               v-if="elementInfo.pattern"
               :id="`base-pattern-${elementInfo.id}`" 
               :src="elementInfo.pattern"
+              :offset-x="elementInfo.patternOffsetX ?? 0"
+              :offset-y="elementInfo.patternOffsetY ?? 0"
+              :scale="elementInfo.patternScale ?? 1"
             />
             <GradientDefs
               v-else-if="elementInfo.gradient"

@@ -28,6 +28,7 @@ import useOrderElement from '@/hooks/useOrderElement'
 import useAlignElementToCanvas from '@/hooks/useAlignElementToCanvas'
 import useCopyAndPasteElement from '@/hooks/useCopyAndPasteElement'
 import useSelectElement from '@/hooks/useSelectElement'
+import useShapeImage from '@/hooks/useShapeImage'
 
 import { ElementOrderCommands, ElementAlignCommands } from '@/types/edit'
 
@@ -71,6 +72,7 @@ const { deleteElement } = useDeleteElement()
 const { lockElement, unlockElement } = useLockElement()
 const { copyElement, pasteElement, cutElement } = useCopyAndPasteElement()
 const { selectAllElements } = useSelectElement()
+const { insertImageIntoShape } = useShapeImage()
 
 const contextmenus = (): ContextmenuItem[] => {
   if (props.elementInfo.lock) {
@@ -95,6 +97,11 @@ const contextmenus = (): ContextmenuItem[] => {
       text: 'Dán',
       subText: 'Ctrl + V',
       handler: pasteElement,
+    },
+    {
+      text: 'Chèn hình từ PC',
+      hide: props.elementInfo.type !== ElementTypes.SHAPE || props.isMultiSelect,
+      handler: () => insertImageIntoShape(props.elementInfo.id),
     },
     { divider: true },
     {

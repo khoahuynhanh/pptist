@@ -1,7 +1,8 @@
 // Mẫu từ Google Drive: đăng nhập bằng Google Identity Services (GIS) rồi
 // liệt kê / tải file .pptx trong thư mục mẫu trên Drive.
-// Chỉ xin quyền ĐỌC Drive (drive.readonly). Access token chỉ giữ trong bộ nhớ,
-// hết hạn thì xin lại khi user thao tác tiếp — không dùng refresh token.
+// Xin quyền ĐỌC Drive (drive.readonly, cho tính năng mẫu) + TẠO FILE trên
+// Drive (drive.file, cho tính năng lưu đám mây). Access token chỉ giữ trong
+// bộ nhớ, hết hạn thì xin lại khi user thao tác tiếp — không dùng refresh token.
 // Client ID là định danh công khai của OAuth client "PPT Workflow" nên ghi sẵn
 // trong code được; không có secret nào khác.
 
@@ -20,8 +21,8 @@ export interface DriveFolderTemplates {
 export const DEFAULT_TEMPLATE_FOLDER_ID = '1rlhH1bkxC7ZbvfpUFCGl5i1yni0barhm'
 
 const GOOGLE_CLIENT_ID_DEFAULT = '275489509262-ujiomnu8fd2ci6oerj4bb81bj24rfb3o.apps.googleusercontent.com'
-const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly'
-const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3'
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file'
+export const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3'
 const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client'
 
 const LS_CLIENT_ID = 'pptist_drive_client_id'
@@ -132,6 +133,13 @@ export function hasDriveToken(): boolean {
   return tokenValid()
 }
 
+// Xóa token trong bộ nhớ (khi Drive báo 401/403). Giữ nguyên account hint
+// để lần xin token sau Google bỏ qua bảng chọn tài khoản.
+export function invalidateDriveToken(): void {
+  accessToken = ''
+  tokenExpiresAt = 0
+}
+
 let gisPromise: Promise<boolean> | null = null
 
 // Nạp thư viện GIS nếu trang chưa có (thẻ script trong index.html nạp sẵn,
@@ -191,7 +199,7 @@ function gisErrorToMessage(err: TokenError): DriveError {
     return new DriveError('Bạn đã đóng cửa sổ đăng nhập — bấm Kết nối để thử lại.', 'popupclosed')
   }
   if (type === 'access_denied') {
-    return new DriveError('Bạn đã từ chối cấp quyền truy cập Drive. Cần cho phép quyền chỉ đọc Drive thì app mới lấy được mẫu.', 'accessdenied')
+    return new DriveError('Bạn đã từ chối cấp quyền truy cập Drive. Cần cho phép quyền đọc Drive và tạo file trên Drive thì app mới dùng được mẫu và lưu đám mây.', 'accessdenied')
   }
   return new DriveError('Cấp quyền Google thất bại: ' + (err?.message || 'lỗi không xác định từ Google Identity Services') + '.', 'authfail')
 }
@@ -205,8 +213,8 @@ async function requestToken(interactive: boolean) {
     const oauth2 = window.google?.accounts?.oauth2
     if (!oauth2) throw new DriveError('Chưa tải được thư viện Google Identity Services (cần kết nối mạng).', 'gisload')
 
-    if (!tokenClient || tokenClientFor !== clientId) {
-      tokenClientFor = clientId
+    if (!tokenClient || tokenClientFor !== clientId + '|' + DRIVE_SCOPE) {
+      tokenClientFor = clientId + '|' + DRIVE_SCOPE
       tokenClient = oauth2.initTokenClient({
         client_id: clientId,
         scope: DRIVE_SCOPE,
@@ -272,6 +280,14 @@ export async function ensureDriveAuth(interactive: boolean): Promise<boolean> {
     return tokenValid()
   }
   return tokenValid()
+}
+
+// Lấy access token còn hạn (xin im lặng trước, mở popup chỉ khi interactive).
+// Dùng cho module lưu đám mây.
+export async function getDriveAccessToken(interactive: boolean): Promise<string> {
+  const ok = await ensureDriveAuth(interactive)
+  if (!ok || !accessToken) throw new DriveError('Chưa có quyền truy cập Drive.', 'noauth')
+  return accessToken
 }
 
 let hintFetching = false

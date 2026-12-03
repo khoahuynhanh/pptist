@@ -22,11 +22,15 @@ export const initProsemirrorEditor = (
   props: Omit<DirectEditorProps, 'state'>,
   pluginOptions?: PluginOptions,
 ) => {
+  // Tắt kiểm tra chính tả gốc của trình duyệt trong mọi ô soạn thảo
+  // (chữ Việt/Nhật bị gạch đỏ + hiện bảng gợi ý "Spelling" mỗi lần bấm vào).
+  const { attributes, ...restProps } = props
   return new EditorView(dom, {
     state: EditorState.create({
       doc: createDocument(content),
       plugins: buildPlugins(schema, pluginOptions),
     }),
-    ...props,
+    attributes: { spellcheck: 'false', ...attributes },
+    ...restProps,
   })
 }

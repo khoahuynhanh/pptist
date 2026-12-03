@@ -402,6 +402,12 @@ export interface PPTShapeElement extends PPTBaseElement {
   fill: string
   gradient?: Gradient
   pattern?: string
+  // Độ lệch ngang của hình trong shape (tỉ lệ kích thước shape, 0 = căn giữa, dương = sang phải)
+  patternOffsetX?: number
+  // Độ lệch dọc của hình trong shape (tỉ lệ kích thước shape, 0 = căn giữa, dương = xuống dưới)
+  patternOffsetY?: number
+  // Độ phóng của hình trong shape (1 = vừa khít)
+  patternScale?: number
   outline?: PPTElementOutline
   opacity?: number
   flipH?: boolean

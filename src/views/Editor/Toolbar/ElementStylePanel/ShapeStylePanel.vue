@@ -95,6 +95,46 @@
           </div>
         </FileInput>
       </div>
+
+      <div class="row">
+        <div style="width: 40%;">Chỉnh hình trong shape:</div>
+        <Button style="width: 60%;" @click="resetPatternTransform()">Đặt lại</Button>
+      </div>
+      <div class="row">
+        <div style="width: 40%;">Ngang:</div>
+        <Slider
+          style="width: 60%;"
+          :min="-maxPan"
+          :max="maxPan"
+          :step="0.01"
+          :value="patternOffsetX"
+          :disabled="patternScale <= 1"
+          @update:value="value => updatePatternOffsetX(value as number)"
+        />
+      </div>
+      <div class="row">
+        <div style="width: 40%;">Dọc:</div>
+        <Slider
+          style="width: 60%;"
+          :min="-maxPan"
+          :max="maxPan"
+          :step="0.01"
+          :value="patternOffsetY"
+          :disabled="patternScale <= 1"
+          @update:value="value => updatePatternOffsetY(value as number)"
+        />
+      </div>
+      <div class="row">
+        <div style="width: 40%;">Độ phóng:</div>
+        <Slider
+          style="width: 60%;"
+          :min="1"
+          :max="3"
+          :step="0.05"
+          :value="patternScale"
+          @update:value="value => updatePatternScale(value as number)"
+        />
+      </div>
     </template>
 
     <ElementFlip />
@@ -229,7 +269,7 @@
 </template>
 
 <script lang="ts" setup>
-import { type Ref, ref, watch } from 'vue'
+import { type Ref, computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { GradientType, PPTShapeElement, Gradient, ShapeText, TextInset } from '@/types/slides'
@@ -247,6 +287,7 @@ import RichTextBase from '../common/RichTextBase.vue'
 import ShapeItemThumbnail from '@/views/Editor/CanvasTool/ShapeItemThumbnail.vue'
 import ColorButton from '@/components/ColorButton.vue'
 import CheckboxButton from '@/components/CheckboxButton.vue'
+import Button from '@/components/Button.vue'
 import ColorPicker from '@/components/ColorPicker/index.vue'
 import Divider from '@/components/Divider.vue'
 import NumberInput from '@/components/NumberInput.vue'
@@ -266,6 +307,11 @@ const handleShapeElement = handleElement as Ref<PPTShapeElement>
 
 const fill = ref<string>('#000')
 const pattern = ref<string>('')
+const patternOffsetX = ref(0)
+const patternOffsetY = ref(0)
+const patternScale = ref(1)
+// Độ lệch tối đa cho phép: hình phóng scale lần thì tâm chỉ dịch được tối đa (scale - 1) / 2
+const maxPan = computed(() => (patternScale.value - 1) / 2)
 const gradient = ref<Gradient>({
   type: 'linear', 
   rotate: 0,
@@ -295,6 +341,9 @@ watch(handleElement, () => {
   ]
   gradient.value = handleElement.value.gradient || { type: 'linear', rotate: 0, colors: defaultGradientColor }
   pattern.value = handleElement.value.pattern || ''
+  patternOffsetX.value = handleElement.value.patternOffsetX ?? 0
+  patternOffsetY.value = handleElement.value.patternOffsetY ?? 0
+  patternScale.value = handleElement.value.patternScale ?? 1
   fillType.value = (handleElement.value.pattern !== undefined) ? 'pattern' : (handleElement.value.gradient ? 'gradient' : 'fill')
   textAlign.value = handleElement.value?.text?.align || 'middle'
   lineHeight.value = handleElement.value?.text?.lineHeight || 1.5
@@ -358,6 +407,28 @@ const uploadPattern = (files: FileList) => {
     pattern.value = dataURL
     updateElement({ pattern: dataURL })
   })
+}
+
+// Chỉnh vị trí / độ phóng của hình trong shape (pattern fill)
+const clampPan = (value: number, max: number) => Math.min(Math.max(value, -max), max)
+
+const updatePatternOffsetX = (value: number) => {
+  updateElement({ patternOffsetX: clampPan(value, maxPan.value) })
+}
+const updatePatternOffsetY = (value: number) => {
+  updateElement({ patternOffsetY: clampPan(value, maxPan.value) })
+}
+// Đổi độ phóng thì clamp luôn 2 offset vào khoảng mới trong cùng 1 lần cập nhật
+const updatePatternScale = (value: number) => {
+  const newMaxPan = (value - 1) / 2
+  updateElement({
+    patternScale: value,
+    patternOffsetX: clampPan(patternOffsetX.value, newMaxPan),
+    patternOffsetY: clampPan(patternOffsetY.value, newMaxPan),
+  })
+}
+const resetPatternTransform = () => {
+  updateElement({ patternOffsetX: 0, patternOffsetY: 0, patternScale: 1 })
 }
 
 // 设置填充色
