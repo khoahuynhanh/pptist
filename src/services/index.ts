@@ -53,6 +53,7 @@ const geminiGenerateText = async (
   prompt: string,
   apiKey: string,
   model: string,
+  opts: { systemInstruction?: string; temperature?: number } = {},
 ): Promise<string> => {
   // Timeout 90s: tránh trường hợp request treo khiến màn hình quay mãi không báo lỗi.
   const controller = new AbortController()
@@ -63,8 +64,12 @@ const geminiGenerateText = async (
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        // systemInstruction: "sổ tay vận hành" của model — Gemini ưu tiên
+        // nó hơn prompt thường nên vai trò + hợp đồng output + ràng buộc
+        // cứng đặt ở đây, không nhồi hết vào prompt người dùng.
+        ...(opts.systemInstruction ? { systemInstruction: { parts: [{ text: opts.systemInstruction }] } } : {}),
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.7 },
+        generationConfig: { temperature: opts.temperature ?? 0.7 },
       }),
       signal: controller.signal,
     })
@@ -175,12 +180,36 @@ const requireApiKey = (): string => {
   return key
 }
 
+// System instruction cho AIPPT (theo mẫu 7 mục của agent tạo slide dùng
+// trong production: vai trò -> hợp đồng output -> ràng buộc cứng -> cách
+// suy luận -> xử lý lỗi; ví dụ mẫu nằm trong từng prompt bước).
+// Đặt ở systemInstruction của Gemini để model ưu tiên hơn prompt thường.
+const AIPPT_SYSTEM_PROMPT = `# Vai trò
+Bạn là chuyên gia thiết kế bài thuyết trình. Nhiệm vụ duy nhất của bạn là biến một chủ đề thành dàn ý rồi thành nội dung slide hoàn chỉnh, đúng định dạng máy đọc được. Bạn không trò chuyện, không giải thích, không viết văn xuôi ngoài định dạng đã giao.
+
+# Hợp đồng output
+- Bước dàn ý: chỉ trả markdown theo đúng cấu trúc đã cho, không bọc code block.
+- Bước slide: chỉ trả các dòng JSON (JSONL), mỗi dòng là một JSON object hoàn chỉnh trên MỘT dòng, không bọc code block, không thêm text ngoài JSON.
+
+# Ràng buộc cứng
+- Viết TOÀN BỘ nội dung bằng đúng ngôn ngữ đã chỉ định.
+- Không bịa số liệu, ngày tháng, tên riêng hay trích dẫn mà dàn ý/chủ đề không có.
+- Không dùng câu đệm rỗng ("Như chúng ta đã biết", "Trong slide này", "Tóm lại") và không lặp lại tiêu đề trong phần diễn giải.
+- Giữ nguyên các con số (5, 10, 2025...) — không viết số thành chữ.
+- Mọi mục trong dàn ý đều phải có slide tương ứng, đúng thứ tự, không bỏ, không gộp, không thêm mục mới.
+
+# Cách suy luận
+Trước khi viết, xác định: bài này nói với ai, muốn người nghe làm gì sau khi nghe xong. Sắp xếp chương theo mạch: mở đầu thu hút -> vấn đề/bối cảnh -> nội dung chính -> hành động/kết luận. Mỗi ý trong slide phải là một khẳng định cụ thể, có thể kiểm chứng bằng ví dụ hoặc con số.
+
+# Xử lý lỗi
+- Chủ đề mơ hồ: vẫn tạo bài với cách hiểu hợp lý nhất, không hỏi lại, không từ chối.
+- Không đủ thông tin chi tiết: viết ở mức tổng quát nhưng cụ thể, không bịa chi tiết giả.`
+
 const buildOutlinePrompt = (content: string, language: string): string => {
   const langName = LANGUAGE_NAMES[language] || language
-  return `Bạn là chuyên gia thiết kế bài thuyết trình. Hãy lập dàn ý cho bài thuyết trình với chủ đề: "${content}".
-Yêu cầu:
-- Viết TOÀN BỘ nội dung bằng ${langName}.
-- Chỉ trả về dàn ý dạng markdown, đúng cấu trúc sau, KHÔNG thêm lời giải thích, KHÔNG bọc trong code block:
+  return `Hãy lập dàn ý cho bài thuyết trình với chủ đề: "${content}".
+Viết TOÀN BỘ nội dung bằng ${langName}.
+Chỉ trả về dàn ý dạng markdown, đúng cấu trúc sau, KHÔNG thêm lời giải thích, KHÔNG bọc trong code block:
 # {Tiêu đề bài thuyết trình}
 ## {Tên chương 1}
 ### {Tên mục 1.1}
@@ -190,14 +219,17 @@ Yêu cầu:
 - {Ý chính ngắn gọn}
 ## {Tên chương 2}
 ...
-- Gồm 4-6 chương, mỗi chương 2-3 mục, mỗi mục 2-4 ý chính.
-- Tiêu đề bài và tên chương/mục ngắn gọn (dưới 12 từ); mỗi ý chính là một câu ngắn (dưới 20 từ).`
+Quy tắc dàn ý:
+- Mạch bài: mở đầu thu hút -> vấn đề/bối cảnh -> nội dung chính -> hành động/kết luận.
+- Gồm 4-5 chương, mỗi chương 2-3 mục, mỗi mục 2-4 ý chính.
+- Tiêu đề bài và tên chương/mục ngắn gọn (dưới 12 từ), cụ thể và có quan điểm — tránh tên chung chung kiểu "Giới thiệu chung", "Tổng quan", "Kết luận".
+- Mỗi ý chính là một câu ngắn (dưới 20 từ), diễn đạt một khẳng định cụ thể, không phải câu đệm.`
 }
 
 const buildSlidesPrompt = (outline: string, language: string, style: string): string => {
   const langName = LANGUAGE_NAMES[language] || language
   const styleName = STYLE_NAMES[style] || style
-  return `Bạn là chuyên gia thiết kế bài thuyết trình. Dựa vào dàn ý markdown dưới đây, hãy tạo nội dung các slide.
+  return `Dựa vào dàn ý markdown dưới đây, hãy tạo nội dung các slide.
 Phong cách: ${styleName}. Viết TOÀN BỘ nội dung bằng ${langName}.
 
 DÀN Ý:
@@ -208,8 +240,19 @@ Yêu cầu định dạng — CHỈ trả về các dòng JSON (JSONL), mỗi d�
 - Dòng 2 (mục lục): {"type":"contents","data":{"items":["<tên chương 1>","<tên chương 2>",...]}}
 - Với mỗi chương: một dòng {"type":"transition","data":{"title":"<tên chương>","text":"<1 câu giới thiệu chương>"}} rồi với mỗi mục trong chương đó, một dòng {"type":"content","data":{"title":"<tên mục>","items":[{"title":"<tiêu đề ý, 2-6 từ>","text":"<1-2 câu diễn giải, dưới 30 từ>"}, ...]}}
 - Dòng cuối: {"type":"end"}
-Quy tắc:
+
+Ví dụ mẫu (làm đúng theo hình dạng này):
+{"type":"cover","data":{"title":"Uống đủ nước mỗi ngày","text":"Nước chiếm 60% cơ thể — uống đúng cách giúp tỉnh táo, khỏe da và làm việc hiệu quả hơn."}}
+{"type":"contents","data":{"items":["Vì sao cơ thể cần nước","Uống bao nhiêu là đủ","Thói quen uống nước đúng cách"]}}
+{"type":"transition","data":{"title":"Vì sao cơ thể cần nước","text":"Nước tham gia vào gần như mọi hoạt động sống của cơ thể."}}
+{"type":"content","data":{"title":"Nước làm gì trong cơ thể","items":[{"title":"Vận chuyển dinh dưỡng","text":"Nước đưa vitamin và khoáng chất đến tế bào, đồng thời mang chất thải ra ngoài qua thận."},{"title":"Điều hòa thân nhiệt","text":"Khi trời nóng, cơ thể toát mồ hôi để hạ nhiệt — mất nước khiến thân nhiệt tăng nhanh."},{"title":"Bảo vệ khớp và não","text":"Dịch khớp cần nước để bôi trơn, não mất 2% nước đã giảm rõ khả năng tập trung."}]}}
+{"type":"end"}
+
+Quy tắc nội dung:
 - Mỗi slide "content" có 2-4 items; mỗi item BẮT BUỘC có đủ cả "title" (2-6 từ) và "text" (1-2 câu diễn giải, dưới 30 từ) — không được bỏ trống "text", không được chỉ có "title".
+- "title" của item là một khẳng định/kết luận cụ thể (VD "Nước đưa vitamin đến tế bào"), không phải nhãn chung chung (VD "Lợi ích", "Giới thiệu").
+- "text" diễn giải bằng câu đầy đủ, có ví dụ hoặc con số cụ thể; không lặp lại "title", không dùng câu đệm rỗng.
+- Mỗi mục trong dàn ý phải có đúng MỘT dòng "content" tương ứng, đúng thứ tự — không bỏ mục nào, không gộp 2 mục vào 1 slide, không thêm mục mới.
 - Giữ nguyên các con số (5, 10, 2025...) trong nội dung, không viết số thành chữ.
 - Giữ đúng thứ tự chương/mục trong dàn ý. Dùng dấu ngoặc kép cho chuỗi JSON, không thêm dấu phẩy thừa.`
 }
@@ -353,7 +396,7 @@ export default {
   }: AIPPTOutlinePayload): Promise<any> {
     const apiKey = requireApiKey()
     const prompt = buildOutlinePrompt(content, language)
-    return geminiGenerateText(prompt, apiKey, model).then(textToStreamResponse)
+    return geminiGenerateText(prompt, apiKey, model, { systemInstruction: AIPPT_SYSTEM_PROMPT, temperature: 0.7 }).then(textToStreamResponse)
   },
 
   AIPPT({
@@ -364,7 +407,7 @@ export default {
   }: AIPPTPayload): Promise<any> {
     const apiKey = requireApiKey()
     const prompt = buildSlidesPrompt(content, language, style)
-    return geminiGenerateText(prompt, apiKey, model).then(textToStreamResponse)
+    return geminiGenerateText(prompt, apiKey, model, { systemInstruction: AIPPT_SYSTEM_PROMPT, temperature: 0.4 }).then(textToStreamResponse)
   },
 
   AI_Writing({

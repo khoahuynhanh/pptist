@@ -1,18 +1,22 @@
 import { nanoid } from 'nanoid'
-import type { PPTElement, PPTImageElement, PPTShapeElement, PPTTextElement, Slide, SlideTheme, TextAlignVertical, TextType } from '@/types/slides'
+import { SHAPE_PATH_FORMULAS } from '@/configs/shapes'
+import type { Gradient, PPTElement, PPTImageElement, PPTShapeElement, PPTTextElement, Slide, SlideTheme, TextAlignVertical, TextType } from '@/types/slides'
+import { ShapePathFormulasKeys } from '@/types/slides'
 
-// Mẫu mặc định cho AIPPT — thiết kế thật sự, không còn tối giản nền trắng.
-// Mỗi loại slide đều có bố cục riêng (panel màu nhấn, thẻ nền nhạt, chip số,
-// khung hình) và dùng màu nhấn + màu chữ của theme hiện tại của bài.
-// - cover: panel màu nhấn trái + tiêu đề trắng lớn + khung hình phải.
-// - contents: thẻ hàng nền nhạt + chip số màu nhấn.
-// - transition: nền phủ kín màu nhấn, số chương + tiêu đề trắng lớn.
-// - content: tiêu đề + các item dạng thẻ (vạch accent, chip số, tiêu đề mục
-//   đậm + nội dung); 4 mục xếp lưới 2x2 cho thoáng.
-// - content 1 mục: chữ trái + khung hình phải.
-// - end: nền màu nhấn, chữ cảm ơn ở giữa.
-// Ô chữ đều rộng rãi, tiêu đề cho phép xuống 2-3 dòng để không cắt chữ
-// (tiêu đề chương dài tiếng Việt hay bị cắt khi ép 1 dòng).
+// Mẫu mặc định cho AIPPT — PHONG CÁCH HIỆN ĐẠI.
+// Chữ lớn, khoảng trắng thoáng, nền tối/gradient, thẻ trắng bo góc có bóng
+// đổ, ảnh bo góc. Màu lấy từ theme hiện tại của bài (accent + fontColor),
+// không tự bịa theme mới.
+// - cover: nền tối ink + vòng gradient + tiêu đề trắng cực lớn + ảnh bo góc.
+// - contents: nền giấy sáng, hàng editorial — số khổng lồ màu accent +
+//   tên chương đậm + đường kẻ mảnh (không thẻ nền/chip vuông).
+// - transition: nền gradient accent → đậm, số chương trắng khổng lồ mờ,
+//   tiêu đề trắng lớn, ảnh phải bo góc.
+// - content: nền giấy sáng, tiêu đề lớn, các mục là THẺ TRẮNG bo góc +
+//   bóng đổ mềm + vạch accent trái + số accent; 4 mục xếp lưới 2x2.
+// - content 1 mục: chữ trái + khung hình phải bo góc.
+// - end: nền tối ink, chữ cảm ơn trắng cực lớn ở giữa + vạch gradient.
+// Ô chữ đều rộng rãi, tiêu đề cho phép xuống 2-3 dòng để không cắt chữ.
 // Khung hình là element image kèm imageType để useAIPPT() điền ảnh từ pool;
 // khi pool rỗng, useAIPPT() thay bằng shape trang trí (không để ảnh trống).
 
@@ -20,18 +24,24 @@ const SLIDE_WIDTH = 1000
 const SLIDE_HEIGHT = 562.5
 
 const RECT_PATH = 'M 0 0 L 200 0 L 200 200 L 0 200 Z'
+const CIRCLE_PATH = 'M 100 0 A 100 100 0 1 1 100 200 A 100 100 0 1 1 100 0 Z'
 
-const WHITE_BG = { type: 'solid', color: '#fff' } as const
+const CARD_SHADOW = { h: 0, v: 8, blur: 20, color: 'rgba(15,23,42,0.10)' } as const
 
 interface Palette {
   accent: string
   accentDark: string
+  accentDeep: string
   accentMid: string
   accentSoft: string
   ink: string
   body: string
   muted: string
   white: string
+  dark: string
+  darkSoft: string
+  paper: string
+  hairline: string
 }
 
 function isHex(color: string | undefined): color is string {
@@ -56,15 +66,29 @@ function mixHex(a: string, b: string, t: number): string {
 function buildPalette(theme: SlideTheme): Palette {
   const accent = isHex(theme.themeColors?.[0]) ? theme.themeColors[0] : '#5b9bd5'
   const ink = isHex(theme.fontColor) ? theme.fontColor : '#333333'
+  const dark = mixHex(ink, '#0f172a', 0.6)
   return {
     accent,
-    accentDark: mixHex(accent, '#000000', 0.3),
-    accentMid: mixHex(accent, '#ffffff', 0.6),
-    accentSoft: mixHex(accent, '#ffffff', 0.86),
+    accentDark: mixHex(accent, '#000000', 0.35),
+    accentDeep: mixHex(accent, '#000000', 0.55),
+    accentMid: mixHex(accent, '#ffffff', 0.55),
+    accentSoft: mixHex(accent, '#ffffff', 0.88),
     ink,
     body: mixHex(ink, '#ffffff', 0.22),
     muted: mixHex(ink, '#ffffff', 0.5),
     white: '#ffffff',
+    dark,
+    darkSoft: mixHex(dark, '#ffffff', 0.68),
+    paper: '#fafaf9',
+    hairline: mixHex(ink, '#ffffff', 0.86),
+  }
+}
+
+function linearGradient(c1: string, c2: string, rotate = 0): Gradient {
+  return {
+    type: 'linear',
+    colors: [{ pos: 0, color: c1 }, { pos: 100, color: c2 }],
+    rotate,
   }
 }
 
@@ -144,34 +168,64 @@ function rectShape(
   }
 }
 
-function accentBar(left: number, top: number, width: number, height: number, accent: string, id?: string): PPTShapeElement {
+// Thẻ bo góc thật theo px (viewBox = đúng kích thước element nên bán kính
+// không bị méo khi thẻ dài/ngắn). gradient ưu tiên hơn fill khi truyền vào.
+function roundRectShape(
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  radius: number,
+  fill: string,
+  opts: { lock?: boolean; opacity?: number; groupId?: string; shadow?: { h: number; v: number; blur: number; color: string }; gradient?: Gradient } = {},
+): PPTShapeElement {
+  const value = Math.min(0.5, radius / Math.min(width, height))
   return {
     type: 'shape',
-    id: id || nanoid(10),
+    id: nanoid(10),
+    left,
+    top,
+    width,
+    height,
+    viewBox: [width, height],
+    path: SHAPE_PATH_FORMULAS[ShapePathFormulasKeys.ROUND_RECT].formula(width, height, [value]),
+    fill,
+    fixedRatio: false,
+    rotate: 0,
+    ...(opts.gradient ? { gradient: opts.gradient } : {}),
+    ...(opts.lock ? { lock: true } : {}),
+    ...(opts.opacity !== undefined ? { opacity: opts.opacity } : {}),
+    ...(opts.shadow ? { shadow: opts.shadow } : {}),
+    ...(opts.groupId ? { groupId: opts.groupId } : {}),
+  }
+}
+
+// Vạch ngang gradient (trái accent → phải accent nhạt).
+function gradientBar(left: number, top: number, width: number, height: number, c1: string, c2: string): PPTShapeElement {
+  return {
+    type: 'shape',
+    id: nanoid(10),
     left,
     top,
     width,
     height,
     viewBox: [200, 200],
     path: RECT_PATH,
-    fill: accent,
+    fill: c1,
+    gradient: linearGradient(c1, c2, 0),
     fixedRatio: false,
     rotate: 0,
     lock: true,
   }
 }
 
-// Ô số thứ tự (hình vuông màu nhấn, chữ trắng) — dùng chung groupId với các
-// element cùng hàng để useAIPPT() lọc bỏ cả hàng khi mục đó không có nội dung.
-function numberShape(
+// Vòng tròn trang trí (gradient, thường đặt tràn viền slide, mờ nhẹ).
+function circleShape(
   left: number,
   top: number,
   size: number,
-  num: string,
-  fontSize: number,
-  accent: string,
-  fontName: string,
-  groupId: string,
+  gradient: Gradient,
+  opacity: number,
 ): PPTShapeElement {
   return {
     type: 'shape',
@@ -181,28 +235,25 @@ function numberShape(
     width: size,
     height: size,
     viewBox: [200, 200],
-    path: RECT_PATH,
-    fill: accent,
+    path: CIRCLE_PATH,
+    fill: gradient.colors[0].color,
+    gradient,
     fixedRatio: true,
     rotate: 0,
-    groupId,
-    text: {
-      content: `<p style="text-align: center;"><strong><span style="font-size: ${fontSize}px;"><span style="color: #ffffff;">${num}</span></span></strong></p>`,
-      defaultFontName: fontName,
-      defaultColor: '#000',
-      align: 'middle',
-      type: 'itemNumber',
-    },
+    lock: true,
+    opacity,
   }
 }
 
 // Khung hình chờ điền ảnh (imageType để useAIPPT nhận diện và điền từ pool;
 // khi pool rỗng sẽ thay bằng shape trang trí cùng vị trí/kích thước).
+// radius bo góc ảnh (px).
 function imageFrame(
   left: number,
   top: number,
   width: number,
   height: number,
+  radius = 18,
 ): PPTImageElement {
   return {
     type: 'image',
@@ -214,108 +265,117 @@ function imageFrame(
     rotate: 0,
     fixedRatio: false,
     src: '',
+    radius,
     imageType: 'pageFigure',
   }
 }
 
+// COVER — nền tối ink + vòng gradient góc phải + tiêu đề trắng cực lớn,
+// ảnh phải bo góc lớn, có khung gradient lệch góc làm lớp nền.
 function coverSlide(p: Palette, fontName: string): Slide {
   return {
     id: nanoid(10),
     type: 'cover',
-    background: { ...WHITE_BG },
+    background: { type: 'solid', color: p.dark },
     elements: [
-      rectShape(0, 0, 600, SLIDE_HEIGHT, p.accent, { lock: true }),
-      rectShape(600, 0, 6, SLIDE_HEIGHT, p.accentMid, { lock: true }),
+      circleShape(600, -170, 480, linearGradient(p.accent, p.accentDeep, 135), 0.5),
+      roundRectShape(664, 92, 300, 410, 20, p.accent, { lock: true, gradient: linearGradient(p.accent, p.accentDeep, 90) }),
+      imageFrame(648, 76, 300, 410, 20),
       textElement({
-        left: 56, top: 92, width: 488, height: 28,
-        html: pHtml('BÀI THUYẾT TRÌNH', 14, { bold: true, color: mixHex(p.accent, '#ffffff', 0.85) }),
-        lineHeight: 1.2, fontColor: p.white, fontName, wordSpace: 3,
+        left: 64, top: 84, width: 540, height: 26,
+        html: pHtml('BÀI THUYẾT TRÌNH', 13, { bold: true, color: p.accentMid }),
+        lineHeight: 1.2, fontColor: p.white, fontName, wordSpace: 4,
       }),
       textElement({
-        left: 56, top: 128, width: 488, height: 180,
-        html: pHtml('Tiêu đề trang bìa', 42, { bold: true, color: '#ffffff' }),
-        textType: 'title', lineHeight: 1.25, fontColor: p.white, fontName,
+        left: 64, top: 122, width: 560, height: 210,
+        html: pHtml('Tiêu đề trang bìa', 50, { bold: true, color: '#ffffff' }),
+        textType: 'title', lineHeight: 1.15, fontColor: p.white, fontName,
       }),
-      rectShape(56, 326, 90, 5, '#ffffff', { lock: true }),
+      gradientBar(64, 350, 96, 6, p.accent, p.accentMid),
       textElement({
-        left: 56, top: 348, width: 488, height: 96,
-        html: pHtml('Nội dung trang bìa', 17, { color: mixHex(p.accent, '#ffffff', 0.85) }),
+        left: 64, top: 374, width: 560, height: 100,
+        html: pHtml('Nội dung trang bìa', 18, { color: p.darkSoft }),
         textType: 'content', lineHeight: 1.55, fontColor: p.white, fontName,
       }),
-      rectShape(656, 112, 320, 370, p.accentSoft, { lock: true }),
-      imageFrame(640, 96, 320, 370),
     ],
   }
 }
 
+// MỤC LỤC — nền giấy sáng, hàng editorial: số khổng lồ màu accent + tên
+// chương đậm + đường kẻ mảnh. Mỗi hàng chung 1 groupId để useAIPPT() lọc
+// bỏ cả hàng khi chương đó không có nội dung thật.
 function contentsSlide(itemCount: number, p: Palette, fontName: string): Slide {
   const elements: PPTElement[] = [
     textElement({
-      left: 60, top: 34, width: 420, height: 60,
-      html: pHtml('Mục lục', 34, { bold: true }),
+      left: 64, top: 38, width: 400, height: 24,
+      html: pHtml('MỤC LỤC', 13, { bold: true, color: p.accent }),
+      lineHeight: 1.2, fontColor: p.ink, fontName, wordSpace: 4,
+    }),
+    textElement({
+      left: 64, top: 62, width: 500, height: 56,
+      html: pHtml('Mục lục', 38, { bold: true }),
       lineHeight: 1, fontColor: p.ink, fontName,
     }),
-    accentBar(60, 106, 120, 6, p.accent),
+    gradientBar(64, 130, 96, 5, p.accent, p.accentMid),
   ]
 
-  // Bố cục 1 cột, mỗi hàng là 1 thẻ nền nhạt + chip số + tiêu đề chương.
-  // Số hàng càng nhiều thì hàng càng thấp để vừa 562.5px.
-  const rowHeight = itemCount <= 4 ? 84 : itemCount <= 6 ? 66 : 46
-  const chipSize = itemCount <= 4 ? 48 : itemCount <= 6 ? 42 : 34
-  const itemFont = itemCount <= 4 ? 22 : itemCount <= 6 ? 20 : 18
-  const top0 = 140
+  const cfg = itemCount <= 4
+    ? { top0: 164, rowHeight: 86, numFont: 40, itemFont: 22 }
+    : itemCount <= 6
+      ? { top0: 158, rowHeight: 63, numFont: 30, itemFont: 20 }
+      : { top0: 156, rowHeight: 38, numFont: 22, itemFont: 17 }
   for (let i = 0; i < itemCount; i++) {
-    const top = top0 + i * rowHeight
+    const top = cfg.top0 + i * cfg.rowHeight
     const groupId = nanoid(10)
     const num = String(i + 1).padStart(2, '0')
-    const cardH = rowHeight - 10
-    elements.push(rectShape(60, top, 880, cardH, p.accentSoft, { lock: true, groupId }))
-    elements.push(numberShape(74, top + (cardH - chipSize) / 2, chipSize, num, itemCount <= 4 ? 20 : 16, p.accent, fontName, groupId))
-    const textX = 74 + chipSize + 16
     elements.push(textElement({
-      left: textX, top, width: 926 - textX, height: cardH,
-      html: pHtml(`Mục ${i + 1}`, itemFont),
+      left: 64, top, width: 96, height: cfg.rowHeight,
+      html: pHtml(num, cfg.numFont, { bold: true, color: p.accent }),
+      textType: 'itemNumber', lineHeight: 1, fontColor: p.ink, fontName,
+      fixedHeight: true, vAlign: 'middle', groupId,
+    }))
+    elements.push(textElement({
+      left: 176, top, width: 760, height: cfg.rowHeight,
+      html: pHtml(`Mục ${i + 1}`, cfg.itemFont, { bold: true }),
       textType: 'item', lineHeight: 1.2, fontColor: p.ink, fontName,
       fixedHeight: true, vAlign: 'middle', groupId,
     }))
+    elements.push(rectShape(64, top + cfg.rowHeight - 1, 872, 1, p.hairline, { lock: true, groupId }))
   }
 
   return {
     id: nanoid(10),
     type: 'contents',
-    background: { ...WHITE_BG },
+    background: { type: 'solid', color: p.paper },
     elements,
   }
 }
 
+// TRANSITION — nền gradient accent → đậm phủ kín, số chương trắng khổng lồ
+// mờ làm nền, tiêu đề trắng lớn, ảnh phải bo góc.
 function transitionSlide(p: Palette, fontName: string): Slide {
-  const softWhite = mixHex(p.accent, '#ffffff', 0.85)
   return {
     id: nanoid(10),
     type: 'transition',
-    background: { type: 'solid', color: p.accent },
+    background: { type: 'gradient', gradient: linearGradient(p.accent, p.accentDeep, 45) },
     elements: [
-      rectShape(660, 0, 340, SLIDE_HEIGHT, '#ffffff', { lock: true, opacity: 0.12 }),
-      rectShape(648, 0, 6, SLIDE_HEIGHT, '#ffffff', { lock: true, opacity: 0.3 }),
       textElement({
-        left: 64, top: 78, width: 240, height: 84,
-        html: pHtml('01', 56, { bold: true, color: '#ffffff' }),
+        left: 56, top: 40, width: 340, height: 150,
+        html: pHtml('01', 120, { bold: true, color: 'rgba(255,255,255,0.25)' }),
         textType: 'partNumber', lineHeight: 1, fontColor: p.white, fontName,
       }),
       textElement({
-        left: 64, top: 176, width: 600, height: 116,
+        left: 64, top: 208, width: 600, height: 120,
         html: pHtml('Tiêu đề phần', 38, { bold: true, color: '#ffffff' }),
         textType: 'title', lineHeight: 1.25, fontColor: p.white, fontName,
       }),
-      rectShape(64, 306, 110, 6, '#ffffff', { lock: true }),
+      rectShape(64, 340, 96, 6, '#ffffff', { lock: true }),
       textElement({
-        left: 64, top: 330, width: 600, height: 96,
-        html: pHtml('Nội dung phần', 18, { color: softWhite }),
+        left: 64, top: 364, width: 600, height: 100,
+        html: pHtml('Nội dung phần', 18, { color: 'rgba(255,255,255,0.85)' }),
         textType: 'content', lineHeight: 1.55, fontColor: p.white, fontName,
       }),
-      // Khung hình bên phải (trên dải trắng mờ): có ảnh trong pool thì
-      // điền ảnh, không có thì useAIPPT thay bằng panel trắng.
-      imageFrame(700, 80, 240, 400),
+      imageFrame(700, 80, 240, 400, 20),
     ],
   }
 }
@@ -323,11 +383,11 @@ function transitionSlide(p: Palette, fontName: string): Slide {
 function contentTitle(p: Palette, fontName: string): PPTElement[] {
   return [
     textElement({
-      left: 60, top: 28, width: 880, height: 76,
-      html: pHtml('Tiêu đề nội dung', 30, { bold: true }),
+      left: 60, top: 30, width: 880, height: 72,
+      html: pHtml('Tiêu đề nội dung', 34, { bold: true }),
       textType: 'title', lineHeight: 1.2, fontColor: p.ink, fontName,
     }),
-    accentBar(60, 116, 120, 6, p.accent),
+    gradientBar(60, 114, 120, 6, p.accent, p.accentMid),
   ]
 }
 
@@ -338,23 +398,24 @@ function contentSingleSlide(p: Palette, fontName: string): Slide {
   return {
     id: nanoid(10),
     type: 'content',
-    background: { ...WHITE_BG },
+    background: { type: 'solid', color: p.paper },
     elements: [
       ...contentTitle(p, fontName),
       textElement({
-        left: 60, top: 148, width: 560, height: 360,
+        left: 60, top: 150, width: 540, height: 360,
         html: pHtml('Nội dung', 19),
-        textType: 'content', lineHeight: 1.6, fontColor: p.body, fontName,
+        textType: 'content', lineHeight: 1.65, fontColor: p.body, fontName,
       }),
-      rectShape(676, 164, 280, 360, p.accentSoft, { lock: true }),
-      imageFrame(660, 148, 280, 360),
+      roundRectShape(676, 166, 280, 360, 18, p.accent, { lock: true, gradient: linearGradient(p.accent, p.accentDeep, 90) }),
+      imageFrame(660, 150, 280, 360, 18),
     ],
   }
 }
 
-// Slide nội dung nhiều mục (2-3 mục): mỗi hàng là 1 thẻ nền nhạt gồm chip số
-// + tiêu đề mục đậm + nội dung. Cả hàng dùng chung 1 groupId để lọc bỏ cả
-// hàng khi mục đó không có nội dung thật.
+// Slide nội dung nhiều mục (2-3 mục): mỗi mục là 1 THẺ TRẮNG bo góc + bóng
+// đổ mềm + vạch accent trái + số accent + tiêu đề mục đậm + nội dung xám.
+// Cả hàng dùng chung 1 groupId để lọc bỏ cả hàng khi mục đó không có nội
+// dung thật.
 function contentMultiSlide(pairCount: number, p: Palette, fontName: string): Slide {
   const elements: PPTElement[] = [...contentTitle(p, fontName)]
   const rowHeight = pairCount === 2 ? 192 : 130
@@ -366,15 +427,20 @@ function contentMultiSlide(pairCount: number, p: Palette, fontName: string): Sli
     const groupId = nanoid(10)
     const num = String(i + 1).padStart(2, '0')
     const cardH = rowHeight - 12
-    elements.push(rectShape(60, top, 880, cardH, p.accentSoft, { lock: true, groupId }))
-    elements.push(numberShape(76, top + 16, 44, num, 18, p.accent, fontName, groupId))
+    elements.push(roundRectShape(60, top, 880, cardH, 16, '#ffffff', { lock: true, shadow: CARD_SHADOW, groupId }))
+    elements.push(roundRectShape(60, top + 18, 6, cardH - 36, 3, p.accent, { lock: true, groupId }))
     elements.push(textElement({
-      left: 136, top: top + 12, width: 784, height: 40,
+      left: 86, top: top + 18, width: 56, height: 30,
+      html: pHtml(num, 20, { bold: true, color: p.accent }),
+      textType: 'itemNumber', lineHeight: 1.2, fontColor: p.ink, fontName, groupId,
+    }))
+    elements.push(textElement({
+      left: 150, top: top + 16, width: 772, height: 40,
       html: pHtml(`Tiêu đề mục ${i + 1}`, titleFont, { bold: true }),
       textType: 'itemTitle', lineHeight: 1.2, fontColor: p.ink, fontName, groupId,
     }))
     elements.push(textElement({
-      left: 136, top: top + 56, width: 784, height: cardH - 56 - 12,
+      left: 86, top: top + 60, width: 836, height: cardH - 72,
       html: pHtml(`Nội dung mục ${i + 1}`, itemFont),
       textType: 'item', lineHeight: 1.5, fontColor: p.body, fontName, groupId,
     }))
@@ -382,20 +448,20 @@ function contentMultiSlide(pairCount: number, p: Palette, fontName: string): Sli
   return {
     id: nanoid(10),
     type: 'content',
-    background: { ...WHITE_BG },
+    background: { type: 'solid', color: p.paper },
     elements,
   }
 }
 
-// Slide nội dung 4 mục: lưới 2x2 cho thoáng (mỗi ô là 1 thẻ nền nhạt).
+// Slide nội dung 4 mục: lưới 2x2, mỗi ô là 1 thẻ trắng bo góc + bóng đổ.
 // Tọa độ ô được chọn sao cho thứ tự sắp xếp theo hàng của useAIPPT()
 // (sắp theo top rồi left) ra đúng thứ tự mục 1-2-3-4.
 function contentGridSlide(p: Palette, fontName: string): Slide {
   const elements: PPTElement[] = [...contentTitle(p, fontName)]
   const cols = [60, 508]
   const rows = [
-    { top: 146, height: 190 },
-    { top: 372, height: 176 },
+    { top: 146, height: 188 },
+    { top: 350, height: 178 },
   ]
   const cellW = 432
   let index = 0
@@ -403,15 +469,20 @@ function contentGridSlide(p: Palette, fontName: string): Slide {
     for (const left of cols) {
       const groupId = nanoid(10)
       const num = String(index + 1).padStart(2, '0')
-      elements.push(rectShape(left, row.top, cellW, row.height, p.accentSoft, { lock: true, groupId }))
-      elements.push(numberShape(left + 16, row.top + 16, 40, num, 17, p.accent, fontName, groupId))
+      elements.push(roundRectShape(left, row.top, cellW, row.height, 16, '#ffffff', { lock: true, shadow: CARD_SHADOW, groupId }))
+      elements.push(roundRectShape(left, row.top + 18, 6, row.height - 36, 3, p.accent, { lock: true, groupId }))
       elements.push(textElement({
-        left: left + 70, top: row.top + 14, width: cellW - 70 - 16, height: 44,
-        html: pHtml(`Tiêu đề mục ${index + 1}`, 20, { bold: true }),
+        left: left + 26, top: row.top + 16, width: 48, height: 28,
+        html: pHtml(num, 18, { bold: true, color: p.accent }),
+        textType: 'itemNumber', lineHeight: 1.2, fontColor: p.ink, fontName, groupId,
+      }))
+      elements.push(textElement({
+        left: left + 82, top: row.top + 14, width: cellW - 82 - 16, height: 40,
+        html: pHtml(`Tiêu đề mục ${index + 1}`, 19, { bold: true }),
         textType: 'itemTitle', lineHeight: 1.2, fontColor: p.ink, fontName, groupId,
       }))
       elements.push(textElement({
-        left: left + 16, top: row.top + 66, width: cellW - 32, height: row.height - 66 - 14,
+        left: left + 26, top: row.top + 62, width: cellW - 52, height: row.height - 74,
         html: pHtml(`Nội dung mục ${index + 1}`, 15),
         textType: 'item', lineHeight: 1.5, fontColor: p.body, fontName, groupId,
       }))
@@ -421,28 +492,30 @@ function contentGridSlide(p: Palette, fontName: string): Slide {
   return {
     id: nanoid(10),
     type: 'content',
-    background: { ...WHITE_BG },
+    background: { type: 'solid', color: p.paper },
     elements,
   }
 }
 
+// END — nền tối ink + vòng gradient mờ 2 góc, chữ cảm ơn trắng cực lớn
+// ở giữa + vạch gradient.
 function endSlide(p: Palette, fontName: string): Slide {
   return {
     id: nanoid(10),
     type: 'end',
-    background: { type: 'solid', color: p.accent },
+    background: { type: 'solid', color: p.dark },
     elements: [
-      rectShape(660, 0, 340, SLIDE_HEIGHT, '#ffffff', { lock: true, opacity: 0.12 }),
-      rectShape(648, 0, 6, SLIDE_HEIGHT, '#ffffff', { lock: true, opacity: 0.3 }),
+      circleShape(-140, -140, 320, linearGradient(p.accent, p.accentDeep, 135), 0.4),
+      circleShape(820, 380, 320, linearGradient(p.accent, p.accentDeep, 135), 0.3),
       textElement({
-        left: 90, top: 200, width: 820, height: 96,
-        html: pHtml('Cảm ơn bạn đã lắng nghe', 40, { bold: true, center: true, color: '#ffffff' }),
+        left: 90, top: 196, width: 820, height: 92,
+        html: pHtml('Cảm ơn bạn đã lắng nghe', 44, { bold: true, center: true, color: '#ffffff' }),
         lineHeight: 1.2, fontColor: p.white, fontName,
       }),
-      rectShape(450, 312, 100, 5, '#ffffff', { lock: true }),
+      gradientBar(450, 308, 100, 6, p.accent, p.accentMid),
       textElement({
-        left: 90, top: 332, width: 820, height: 50,
-        html: pHtml('Hẹn gặp lại!', 18, { center: true, color: mixHex(p.accent, '#ffffff', 0.85) }),
+        left: 90, top: 330, width: 820, height: 50,
+        html: pHtml('Hẹn gặp lại!', 18, { center: true, color: p.darkSoft }),
         lineHeight: 1.5, fontColor: p.white, fontName,
       }),
     ],
@@ -450,8 +523,8 @@ function endSlide(p: Palette, fontName: string): Slide {
 }
 
 /**
- * Mẫu AIPPT mặc định (thiết kế có panel màu, thẻ, chip số, khung hình)
- * + theme hiện tại của bài.
+ * Mẫu AIPPT mặc định (phong cách hiện đại: nền tối/gradient, thẻ trắng bo
+ * góc có bóng đổ, ảnh bo góc, số editorial khổng lồ) + theme hiện tại của bài.
  * Trả về đúng hình dạng mà AIPPTDialog.createPPT() cần: { slides, theme }.
  */
 export function createDefaultAIPPTTemplate(theme: SlideTheme): { slides: Slide[]; theme: SlideTheme } {
