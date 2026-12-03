@@ -11,9 +11,9 @@
         <Divider type="vertical" style="height: 20px;" />
         <Popover class="more-icon" trigger="click" v-model:value="moreVisible" :offset="10">
           <template #content>
-            <PopoverMenuItem class="popover-menu-item" center @click="toggleNotesPanel(); moreVisible = false"><i-icon-park-outline:comment class="icon" />Bảng ghi chú</PopoverMenuItem>
-            <PopoverMenuItem class="popover-menu-item" center @click="toggleSelectPanel(); moreVisible = false"><i-icon-park-outline:move-one class="icon" />Ngăn chọn</PopoverMenuItem>
-            <PopoverMenuItem class="popover-menu-item" center @click="toggleSraechPanel(); moreVisible = false"><i-icon-park-outline:search class="icon" />Tìm và thay thế</PopoverMenuItem>
+            <PopoverMenuItem class="popover-menu-item" @click="toggleNotesPanel(); moreVisible = false"><i-icon-park-outline:comment class="icon" />Bảng ghi chú</PopoverMenuItem>
+            <PopoverMenuItem class="popover-menu-item" @click="toggleSelectPanel(); moreVisible = false"><i-icon-park-outline:move-one class="icon" />Ngăn chọn</PopoverMenuItem>
+            <PopoverMenuItem class="popover-menu-item" @click="toggleSraechPanel(); moreVisible = false"><i-icon-park-outline:search class="icon" />Tìm và thay thế</PopoverMenuItem>
           </template>
           <span class="handler-item">
             <i-icon-park-outline:more />
@@ -37,8 +37,8 @@
         
         <Popover trigger="click" v-model:value="textTypeSelectVisible" style="height: 100%;" :offset="10">
           <template #content>
-            <PopoverMenuItem center @click="() => { drawText(); textTypeSelectVisible = false }"><i-icon-park-outline:text-rotation-none class="icon" /> Hộp văn bản ngang</PopoverMenuItem>
-            <PopoverMenuItem center @click="() => { drawText(true); textTypeSelectVisible = false }"><i-icon-park-outline:text-rotation-down class="icon" /> Hộp văn bản dọc</PopoverMenuItem>
+            <PopoverMenuItem @click="() => { drawText(); textTypeSelectVisible = false }"><i-icon-park-outline:text-rotation-none class="icon" /> Hộp văn bản ngang</PopoverMenuItem>
+            <PopoverMenuItem @click="() => { drawText(true); textTypeSelectVisible = false }"><i-icon-park-outline:text-rotation-down class="icon" /> Hộp văn bản dọc</PopoverMenuItem>
           </template>
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
@@ -53,9 +53,9 @@
         
         <Popover trigger="click" v-model:value="shapeMenuVisible" style="height: 100%;" :offset="10">
           <template #content>
-            <PopoverMenuItem center @click="shapeMenuVisible = false; shapePoolVisible = true"><i-icon-park-outline:graphic-design class="icon" />Hình có sẵn</PopoverMenuItem>
-            <PopoverMenuItem center @click="() => { svgPathEditorVisible = true; shapeMenuVisible = false }"><i-icon-park-outline:connection class="icon" />Vẽ đường</PopoverMenuItem>
-            <PopoverMenuItem center @click="() => { drawCustomShape(); shapeMenuVisible = false }"><i-icon-park-outline:writing-fluently class="icon" />Vẽ tự do</PopoverMenuItem>
+            <PopoverMenuItem @click="shapeMenuVisible = false; shapePoolVisible = true"><i-icon-park-outline:graphic-design class="icon" />Hình có sẵn</PopoverMenuItem>
+            <PopoverMenuItem @click="() => { svgPathEditorVisible = true; shapeMenuVisible = false }"><i-icon-park-outline:connection class="icon" />Vẽ đường</PopoverMenuItem>
+            <PopoverMenuItem @click="() => { drawCustomShape(); shapeMenuVisible = false }"><i-icon-park-outline:writing-fluently class="icon" />Vẽ tự do</PopoverMenuItem>
           </template>
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
@@ -68,9 +68,11 @@
         <Popover trigger="click" v-model:value="imageMenuVisible" style="height: 100%;" :offset="10">
           <template #content>
             <FileInput @change="files => { insertImageElement(files); imageMenuVisible = false }">
-              <PopoverMenuItem center><i-icon-park-outline:upload class="icon" /> Tải ảnh lên</PopoverMenuItem>
+              <PopoverMenuItem><i-icon-park-outline:upload class="icon" /> Tải ảnh lên</PopoverMenuItem>
             </FileInput>
-            <PopoverMenuItem center @click="openImageLibPanel(); imageMenuVisible = false"><i-icon-park-outline:picture class="icon" /> Thư viện ảnh trực tuyến</PopoverMenuItem>
+            <PopoverMenuItem @click="openImageLibPanel(); imageMenuVisible = false"><i-icon-park-outline:picture class="icon" /> Thư viện ảnh trực tuyến</PopoverMenuItem>
+            <PopoverMenuItem @click="openIconLibPanel(); imageMenuVisible = false"><i-icon-park-outline:application class="icon" /> Thư viện icon</PopoverMenuItem>
+            <PopoverMenuItem @click="openAiImagePanel(); imageMenuVisible = false"><i-icon-park-outline:magic class="icon" /> Tạo ảnh AI</PopoverMenuItem>
           </template>
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
@@ -129,12 +131,11 @@
       <Popover trigger="click" v-model:value="canvasScaleVisible">
         <template #content>
           <PopoverMenuItem
-            center
             v-for="item in canvasScalePresetList" 
             :key="item" 
             @click="applyCanvasPresetScale(item)"
           >{{item}}%</PopoverMenuItem>
-          <PopoverMenuItem center @click="resetCanvas(); canvasScaleVisible = false">Vừa màn hình</PopoverMenuItem>
+          <PopoverMenuItem @click="resetCanvas(); canvasScaleVisible = false">Vừa màn hình</PopoverMenuItem>
         </template>
         <span class="text">{{ canvasScalePercentage }}</span>
       </Popover>
@@ -169,7 +170,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue'
+import { ref, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore, useSnapshotStore } from '@/store'
 import { compressImageFile } from '@/utils/imageCompress'
@@ -195,7 +196,7 @@ import PopoverMenuItem from '@/components/PopoverMenuItem.vue'
 
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
-const { creatingElement, creatingCustomShape, showSelectPanel, showSearchPanel, showNotesPanel, showSymbolPanel } = storeToRefs(mainStore)
+const { creatingElement, creatingCustomShape, showSelectPanel, showSearchPanel, showNotesPanel, showSymbolPanel, showImageLibPanel } = storeToRefs(mainStore)
 const { canUndo, canRedo } = storeToRefs(useSnapshotStore())
 const { theme, viewportRatio, viewportSize } = storeToRefs(slidesStore)
 
@@ -326,9 +327,26 @@ const toggleSymbolPanel = () => {
   mainStore.setSymbolPanelState(!showSymbolPanel.value)
 }
 
-// 打开图库面板
-const openImageLibPanel = () => {
-  mainStore.setImageLibPanelState(true)
+// 打开图库面板（tab Tìm ảnh）
+const openImageLibPanel = () => openImageLibPanelWithTab('search')
+
+// 打开图库面板并 chọn sẵn tab Tạo ảnh AI
+const openAiImagePanel = () => openImageLibPanelWithTab('ai')
+
+// 打开图标库面板
+const openIconLibPanel = () => {
+  mainStore.setIconLibPanelState(true)
+}
+
+// Mở panel thư viện ảnh với tab chỉ định; panel đang mở thì đóng rồi mở
+// lại để đọc đúng tab (panel mount bằng v-if nên đọc tab lúc mount).
+const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
+  mainStore.setImageLibPanelTab(tab)
+  if (showImageLibPanel.value) {
+    mainStore.setImageLibPanelState(false)
+    nextTick(() => mainStore.setImageLibPanelState(true))
+  }
+  else mainStore.setImageLibPanelState(true)
 }
 </script>
 
@@ -353,10 +371,6 @@ const openImageLibPanel = () => {
 .popover-menu-item {
   display: flex;
   padding: 8px 10px;
-
-  &.center {
-    justify-content: center;
-  }
 
   .icon {
     font-size: 18px;

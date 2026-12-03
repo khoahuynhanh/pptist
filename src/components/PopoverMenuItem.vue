@@ -5,6 +5,8 @@
 </template>
 
 <script lang="ts" setup>
+// Mục menu luôn canh trái. Prop center giữ lại để tương thích với các
+// nơi đang truyền nó, nhưng không còn tác dụng căn giữa nữa.
 withDefaults(defineProps<{
   center?: boolean
 }>(), {
@@ -23,10 +25,6 @@ const emit = defineEmits<{
   border-radius: $borderRadius;
   font-size: 13px;
   cursor: pointer;
-
-  &.center {
-    text-align: center;
-  }
 
   &:hover {
     background-color: #f1f1f1;

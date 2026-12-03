@@ -149,7 +149,7 @@ const max = ref(500)
 const orientation = ref<Orientation>('all')
 
 // --- Tạo ảnh AI bằng Gemini (Nano Banana) ---
-const activeTab = ref<'search' | 'ai'>('search')
+const activeTab = ref<'search' | 'ai'>(mainStore.imageLibPanelTab)
 const aiPrompt = ref('')
 const aiModel = ref('gemini-2.5-flash-image')
 const aiAspect = ref('16:9')
