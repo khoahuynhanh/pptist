@@ -129,6 +129,13 @@ const measurePreviewOverflow = (
   preview.style.top = '0'
   preview.style.visibility = 'hidden'
   preview.style.pointerEvents = 'none'
+  // Ghi kích thước pixel cụ thể lên bản sao để đo đúng cả với khung không có
+  // width/height inline (vd: chữ trong shape — kích thước ăn theo shape cha).
+  // border-box + clientWidth/clientHeight tái tạo đúng kích thước nội dung
+  // của khung thật dù box-sizing gốc là gì.
+  preview.style.boxSizing = 'border-box'
+  preview.style.width = `${container.clientWidth}px`
+  preview.style.height = `${container.clientHeight}px`
 
   const editor = preview.querySelector('.ProseMirror') || preview.querySelector('.text')
   if (!editor) return null
@@ -206,6 +213,16 @@ export const notifyAutofitted = (slideNo: number) => {
   if (lastNotify.slideNo === slideNo && now - lastNotify.time < NOTIFY_DEDUPE_MS) return
   lastNotify = { slideNo, time: now }
   message.info(`Đã co chữ ở slide ${slideNo}`)
+}
+
+// Cảnh báo khi đã co tới sàn 60% mà vẫn còn tràn: chữ sẽ bị kẹp ở mép khung,
+// user cần tăng cỡ khung hoặc bớt chữ. Chống spam như notifyAutofitted.
+let lastMinScaleNotify = { slideNo: -1, time: 0 }
+export const notifyAutofitMinScale = (slideNo: number) => {
+  const now = Date.now()
+  if (lastMinScaleNotify.slideNo === slideNo && now - lastMinScaleNotify.time < NOTIFY_DEDUPE_MS) return
+  lastMinScaleNotify = { slideNo, time: now }
+  message.warning(`Chữ ở slide ${slideNo} vẫn tràn sau khi co nhỏ nhất, hãy tăng cỡ khung hoặc bớt chữ`)
 }
 
 // --- Chống co lặp khi nạp slide -------------------------------------------

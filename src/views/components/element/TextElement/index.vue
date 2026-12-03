@@ -31,6 +31,10 @@
           display: elementInfo.fixedHeight ? 'flex' : undefined,
           flexDirection: elementInfo.fixedHeight ? 'column' : undefined,
           justifyContent: fixedContentJustify,
+          // Kẹp chữ ở mép khung khi hộp cố định chiều cao và không đang sửa:
+          // chữ đã co tới sàn 60% mà vẫn tràn thì không chạy ra khỏi box nữa.
+          // Lúc đang gõ thì để tràn tự nhiên để user thấy hết chữ đang gõ.
+          overflow: elementInfo.fixedHeight && !editing ? 'hidden' : undefined,
           '--paragraphSpace': `${elementInfo.paragraphSpace === undefined ? 5 : elementInfo.paragraphSpace}px`,
         }"
         v-contextmenu="contextmenus"
@@ -50,7 +54,8 @@
           :editable="!elementInfo.lock"
           :value="elementInfo.content"
           @update="({ value, ignore }) => updateContent(value, ignore)"
-          @blur="() => runAutofit()"
+          @focus="editing = true"
+          @blur="() => { editing = false; runAutofit() }"
           @mousedown="$event => handleSelectElement($event, false)"
         />
 
@@ -71,7 +76,7 @@ import type { PPTTextElement } from '@/types/slides'
 import type { ContextmenuItem } from '@/components/Contextmenu/types'
 import useElementShadow from '@/views/components/element/hooks/useElementShadow'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
-import { autofitTextContent, notifyAutofitted, shouldAutofitOnLoad, markAutofittedOnLoad } from '@/utils/textAutofit'
+import { autofitTextContent, notifyAutofitted, notifyAutofitMinScale, shouldAutofitOnLoad, markAutofittedOnLoad } from '@/utils/textAutofit'
 
 import ElementOutline from '@/views/components/element/ElementOutline.vue'
 import ProsemirrorEditor from '@/views/components/element/ProsemirrorEditor.vue'
@@ -90,6 +95,9 @@ const { slideIndex } = storeToRefs(slidesStore)
 const { addHistorySnapshot } = useHistorySnapshot()
 
 const elementRef = useTemplateRef<HTMLElement>('elementRef')
+
+// true khi user đang gõ trong hộp chữ (để không kẹp tràn lúc đang sửa)
+const editing = ref(false)
 
 const shadow = computed(() => props.elementInfo.shadow)
 const { shadowStyle } = useElementShadow(shadow)
@@ -229,7 +237,10 @@ const runAutofit = (fromLoad = false): boolean => {
 
   updateContent(result.content)
   markAutofittedOnLoad(props.elementInfo.id, result.content)
-  notifyAutofitted(slideIndex.value + 1)
+  // Đã co tới sàn 60% mà vẫn tràn thì báo để user tăng khung/bớt chữ,
+  // thay vì chỉ báo "đã co chữ" như bình thường.
+  if (result.minScaleReached) notifyAutofitMinScale(slideIndex.value + 1)
+  else notifyAutofitted(slideIndex.value + 1)
   return true
 }
 

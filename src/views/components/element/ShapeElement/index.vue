@@ -71,12 +71,17 @@
         </svg>
 
         <div class="shape-text" 
+          ref="shapeTextRef"
           :class="[text.align, { 'editable': editable || text.content }]"
           :style="{
             lineHeight: text.lineHeight,
             letterSpacing: (text.wordSpace || 0) + 'px',
             padding: `${inset[0]}px ${inset[1]}px ${inset[2]}px ${inset[3]}px`,
             '--paragraphSpace': `${text.paragraphSpace === undefined ? 5 : text.paragraphSpace}px`,
+            // Kẹp chữ ở mép shape khi không đang sửa: chữ đã co tới sàn 60%
+            // mà vẫn tràn thì không chạy ra khỏi shape nữa. Lúc đang gõ thì
+            // để tràn tự nhiên để user thấy hết chữ đang gõ.
+            overflow: editable ? 'visible' : 'hidden',
           }"
         >
           <ProsemirrorEditor
@@ -88,7 +93,7 @@
             :editable="!elementInfo.lock"
             :value="text.content"
             @update="({ value, ignore }) => updateText(value, ignore)"
-            @blur="checkEmptyText()"
+            @blur="() => { runAutofit(); checkEmptyText() }"
             @mousedown="$event => handleSelectElement($event, false)"
           />
         </div>
@@ -98,7 +103,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, ref, watch, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, watch, useTemplateRef } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { PPTShapeElement, ShapeText } from '@/types/slides'
@@ -108,6 +113,7 @@ import useElementShadow from '@/views/components/element/hooks/useElementShadow'
 import useElementFlip from '@/views/components/element/hooks/useElementFlip'
 import useElementFill from '@/views/components/element/hooks/useElementFill'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
+import { autofitTextContent, notifyAutofitted, notifyAutofitMinScale, shouldAutofitOnLoad, markAutofittedOnLoad } from '@/utils/textAutofit'
 
 import GradientDefs from './GradientDefs.vue'
 import PatternDefs from './PatternDefs.vue'
@@ -121,7 +127,7 @@ const props = defineProps<{
 
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
-const { theme } = storeToRefs(slidesStore)
+const { theme, slideIndex } = storeToRefs(slidesStore)
 const { handleElementId, shapeFormatPainter } = storeToRefs(mainStore)
 
 const { addHistorySnapshot } = useHistorySnapshot()
@@ -190,6 +196,45 @@ const updateText = (content: string, ignore = false) => {
   
   if (!ignore) addHistorySnapshot()
 }
+
+const shapeTextRef = useTemplateRef<HTMLElement>('shapeTextRef')
+
+// Tự co chữ trong shape khi tràn khung — trước đây chỉ hộp chữ thường mới có
+// autofit, chữ trong shape không co nên tràn ra ngoài shape. Chạy khi kết
+// thúc sửa (blur) và lúc nạp slide, cùng sàn 60% như hộp chữ thường.
+// Co chữ là một lần sửa nên đi qua updateText bình thường để có trong lịch
+// sử hoàn tác; chỉ thu nhỏ, không bao giờ phóng to lại.
+const getLiveContent = (): string => {
+  // Đọc HTML trực tiếp từ DOM của ProseMirror để lấy nội dung mới nhất,
+  // vì update (debounce 300ms) có thể chưa kịp đồng bộ về store lúc blur.
+  const editor = shapeTextRef.value?.querySelector('.ProseMirror')
+  if (editor) return editor.innerHTML
+  return text.value.content
+}
+
+const runAutofit = (fromLoad = false): boolean => {
+  if (props.elementInfo.lock) return false
+  if (!shapeTextRef.value) return false
+  if (fromLoad && !shouldAutofitOnLoad(props.elementInfo.id, text.value.content)) return false
+
+  const result = autofitTextContent(getLiveContent(), shapeTextRef.value)
+  if (!result.fitted) return false
+
+  updateText(result.content)
+  markAutofittedOnLoad(props.elementInfo.id, result.content)
+  // Đã co tới sàn 60% mà vẫn tràn thì báo để user tăng cỡ shape/bớt chữ,
+  // thay vì chỉ báo "đã co chữ" như bình thường.
+  if (result.minScaleReached) notifyAutofitMinScale(slideIndex.value + 1)
+  else notifyAutofitted(slideIndex.value + 1)
+  return true
+}
+
+onMounted(() => {
+  // Tự co chữ khi nạp slide (chỉ shape có chữ bị tràn)
+  nextTick(() => {
+    requestAnimationFrame(() => runAutofit(true))
+  })
+})
 
 const checkEmptyText = () => {
   if (!props.elementInfo.text) return
