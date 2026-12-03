@@ -14,6 +14,7 @@ import { storeToRefs } from 'pinia'
 import { useKeyboardStore, useMainStore } from '@/store'
 import type { EditorView } from 'prosemirror-view'
 import { toggleMark, wrapIn, lift } from 'prosemirror-commands'
+import type { Mark } from 'prosemirror-model'
 import { initProsemirrorEditor, createDocument } from '@/utils/prosemirror'
 import { isActiveOfParentNodeType, findNodesWithSameMark, getTextAttrs, autoSelectAll, addMark, markActive, getFontsize } from '@/utils/prosemirror/utils'
 import emitter, { EmitterEvents, type RichTextAction, type RichTextCommand } from '@/utils/emitter'
@@ -188,6 +189,41 @@ const execCommand = ({ target, action }: RichTextCommand) => {
     }
     else if (item.command === 'superscript') {
       toggleMark(editorView.state.schema.marks.superscript)(editorView.state, editorView.dispatch)
+    }
+    else if (item.command === 'uppercase') {
+      // Viết hoa toàn bộ chữ trong vùng chọn; nếu không có vùng chọn thì
+      // viết hoa toàn bộ hộp chữ (autoSelectAll). Đổi nội dung chữ thật
+      // (không phải CSS text-transform) nên xuất PPTX cũng ra chữ in hoa,
+      // và đi qua handleInput() bên dưới nên có trong lịch sử hoàn tác.
+      autoSelectAll(editorView)
+      const { state } = editorView
+      const { $from, $to } = state.selection
+      const ranges: { from: number; to: number; text: string; marks: readonly Mark[] }[] = []
+      state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
+        if (node.isText) {
+          const from = Math.max(pos, $from.pos)
+          const to = Math.min(pos + node.nodeSize, $to.pos)
+          if (from < to) {
+            ranges.push({
+              from,
+              to,
+              text: (node.text || '').slice(from - pos, to - pos),
+              marks: node.marks,
+            })
+          }
+        }
+      })
+      // Thay từ cuối lên đầu để vị trí các đoạn trước không bị lệch
+      // (toUpperCase của JS giữ đúng dấu tiếng Việt: đ→Đ, à→À, ố→Ố...)
+      const tr = state.tr
+      for (let i = ranges.length - 1; i >= 0; i--) {
+        const range = ranges[i]
+        const upper = range.text.toUpperCase()
+        if (upper !== range.text) {
+          tr.replaceWith(range.from, range.to, state.schema.text(upper, range.marks))
+        }
+      }
+      editorView.dispatch(tr)
     }
     else if (item.command === 'blockquote') {
       const isBlockquote = isActiveOfParentNodeType('blockquote', editorView.state)
