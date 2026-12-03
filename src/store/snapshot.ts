@@ -104,10 +104,14 @@ export const useSnapshotStore = defineStore('snapshot', {
 
       // 新建等防抖快照与排序快照按调用顺序写入，保留两个操作之间的状态。
       await db.transaction('rw', db.snapshots, async () => {
-        // Chỉ lấy KEY snapshot của bài này qua index `deckId` — không tải
-        // body snapshot (mỗi cái có thể ~13 MB). Trước đây toArray() +
+        // Chỉ lấy KHÓA CHÍNH (id) snapshot của bài này qua index `deckId` —
+        // không tải body snapshot (mỗi cái có thể ~13 MB). Trước đây toArray() +
         // giải mã toàn bộ lịch sử mỗi lần chụp, đo được tới ~4,5 s.
-        const ownKeys = (await db.snapshots.where('deckId').equals(deckId).keys()) as number[]
+        // CẨN THẬN: `.keys()` trên query theo index chỉ trả về GIÁ TRỊ INDEX
+        // (chuỗi deckId), không phải khóa chính — phải dùng `.primaryKeys()`
+        // mới ra id số để update/get/bulkDelete được (dùng `.keys()` thì
+        // undo/redo lặng lẽ không làm gì vì get(deckId-string) ra undefined).
+        const ownKeys = (await db.snapshots.where('deckId').equals(deckId).primaryKeys()) as number[]
         const previousSnapshotKey = ownKeys[cursor]
 
         let needDeleteKeys: IndexableTypeArray = []
@@ -188,9 +192,10 @@ export const useSnapshotStore = defineStore('snapshot', {
       const mainStore = useMainStore()
 
       const snapshotCursor = cursor - 1
-      // Chỉ lấy key rồi đọc đúng 1 snapshot cần khôi phục — không tải toàn
-      // bộ lịch sử như trước.
-      const keys = (await db.snapshots.where('deckId').equals(deckId).keys()) as number[]
+      // Chỉ lấy khóa chính rồi đọc đúng 1 snapshot cần khôi phục — không tải
+      // toàn bộ lịch sử như trước. Phải là `.primaryKeys()`: `.keys()` trên
+      // query theo index `deckId` chỉ trả về chuỗi deckId, get() ra undefined.
+      const keys = (await db.snapshots.where('deckId').equals(deckId).primaryKeys()) as number[]
       const snapshot = await db.snapshots.get(keys[snapshotCursor])
       if (!snapshot) return
       const { index, slides } = snapshot
@@ -215,9 +220,10 @@ export const useSnapshotStore = defineStore('snapshot', {
       const mainStore = useMainStore()
 
       const snapshotCursor = cursor + 1
-      // Chỉ lấy key rồi đọc đúng 1 snapshot cần khôi phục — không tải toàn
-      // bộ lịch sử như trước.
-      const keys = (await db.snapshots.where('deckId').equals(deckId).keys()) as number[]
+      // Chỉ lấy khóa chính rồi đọc đúng 1 snapshot cần khôi phục — không tải
+      // toàn bộ lịch sử như trước. Phải là `.primaryKeys()`: `.keys()` trên
+      // query theo index `deckId` chỉ trả về chuỗi deckId, get() ra undefined.
+      const keys = (await db.snapshots.where('deckId').equals(deckId).primaryKeys()) as number[]
       const snapshot = await db.snapshots.get(keys[snapshotCursor])
       if (!snapshot) return
       const { index, slides } = snapshot

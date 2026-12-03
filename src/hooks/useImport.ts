@@ -14,7 +14,7 @@ import message from '@/utils/message'
 import { toPoints } from '@/utils/svgPathParser'
 import { loadGoogleFonts } from '@/utils/font'
 import { parseTableText, serializeTableText } from '@/utils/prosemirror/table'
-import { collectUsedFonts, estimateTextHeightPt, extractTextParagraphs, mapTableCellBorders } from '@/utils/pptxImport'
+import { collectUsedFonts, estimateTextHeightPt, extractTextParagraphs, mapTableCellBorders, pruneHiddenTextElements } from '@/utils/pptxImport'
 import { recoverSvgOnlyImages } from '@/utils/pptxSvg'
 import { compressImageDataUrl } from '@/utils/imageCompress'
 import { parseMarkdown, buildSlidesFromMarkdown } from '@/utils/markdown'
@@ -1032,6 +1032,7 @@ export default () => {
       // Đếm phần tử bị bỏ qua im lặng trước đây để báo cho user ở cuối.
       let droppedShapes = 0
       let droppedCharts = 0
+      let droppedTextCount = 0
       // Slide mang sẵn phần tử layout thì sau khi tạo deck mới sẽ gán layout
       // trống của deck mới (không gán ngay vì layout thuộc về deck cũ).
       const blankLayoutSlideIds: string[] = []
@@ -1696,7 +1697,16 @@ export default () => {
         // logic layout trống vẫn đúng, không vẽ trùng header.
         const extraSvg = recoveredSvg.bySlide.get(slideIndex) || { layout: [], own: [] }
         const hasLayoutElements = (item.layoutElements?.length || 0) > 0 || extraSvg.layout.length > 0
-        parseElements([...item.elements, ...item.layoutElements, ...extraSvg.layout, ...extraSvg.own])
+        // Cắt tỉa ô chữ ẩn/trống trên danh sách đã gộp (own + layout + ảnh
+        // SVG khôi phục) trước khi dựng element: bỏ chữ nhắc [Title]/...,
+        // ô trống và chữ thật bị ảnh full-bleed nằm trên che kín (chữ đã
+        // nướng sẵn trong ảnh) — xem pruneHiddenTextElements.
+        const prunedText = pruneHiddenTextElements(
+          [...item.elements, ...item.layoutElements, ...extraSvg.layout, ...extraSvg.own],
+          { width, height },
+        )
+        droppedTextCount += prunedText.droppedTextCount
+        parseElements(prunedText.kept)
         if (hasLayoutElements) blankLayoutSlideIds.push(slide.id)
         slides.push(slide)
       }
@@ -1722,10 +1732,11 @@ export default () => {
       addHistorySnapshot()
       message.success('Đã nhập PPTX (tab mới)')
 
-      if (droppedShapes || droppedCharts) {
+      if (droppedShapes || droppedCharts || droppedTextCount) {
         const parts: string[] = []
         if (droppedShapes) parts.push(`${droppedShapes} hình không vẽ được`)
         if (droppedCharts) parts.push(`${droppedCharts} biểu đồ trống`)
+        if (droppedTextCount) parts.push(`đã bỏ ${droppedTextCount} ô chữ ẩn/trống`)
         message.warning(`Đã nhập PPTX nhưng bỏ qua ${parts.join(' và ')}`)
       }
 
