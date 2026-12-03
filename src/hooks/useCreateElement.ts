@@ -6,7 +6,6 @@ import type { PPTLineElement, PPTElement, TableCell, TableCellStyle, PPTShapeEle
 import { type ShapePoolItem, SHAPE_PATH_FORMULAS } from '@/configs/shapes'
 import type { LinePoolItem } from '@/configs/lines'
 import { CHART_DEFAULT_DATA } from '@/configs/chart'
-import type { ParsedIconShape } from '@/utils/iconify'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 interface CommonElementPosition {
@@ -61,13 +60,15 @@ export default () => {
    * 创建图片元素
    * @param src 图片地址
    */
-  const createImageElement = (src: string) => {
+  // maxRatio: tỉ lệ tối đa so với slide (mặc định 1/3 — ảnh tạo bằng AI
+  // truyền 1/2 để ảnh to hơn, vẫn giữ tỉ lệ và căn giữa slide).
+  const createImageElement = (src: string, maxRatio = 1 / 3) => {
     getImageSize(src).then(({ width, height }) => {
       // Ảnh chèn mặc định trước đây to gần full slide, các ảnh chèn liên
       // tiếp chồng khít nhau: giới hạn còn tối đa 1/3 slide, lệch vị trí
       // dần theo thứ tự chèn để không chồng lên nhau.
-      const maxWidth = viewportSize.value / 3
-      const maxHeight = viewportSize.value * viewportRatio.value / 3
+      const maxWidth = viewportSize.value * maxRatio
+      const maxHeight = viewportSize.value * viewportRatio.value * maxRatio
       if (width > maxWidth) {
         height = height * maxWidth / width
         width = maxWidth
@@ -288,36 +289,6 @@ export default () => {
   }
   
   /**
-   * 创建图标元素（Iconify）：图标以形状（矢量路径）插入，放大不失真，
-   * 图标填色可改；图标描边则用轮廓线着色
-   * @param icon 解析后的图标数据
-   */
-  const createIconElement = (icon: ParsedIconShape) => {
-    const size = 100
-    const color = theme.value.themeColors[0]
-    const position = {
-      left: (viewportSize.value - size) / 2,
-      top: (viewportSize.value * viewportRatio.value - size) / 2,
-      width: size,
-      height: size,
-    }
-    if (icon.isStroke) {
-      const scale = size / icon.viewBox[0]
-      createShapeElement(position, { viewBox: icon.viewBox, path: icon.path }, {
-        fill: 'transparent',
-        fixedRatio: true,
-        outline: { width: Math.max(2, Math.round(icon.strokeWidth * scale)), style: 'solid', color },
-      })
-    }
-    else {
-      createShapeElement(position, { viewBox: icon.viewBox, path: icon.path }, {
-        fill: color,
-        fixedRatio: true,
-      })
-    }
-  }
-  
-  /**
    * 创建视频元素
    * @param src 视频地址
    */
@@ -368,7 +339,6 @@ export default () => {
     createShapeElement,
     createLineElement,
     createLatexElement,
-    createIconElement,
     createVideoElement,
     createAudioElement,
   }

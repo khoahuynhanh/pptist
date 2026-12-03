@@ -10,10 +10,16 @@
       display: 'flex',
       flexDirection: 'column',
     }"
-    title="Thư viện ảnh (từ Wikimedia Commons)" 
+    title="Thư viện ảnh" 
     @close="close()"
   >
     <div class="container" v-loading="{ state: loading, text: 'Đang tải...' }">
+      <div class="tabs">
+        <div class="tab" :class="{ active: activeTab === 'search' }" @click="activeTab = 'search'">Tìm ảnh</div>
+        <div class="tab" :class="{ active: activeTab === 'ai' }" @click="activeTab = 'ai'">Tạo ảnh AI</div>
+      </div>
+
+      <template v-if="activeTab === 'search'">
       <div class="tools">
         <Input class="input" v-model:value="searchWord" placeholder="Tìm ảnh" @enter="search()">
           <template #prefix>
@@ -58,13 +64,47 @@
           </div>
         </template>
       </ImageWaterfallViewer>
+      </template>
+
+      <div class="ai-tab" v-else>
+        <TextArea v-model:value="aiPrompt" :rows="3" placeholder="Mô tả ảnh muốn tạo, VD: phong cảnh núi non lúc hoàng hôn, phong cách ảnh chụp thật" />
+        <div class="ai-row">
+          <div class="ai-field">
+            <div class="ai-label">Mô hình:</div>
+            <Select v-model:value="aiModel" :options="aiModelOptions" />
+          </div>
+          <div class="ai-field">
+            <div class="ai-label">Tỉ lệ:</div>
+            <Select v-model:value="aiAspect" :options="aiAspectOptions" />
+          </div>
+        </div>
+        <div class="api-key">
+          <div class="api-key-row">
+            <div class="label">Key Gemini:</div>
+            <Input class="key-input" v-model:value="aiApiKey" type="password" placeholder="Dán key Gemini (AIza...)" />
+            <Button @click="saveAiApiKey()">Lưu</Button>
+          </div>
+          <div class="hint">Lấy key miễn phí tại <a href="https://aistudio.google.com" target="_blank" rel="noopener">aistudio.google.com</a> — key chỉ lưu trên trình duyệt của bạn.</div>
+        </div>
+        <Button class="gen-btn" type="primary" :disabled="aiGenerating || !aiPrompt.trim()" @click="generateAiImage()">{{ aiGenerating ? 'Đang tạo...' : 'Tạo ảnh' }}</Button>
+        <div class="ai-preview" v-if="aiGenerating || aiImage">
+          <div class="ai-loading" v-if="aiGenerating">Đang tạo ảnh, chờ một chút...</div>
+          <template v-else>
+            <img :src="aiImage" />
+            <div class="ai-preview-btns">
+              <Button type="primary" @click="insertAiImage()">Chèn vào slide</Button>
+              <Button @click="generateAiImage()">Tạo lại</Button>
+            </div>
+          </template>
+        </div>
+      </div>
     </div>
   </MoveablePanel>
 </template>
 
 <script lang="ts" setup>
 import { onMounted, ref } from 'vue'
-import api from '@/services'
+import api, { getGeminiApiKey, setGeminiApiKey } from '@/services'
 import { useMainStore } from '@/store/main'
 import useCreateElement from '@/hooks/useCreateElement'
 import { compressImageUrl } from '@/utils/imageCompress'
@@ -73,6 +113,8 @@ import Button from '@/components/Button.vue'
 import MoveablePanel from '@/components/MoveablePanel.vue'
 import ImageWaterfallViewer from '@/components/ImageWaterfallViewer.vue'
 import Input from '@/components/Input.vue'
+import TextArea from '@/components/TextArea.vue'
+import Select from '@/components/Select.vue'
 import Popover from '@/components/Popover.vue'
 import PopoverMenuItem from '@/components/PopoverMenuItem.vue'
 
@@ -105,6 +147,55 @@ const perPage = ref(50)
 const total = ref(0)
 const max = ref(500)
 const orientation = ref<Orientation>('all')
+
+// --- Tạo ảnh AI bằng Gemini (Nano Banana) ---
+const activeTab = ref<'search' | 'ai'>('search')
+const aiPrompt = ref('')
+const aiModel = ref('gemini-2.5-flash-image')
+const aiAspect = ref('16:9')
+const aiApiKey = ref(getGeminiApiKey())
+const aiGenerating = ref(false)
+const aiImage = ref('')
+const aiModelOptions = [
+  { label: 'Nano Banana', value: 'gemini-2.5-flash-image' },
+  { label: 'Nano Banana Pro', value: 'gemini-3-pro-image' },
+]
+const aiAspectOptions = [
+  { label: 'Ngang 16:9', value: '16:9' },
+  { label: 'Vuông 1:1', value: '1:1' },
+  { label: 'Dọc 9:16', value: '9:16' },
+]
+
+const saveAiApiKey = () => {
+  if (!aiApiKey.value.trim()) return message.error('Vui lòng dán key Gemini trước')
+  setGeminiApiKey(aiApiKey.value)
+  message.success('Đã lưu key Gemini')
+}
+
+const generateAiImage = () => {
+  if (!aiPrompt.value.trim()) return message.error('Vui lòng nhập mô tả ảnh')
+  if (!getGeminiApiKey()) return message.error('Chưa nhập key Gemini — dán key ở mục Key Gemini rồi bấm Lưu')
+
+  aiGenerating.value = true
+  api.generateImage({
+    prompt: aiPrompt.value.trim(),
+    model: aiModel.value,
+    aspectRatio: aiAspect.value,
+  }).then((src) => {
+    aiImage.value = src
+    aiGenerating.value = false
+  }).catch((err) => {
+    aiGenerating.value = false
+    message.error(getErrorMessage(err))
+  })
+}
+
+// Ảnh AI chèn to hơn ảnh tìm được (tối đa 1/2 slide) vì thường là ảnh
+// chính của slide; createImageElement tự căn giữa và giữ tỉ lệ.
+const insertAiImage = () => {
+  if (!aiImage.value) return
+  createImageElement(aiImage.value, 1 / 2)
+}
 const orientationOptions: {
   key: Orientation
   label: string
@@ -205,6 +296,94 @@ const loadMore = () => {
 .tools {
   flex-shrink: 0;
   margin-bottom: 10px;
+}
+.tabs {
+  flex-shrink: 0;
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+  .tab {
+    flex: 1;
+    text-align: center;
+    padding: 7px 0;
+    font-size: 13px;
+    color: #666;
+    background: #f5f5f5;
+    border-radius: $borderRadius;
+    cursor: pointer;
+    &.active {
+      color: #fff;
+      background: $themeColor;
+    }
+  }
+}
+.ai-tab {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ai-row {
+  display: flex;
+  gap: 10px;
+  .ai-field {
+    flex: 1;
+    .ai-label {
+      font-size: 12px;
+      color: #999;
+      margin-bottom: 4px;
+    }
+  }
+}
+.api-key {
+  background: #f9f9f9;
+  border-radius: $borderRadius;
+  padding: 10px;
+  .api-key-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    .label {
+      flex-shrink: 0;
+      font-size: 13px;
+    }
+    .key-input {
+      flex: 1;
+    }
+  }
+  .hint {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #999;
+    a {
+      color: $themeColor;
+    }
+  }
+}
+.gen-btn {
+  width: 100%;
+}
+.ai-preview {
+  img {
+    width: 100%;
+    border-radius: $borderRadius;
+    display: block;
+  }
+  .ai-loading {
+    padding: 24px 0;
+    text-align: center;
+    color: #999;
+    font-size: 13px;
+  }
+  .ai-preview-btns {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    button {
+      flex: 1;
+    }
+  }
 }
 .popover-menu-item {
   &.active {

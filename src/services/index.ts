@@ -8,6 +8,8 @@ export const SERVER_URL = (import.meta.env.MODE === 'development') ? '/api' : 'h
 // Key do user tự nhập trong hộp thoại AIPPT, chỉ lưu ở localStorage của trình duyệt.
 export const GEMINI_API_KEY_STORAGE_KEY = 'pptist_gemini_api_key'
 export const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite'
+export const GEMINI_IMAGE_MODEL = 'gemini-2.5-flash-image'
+export const GEMINI_IMAGE_PRO_MODEL = 'gemini-3-pro-image'
 
 export const getGeminiApiKey = (): string => {
   try {
@@ -85,6 +87,68 @@ const geminiGenerateText = async (
   const text = parts.map((p: any) => p.text || '').join('')
   if (!text.trim()) throw new Error('Gemini không trả về nội dung, vui lòng thử lại')
   return text
+}
+
+// Lỗi thường gặp khi tạo ảnh: dịch sang tiếng Việt dễ hiểu, ưu tiên
+// thông điệp của API khi có.
+const mapGeminiImageError = (status: number, msg: string): string => {
+  if (status === 429) return 'Đã hết lượt tạo ảnh miễn phí (quota) — thử lại sau'
+  if (status === 401 || status === 403) return 'Key Gemini không đúng hoặc hết quyền — kiểm tra lại key'
+  if (status === 404) return 'Mô hình tạo ảnh không khả dụng với key này'
+  if (status === 400) return 'Yêu cầu tạo ảnh không hợp lệ — thử mô tả khác'
+  return msg || `Gemini API lỗi HTTP ${status}`
+}
+
+// Tạo ảnh bằng Gemini image model (Nano Banana): trả về data URL của ảnh.
+// Model ảnh bắt buộc phải có responseModalities gồm IMAGE, nếu không API
+// chỉ trả về text.
+const geminiGenerateImage = async (
+  prompt: string,
+  apiKey: string,
+  model: string,
+  aspectRatio?: string,
+): Promise<string> => {
+  // Timeout 120s: tạo ảnh chậm hơn tạo text, tránh request treo khiến
+  // màn hình quay mãi không báo lỗi.
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 120000)
+  let res: Response
+  try {
+    res = await fetch(`${GEMINI_API_BASE}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseModalities: ['TEXT', 'IMAGE'],
+          ...(aspectRatio ? { imageConfig: { aspectRatio } } : {}),
+        },
+      }),
+      signal: controller.signal,
+    })
+  }
+  catch (err: any) {
+    if (err?.name === 'AbortError') throw new Error('Gemini tạo ảnh quá lâu (hơn 120 giây), vui lòng thử lại')
+    throw err
+  }
+  finally {
+    clearTimeout(timer)
+  }
+
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    const msg = data?.error?.message || ''
+    throw new Error(mapGeminiImageError(res.status, msg))
+  }
+
+  const parts = data?.candidates?.[0]?.content?.parts || []
+  const imgPart = parts.find((p: any) => p.inlineData && p.inlineData.data)
+  if (imgPart) {
+    return `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`
+  }
+  const text = parts.map((p: any) => p.text || '').join('').trim()
+  if (text) throw new Error(`Gemini không tạo được ảnh: ${text.slice(0, 200)}`)
+  throw new Error('Gemini không trả về ảnh, vui lòng thử lại với mô tả khác')
 }
 
 // Bọc một đoạn text thành Response có body là ReadableStream,
@@ -182,6 +246,12 @@ interface AIPPTPayload {
 interface AIWritingPayload {
   content: string
   command: string
+}
+
+interface GenerateImagePayload {
+  prompt: string
+  model: string
+  aspectRatio?: string
 }
 
 export default {
@@ -304,5 +374,16 @@ export default {
     const instruction = AI_WRITING_COMMANDS[command] || 'Viết lại đoạn văn sau cho hay hơn, giữ nguyên ý chính.'
     const prompt = `${instruction}\n\nĐoạn văn:\n${content}\n\nChỉ trả về đoạn văn đã viết lại, không thêm lời giải thích, tiêu đề hay dấu ngoặc. Viết bằng cùng ngôn ngữ với đoạn gốc.`
     return geminiGenerateText(prompt, apiKey, GEMINI_DEFAULT_MODEL).then(textToStreamResponse)
+  },
+
+  // Tạo ảnh AI bằng Gemini (Nano Banana): trả về data URL để chèn vào slide.
+  generateImage({
+    prompt,
+    model,
+    aspectRatio,
+  }: GenerateImagePayload): Promise<string> {
+    const apiKey = requireApiKey()
+    if (!prompt || !prompt.trim()) return Promise.reject(new Error('Vui lòng nhập mô tả ảnh'))
+    return geminiGenerateImage(prompt.trim(), apiKey, model, aspectRatio)
   },
 }
