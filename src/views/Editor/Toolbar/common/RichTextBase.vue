@@ -18,9 +18,10 @@
         class="size-select"
         :value="richTextAttrs.fontsize"
         search
-        searchLabel="Tìm cỡ chữ"
+        searchLabel="Nhập cỡ chữ, vd 19"
         autofocus
-        @update:value="value => emitRichTextCommand('fontsize', value as string)"
+        allow-custom
+        @update:value="value => handleFontSizeChange(value)"
         :options="fontSizeOptions.map(item => ({
           label: item, value: item
         }))"
@@ -300,6 +301,20 @@ const fontSizeOptions = [
 
 const emitRichTextCommand = (command: string, value?: string) => {
   emitter.emit(EmitterEvents.RICH_TEXT_COMMAND, { action: { command, value } })
+}
+
+// Chuẩn hóa cỡ chữ nhập tay: "19" hay "19px" đều thành "19px"; sai/trống/
+// <=0 thì trả null để giữ cỡ hiện tại, không crash, không set 0.
+// Giới hạn 1–1000px (user muốn nhập số nào cũng được nên không khóa ở 120).
+const normalizeFontSize = (raw: string | number): string | null => {
+  const num = typeof raw === 'number' ? raw : parseFloat(String(raw).replace(/px/gi, '').trim())
+  if (!Number.isFinite(num) || num <= 0) return null
+  return Math.min(Math.max(Math.round(num), 1), 1000) + 'px'
+}
+const handleFontSizeChange = (value: string | number) => {
+  const size = normalizeFontSize(value)
+  if (!size || size === richTextAttrs.value.fontsize) return
+  emitRichTextCommand('fontsize', size)
 }
 
 const bulletListPanelVisible = ref(false)

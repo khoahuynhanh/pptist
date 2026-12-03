@@ -22,7 +22,7 @@
   >
     <template #content>
       <template v-if="search">
-        <Input ref="searchInputRef" simple :placeholder="searchLabel" v-model:value="searchKey" :style="{ width: width + 2 + 'px' }" />
+        <Input ref="searchInputRef" simple :placeholder="searchLabel" v-model:value="searchKey" :style="{ width: width + 2 + 'px' }" @enter="() => handleCustomCommit(true)" @blur="() => handleCustomCommit(false)" />
         <Divider :margin="0" />
       </template>
       <div class="options" ref="optionsRef" :style="{ width: width + 2 + 'px' }">
@@ -68,12 +68,14 @@ const props = withDefaults(defineProps<{
   defaultLabel?: string
   search?: boolean
   searchLabel?: string
+  allowCustom?: boolean
 }>(), {
   disabled: false,
   autofocus: false,
   defaultLabel: '',
   search: false,
   searchLabel: 'Tìm kiếm',
+  allowCustom: false,
 })
 
 const emit = defineEmits<{
@@ -134,6 +136,16 @@ const handleSelect = (option: SelectOption) => {
 
   emit('update:value', option.value)
   popoverVisible.value = false
+}
+
+// Nhập giá trị tùy ý (vd cỡ chữ 19px): Enter thì nhận + đóng popover,
+// blur thì nhận nhưng không tự đóng để không chặn click chọn option trong list
+const handleCustomCommit = (close: boolean) => {
+  if (!props.allowCustom) return
+  const text = searchKey.value.trim()
+  if (!text) return
+  emit('update:value', text)
+  if (close) popoverVisible.value = false
 }
 </script>
 
