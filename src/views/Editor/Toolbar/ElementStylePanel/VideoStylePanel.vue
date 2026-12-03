@@ -36,7 +36,7 @@ import type { Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { PPTVideoElement } from '@/types/slides'
-import { getImageDataURL } from '@/utils/image'
+import { compressImageFile } from '@/utils/imageCompress'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 import FileInput from '@/components/FileInput.vue'
@@ -57,11 +57,13 @@ const updateVideo = (props: Partial<PPTVideoElement>) => {
   addHistorySnapshot()
 }
 
-// 设置视频预览封面
+// 设置视频预览封面（nén ảnh poster trước khi gán）
 const setVideoPoster = (files: FileList) => {
   const imageFile = files[0]
   if (!imageFile) return
-  getImageDataURL(imageFile).then(dataURL => updateVideo({ poster: dataURL }))
+  compressImageFile(imageFile).then(({ dataUrl }) => {
+    if (dataUrl) updateVideo({ poster: dataUrl })
+  })
 }
 
 // 获取视频首帧作为预览封面

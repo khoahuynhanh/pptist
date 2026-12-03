@@ -43,7 +43,7 @@
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
       </div>
-      <div class="insert-handler-item group-btn" :class="{ 'active': creatingCustomShape || creatingElement?.type === 'shape' }" v-tooltip="'Chèn hình khối'" :offset="10">
+      <div class="insert-handler-item group-btn" :class="{ 'active': creatingCustomShape || creatingElement?.type === 'shape' }" v-tooltip="'Chèn hình'" :offset="10">
         <Popover trigger="click" style="height: 100%;" v-model:value="shapePoolVisible" :offset="10">
           <template #content>
             <ShapePool @select="shape => drawShape(shape)" />
@@ -172,7 +172,7 @@
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore, useSnapshotStore } from '@/store'
-import { getImageDataURL } from '@/utils/image'
+import { compressImageFile } from '@/utils/imageCompress'
 import type { ShapePoolItem } from '@/configs/shapes'
 import type { LinePoolItem } from '@/configs/lines'
 import type { PPTShapeElement } from '@/types/slides'
@@ -229,7 +229,10 @@ const {
 const insertImageElement = (files: FileList) => {
   const imageFile = files[0]
   if (!imageFile) return
-  getImageDataURL(imageFile).then(dataURL => createImageElement(dataURL))
+  // Chèn ảnh từ PC: nén trước khi tạo element (nén lỗi thì giữ gốc, không chặn chèn).
+  compressImageFile(imageFile).then(({ dataUrl }) => {
+    if (dataUrl) createImageElement(dataUrl)
+  })
 }
 
 const shapePoolVisible = ref(false)
@@ -384,12 +387,11 @@ const openImageLibPanel = () => {
     cursor: pointer;
 
     &:not(.group-btn):hover {
-      background-color: rgba(37, 99, 235, .08);
+      background-color: #f1f1f1;
     }
 
     &.active {
-      background-color: $primarySoft;
-      color: $themeColor;
+      background-color: #f1f1f1;
     }
 
     .icon {
@@ -401,7 +403,7 @@ const openImageLibPanel = () => {
       padding: 0;
 
       &:hover {
-        background-color: rgba(37, 99, 235, .08);
+        background-color: #f3f3f3;
       }
 
       .group-btn-main {
@@ -412,7 +414,7 @@ const openImageLibPanel = () => {
         padding: 0 5px;
 
         &:hover {
-          background-color: rgba(37, 99, 235, .12);
+          background-color: #e9e9e9;
         }
       }
 
@@ -425,7 +427,7 @@ const openImageLibPanel = () => {
         padding: 0 1px;
   
         &:hover {
-          background-color: rgba(37, 99, 235, .12);
+          background-color: #e9e9e9;
         }
       }
     }
@@ -450,12 +452,9 @@ const openImageLibPanel = () => {
   .handler-item {
     padding: 0 8px;
 
-    &.active {
-      background-color: $primarySoft;
-      color: $themeColor;
-    }
+    &.active,
     &:not(.disable):hover {
-      background-color: rgba(37, 99, 235, .08);
+      background-color: #f1f1f1;
     }
   }
 }

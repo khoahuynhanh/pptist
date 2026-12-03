@@ -32,6 +32,7 @@
 // @ts-ignore — jszip/dist/jszip.min.js không có type declaration riêng.
 import JSZip from 'jszip/dist/jszip.min.js'
 import type { Element, Image as PptxImage } from 'pptxtojson'
+import { compressImageDataUrl } from '@/utils/imageCompress'
 
 export interface SvgRecoveryWarning {
   slideIndex: number
@@ -257,7 +258,17 @@ export const rasterizeSvgDataUrl = async (
         }
         img.src = url
       })
-      return png.startsWith('data:image/png') ? png : svgDataUrl
+      // Rasterize xong cho qua nén kiểu Facebook (cùng util đường nhập PPTX):
+      // logo nhỏ rơi vào đường nhanh "nhỏ sẵn → giữ nguyên", SVG render lớn
+      // có alpha thì giữ PNG chỉ thu kích thước. Lỗi nén thì giữ PNG vừa
+      // rasterize, không vỡ luồng khôi phục.
+      if (!png.startsWith('data:image/png')) return svgDataUrl
+      try {
+        return (await compressImageDataUrl(png)).dataUrl
+      }
+      catch {
+        return png
+      }
     }
     finally {
       URL.revokeObjectURL(url)

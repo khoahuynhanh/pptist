@@ -2,7 +2,8 @@ import { storeToRefs } from 'pinia'
 import { useKeyboardStore } from '@/store'
 import { pasteCustomClipboardString } from '@/utils/clipboard'
 import { parseText2Paragraphs } from '@/utils/textParser'
-import { getImageDataURL, isSVGString, svg2File } from '@/utils/image'
+import { isSVGString, svg2File } from '@/utils/image'
+import { compressImageFile, compressImageUrl } from '@/utils/imageCompress'
 import { isValidURL } from '@/utils/common'
 import useCreateElement from '@/hooks/useCreateElement'
 import useAddSlidesOrElements from '@/hooks/useAddSlidesOrElements'
@@ -70,9 +71,9 @@ export default () => {
         createTextElementFromClipboard(string)
       }
       else {
-        // 尝试检查是否为图片地址链接
+        // Dán link ảnh (Pexels/PPTist): tải về nén rồi chèn; lỗi thì chèn thẳng URL gốc.
         if (isValidImgURL(clipboardData)) {
-          createImageElement(clipboardData)
+          compressImageUrl(clipboardData).then(({ dataUrl }) => createImageElement(dataUrl))
         }
         // 尝试检查是否为超链接
         else if (isValidURL(clipboardData)) {
@@ -81,7 +82,10 @@ export default () => {
         // 尝试检查是否为SVG代码
         else if (isSVGString(clipboardData)) {
           const file = svg2File(clipboardData)
-          getImageDataURL(file).then(dataURL => createImageElement(dataURL))
+          // SVG qua compress vẫn trả nguyên gốc (không đổi format).
+          compressImageFile(file).then(({ dataUrl }) => {
+            if (dataUrl) createImageElement(dataUrl)
+          })
         }
         // 普通文字
         else {

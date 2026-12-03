@@ -41,10 +41,45 @@ export const getImageDataURL = (file: File): Promise<string> => {
   return new Promise(resolve => {
     const reader = new FileReader()
     reader.addEventListener('load', () => {
-      resolve(reader.result as string)
+      const dataURL = reader.result as string
+      // Nén tự động kiểu Facebook ngay lúc up ảnh (xem compressImageDataURL
+      // bên dưới): lỗi nén thì giữ ảnh gốc, không chặn việc chèn ảnh.
+      compressImageDataURL(dataURL).then(resolve, () => resolve(dataURL))
     })
     reader.readAsDataURL(file)
   })
+}
+
+// Nén ảnh tự động kiểu Facebook — chốt với user 2026-12-03:
+// ảnh vừa up/nhập vào là tự thu nhỏ + nén nhẹ, không cần bấm gì thêm.
+// PPT chỉ cần xem trên màn hình (không in khổ lớn) nên nén mạnh tay được
+// mà vẫn giữ hình nét, không vỡ: cạnh dài nhất 1920px, JPEG chất lượng 0.8,
+// in thường khổ A4 vẫn đẹp; file gốc vẫn còn trên máy/Drive nên cần in nét
+// thì nhập lại từ file gốc là được. Ảnh có kênh alpha (logo, icon trong
+// suốt) thì giữ PNG để không mất nền trong suốt; SVG/GIF giữ nguyên.
+// Logic nén nằm ở @/utils/imageCompress (1 util duy nhất cho mọi đường ảnh
+// vào app: chèn tay + nhập PPTX); hàm compressImageDataURL dưới chỉ là cầu
+// nối giữ tương thích cho getImageDataURL (dùng ở removeBackground).
+import { compressImageDataUrl, IMAGE_COMPRESS_DEFAULTS } from './imageCompress'
+
+export const MAX_IMAGE_DIMENSION = IMAGE_COMPRESS_DEFAULTS.maxEdge
+export const IMAGE_JPEG_QUALITY = IMAGE_COMPRESS_DEFAULTS.jpegQuality
+
+/**
+ * Nén một ảnh dataURL (cầu nối tương thích — logic thật ở imageCompress).
+ * Ảnh nhỏ/SVG/GIF giữ nguyên; nén xong mà nặng hơn bản gốc thì giữ bản gốc;
+ * mọi lỗi đều trả về ảnh gốc, không bao giờ làm mất ảnh.
+ * @param dataURL Ảnh dạng dataURL
+ */
+export const compressImageDataURL = async (dataURL: string): Promise<string> => {
+  try {
+    if (!dataURL.startsWith('data:image/')) return dataURL
+    const { dataUrl } = await compressImageDataUrl(dataURL)
+    return dataUrl
+  }
+  catch {
+    return dataURL
+  }
 }
 
 /**

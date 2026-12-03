@@ -1,5 +1,5 @@
 import { MIME_MAP } from '@/configs/mime'
-import { getImageDataURL } from '@/utils/image'
+import { compressImageFile } from '@/utils/imageCompress'
 import useCreateElement from './useCreateElement'
 import useImport from './useImport'
 
@@ -19,7 +19,10 @@ export default () => {
         if (item.type.indexOf('image') !== -1) {
           const imageFile = item.getAsFile()
           if (imageFile) {
-            getImageDataURL(imageFile).then(dataURL => createImageElement(dataURL))
+            // Dán ảnh: nén trước khi tạo element (nén lỗi thì giữ gốc, không chặn dán).
+            compressImageFile(imageFile).then(({ dataUrl }) => {
+              if (dataUrl) createImageElement(dataUrl)
+            })
             isFile = true
           }
         }

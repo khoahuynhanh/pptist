@@ -18,7 +18,7 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { ElementTypes, type PPTElement } from '@/types/slides'
+import { ElementTypes, type PPTElement, type PPTShapeElement } from '@/types/slides'
 import type { ContextmenuItem } from '@/components/Contextmenu/types'
 
 import useLockElement from '@/hooks/useLockElement'
@@ -29,6 +29,8 @@ import useAlignElementToCanvas from '@/hooks/useAlignElementToCanvas'
 import useCopyAndPasteElement from '@/hooks/useCopyAndPasteElement'
 import useSelectElement from '@/hooks/useSelectElement'
 import useShapeImage from '@/hooks/useShapeImage'
+import useDownloadImage from '@/hooks/useDownloadImage'
+import { useSlidesStore } from '@/store'
 
 import { ElementOrderCommands, ElementAlignCommands } from '@/types/edit'
 
@@ -73,6 +75,8 @@ const { lockElement, unlockElement } = useLockElement()
 const { copyElement, pasteElement, cutElement } = useCopyAndPasteElement()
 const { selectAllElements } = useSelectElement()
 const { insertImageIntoShape } = useShapeImage()
+const { downloadElementImage } = useDownloadImage()
+const slidesStore = useSlidesStore()
 
 const contextmenus = (): ContextmenuItem[] => {
   if (props.elementInfo.lock) {
@@ -81,6 +85,11 @@ const contextmenus = (): ContextmenuItem[] => {
       handler: () => unlockElement(props.elementInfo),
     }]
   }
+
+  // Chỉ hiện "Lưu hình về PC" khi chuột phải đúng vào ảnh rời,
+  // hoặc shape đang chứa ảnh (pattern); hộp chữ/shape không ảnh thì ẩn.
+  const hasDownloadableImage = props.elementInfo.type === ElementTypes.IMAGE ||
+    (props.elementInfo.type === ElementTypes.SHAPE && !!(props.elementInfo as PPTShapeElement).pattern)
 
   return [
     {
@@ -97,6 +106,11 @@ const contextmenus = (): ContextmenuItem[] => {
       text: 'Dán',
       subText: 'Ctrl + V',
       handler: pasteElement,
+    },
+    {
+      text: 'Lưu hình về PC',
+      hide: props.isMultiSelect || !hasDownloadableImage,
+      handler: () => downloadElementImage(props.elementInfo, slidesStore.slideIndex + 1),
     },
     {
       text: 'Chèn hình từ PC',

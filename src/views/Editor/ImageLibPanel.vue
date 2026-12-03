@@ -53,7 +53,7 @@
           <div class="img-item">
             <img :src="props.src">
             <div class="mask">
-              <Button type="primary" size="small" :disabled="insertedSrcs.has(props.src)" @click="insertImage(props.src)">{{ insertedSrcs.has(props.src) ? 'Đã chèn' : 'Chèn' }}</Button>
+              <Button type="primary" size="small" @click="insertImage(props.src)">Chèn</Button>
             </div>
           </div>
         </template>
@@ -67,6 +67,7 @@ import { onMounted, ref } from 'vue'
 import api from '@/services'
 import { useMainStore } from '@/store/main'
 import useCreateElement from '@/hooks/useCreateElement'
+import { compressImageUrl } from '@/utils/imageCompress'
 import message from '@/utils/message'
 import Button from '@/components/Button.vue'
 import MoveablePanel from '@/components/MoveablePanel.vue'
@@ -88,13 +89,11 @@ const mainStore = useMainStore()
 
 const { createImageElement } = useCreateElement()
 
-// Bấm "Chèn" là chèn ngay 1 bản; vô hiệu hoá nút sau lần chèn đầu để
-// bấm lặp không chèn thêm bản trùng.
-const insertedSrcs = ref(new Set<string>())
+// Chèn ảnh từ kho Wikimedia: props.src là thumburl 800px (ảnh gốc nhỏ hơn
+// 800px thì là url gốc) — tải về nén rồi chèn; fetch/nén lỗi thì chèn thẳng
+// URL gốc như cũ, không chặn user.
 const insertImage = (src: string) => {
-  if (insertedSrcs.value.has(src)) return
-  insertedSrcs.value.add(src)
-  createImageElement(src)
+  compressImageUrl(src).then(({ dataUrl }) => createImageElement(dataUrl))
 }
 
 const imgs = ref<ImageItem[]>([])

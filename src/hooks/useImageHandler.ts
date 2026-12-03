@@ -2,7 +2,8 @@ import { type Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { PPTImageElement } from '@/types/slides'
-import { getImageDataURL, getImageSize } from '@/utils/image'
+import { getImageSize } from '@/utils/image'
+import { compressImageFile } from '@/utils/imageCompress'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 export default () => {
@@ -20,7 +21,10 @@ export default () => {
     const imageElementId = handleElementId.value
     if (!imageFile || !imageElement || imageElement.type !== 'image' || !imageElementId) return
 
-    getImageDataURL(imageFile).then(dataURL => {
+    // Thay ảnh: nén ảnh mới trước khi gán (giữ nguyên logic tính lại w/h/left/top).
+    compressImageFile(imageFile).then(({ dataUrl }) => {
+      if (!dataUrl) return
+      const dataURL = dataUrl
       const originWidth = imageElement.width
       const originHeight = imageElement.height
       const originLeft = imageElement.left

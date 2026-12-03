@@ -16,6 +16,7 @@ import { loadGoogleFonts } from '@/utils/font'
 import { parseTableText, serializeTableText } from '@/utils/prosemirror/table'
 import { collectUsedFonts, estimateTextHeightPt, extractTextParagraphs, mapTableCellBorders } from '@/utils/pptxImport'
 import { recoverSvgOnlyImages } from '@/utils/pptxSvg'
+import { compressImageDataUrl } from '@/utils/imageCompress'
 import { parseMarkdown, buildSlidesFromMarkdown } from '@/utils/markdown'
 import mammoth from 'mammoth'
 import { parseWord, buildSlidesFromWord } from '@/utils/word'
@@ -958,6 +959,59 @@ export default () => {
       // và gộp vào đúng slide (xem src/utils/pptxSvg.ts). Ảnh SVG được
       // rasterize sang PNG ngay lúc nhập để hiển thị/xuất chắc chắn.
       const recoveredSvg = await recoverSvgOnlyImages(e.target!.result as ArrayBuffer, json.slides)
+
+      // Nén ảnh nhập từ PPTX kiểu Facebook (chốt 2026-12-03): file Nhap 9,8MB
+      // với 12 ảnh full-slide làm bài nặng, lag khi chuyển slide/lưu Drive.
+      // Dùng compressImageDataUrl từ @/utils/imageCompress (cạnh dài 1920px,
+      // JPEG q=0,8, ảnh nhỏ + nhẹ <1,5MB giữ nguyên) — KHÔNG dùng
+      // compressImageDataURL của @/utils/image (đường chèn ảnh tay, ngưỡng
+      // 300KB và giữ nguyên JPEG nặng ≤1920px, không khớp spec chốt).
+      // Thu gọn mọi ảnh raster trong json + logo SVG đã rasterize TRƯỚC khi
+      // dựng slide (nền slide, ảnh, ảnh toán, fill pattern, cả phần tử trong
+      // group/diagram); ảnh nhỏ giữ nguyên, lỗi nén thì giữ ảnh gốc.
+      const compressImportedImages = async () => {
+        const sources = new Set<string>()
+        const collect = (value: unknown) => {
+          if (!value || typeof value !== 'object') return
+          if (Array.isArray(value)) {
+            value.forEach(collect)
+            return
+          }
+          for (const [key, v] of Object.entries(value)) {
+            if ((key === 'base64' || key === 'picBase64') && typeof v === 'string' && v.startsWith('data:image/')) sources.add(v)
+            else collect(v)
+          }
+        }
+        collect(json.slides)
+        for (const list of recoveredSvg.bySlide.values()) collect(list)
+        if (!sources.size) return
+        const compressed = new Map<string, string>()
+        await Promise.all([...sources].map(async src => {
+          try {
+            compressed.set(src, (await compressImageDataUrl(src)).dataUrl)
+          }
+          catch {
+            // Nén lỗi thì giữ nguyên gốc ảnh đó, không dừng nhập.
+            compressed.set(src, src)
+          }
+        }))
+        const replace = (value: unknown) => {
+          if (!value || typeof value !== 'object') return
+          if (Array.isArray(value)) {
+            value.forEach(replace)
+            return
+          }
+          for (const [key, v] of Object.entries(value)) {
+            if ((key === 'base64' || key === 'picBase64') && typeof v === 'string' && compressed.has(v)) {
+              (value as Record<string, unknown>)[key] = compressed.get(v)
+            }
+            else replace(v)
+          }
+        }
+        replace(json.slides)
+        for (const list of recoveredSvg.bySlide.values()) replace(list)
+      }
+      await compressImportedImages()
 
       let ratio = 96 / 72
       const width = json.size.width

@@ -276,7 +276,7 @@ import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { GradientType, PPTShapeElement, Gradient, ShapeText, TextInset } from '@/types/slides'
 import { type ShapePoolItem, SHAPE_LIST, SHAPE_PATH_FORMULAS } from '@/configs/shapes'
-import { getImageDataURL } from '@/utils/image'
+import { compressImageFile } from '@/utils/imageCompress'
 import emitter, { EmitterEvents } from '@/utils/emitter'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useShapeFormatPainter from '@/hooks/useShapeFormatPainter'
@@ -401,13 +401,14 @@ const updateGradientColors = (color: string) => {
   updateGradient({ colors })
 }
 
-// 上传填充图片
+// 上传填充图片（nén trước khi gán làm pattern fill của shape）
 const uploadPattern = (files: FileList) => {
   const imageFile = files[0]
   if (!imageFile) return
-  getImageDataURL(imageFile).then(dataURL => {
-    pattern.value = dataURL
-    updateElement({ pattern: dataURL })
+  compressImageFile(imageFile).then(({ dataUrl }) => {
+    if (!dataUrl) return
+    pattern.value = dataUrl
+    updateElement({ pattern: dataUrl })
   })
 }
 

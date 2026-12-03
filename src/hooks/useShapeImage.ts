@@ -1,6 +1,6 @@
 import { useSlidesStore } from '@/store'
 import type { PPTShapeElement } from '@/types/slides'
-import { getImageDataURL } from '@/utils/image'
+import { compressImageFile } from '@/utils/imageCompress'
 import message from '@/utils/message'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
@@ -24,7 +24,9 @@ export default () => {
         message.error('Vui lòng chọn file ảnh')
         return
       }
-      getImageDataURL(file).then(dataURL => {
+      // Chèn hình vào shape: nén trước khi gán làm pattern (PNG alpha giữ PNG).
+      compressImageFile(file).then(({ dataUrl }) => {
+        const dataURL = dataUrl
         if (!dataURL.startsWith('data:image/')) {
           message.error('Không đọc được file ảnh, thử file khác')
           return

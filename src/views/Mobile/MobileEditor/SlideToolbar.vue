@@ -35,7 +35,7 @@ import { storeToRefs } from 'pinia'
 import { useSlidesStore } from '@/store'
 import useSlideHandler from '@/hooks/useSlideHandler'
 import useCreateElement from '@/hooks/useCreateElement'
-import { getImageDataURL } from '@/utils/image'
+import { compressImageFile } from '@/utils/imageCompress'
 import type { ShapePoolItem } from '@/configs/shapes'
 
 import MobileThumbnails from '../MobileThumbnails.vue'
@@ -63,7 +63,10 @@ const insertTextElement = () => {
 
 const insertImageElement = (files: FileList) => {
   if (!files || !files[0]) return
-  getImageDataURL(files[0]).then(dataURL => createImageElement(dataURL))
+  // Chèn ảnh từ PC (mobile): nén trước khi tạo element.
+  compressImageFile(files[0]).then(({ dataUrl }) => {
+    if (dataUrl) createImageElement(dataUrl)
+  })
 }
 
 const insertShapeElement = (type: 'square' | 'round') => {

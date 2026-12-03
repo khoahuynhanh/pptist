@@ -358,7 +358,7 @@ import { PRESET_THEMES } from '@/configs/theme'
 import { FONTS } from '@/configs/font'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useSlideTheme from '@/hooks/useSlideTheme'
-import { getImageDataURL } from '@/utils/image'
+import { compressImageFile } from '@/utils/imageCompress'
 import { toFixed } from '@/utils/common'
 
 import ThemeStylesExtract from './ThemeStylesExtract.vue'
@@ -531,11 +531,13 @@ const updateImageBackground = (props: Partial<SlideBackgroundImage>) => {
   updateBackground({ image: { ...background.value.image!, ...props } })
 }
 
-// 上传背景图片
+// 上传背景图片（nén trước khi gán làm nền slide）
 const uploadBackgroundImage = (files: FileList) => {
   const imageFile = files[0]
   if (!imageFile) return
-  getImageDataURL(imageFile).then(dataURL => updateImageBackground({ src: dataURL }))
+  compressImageFile(imageFile).then(({ dataUrl }) => {
+    if (dataUrl) updateImageBackground({ src: dataUrl })
+  })
 }
 
 // 应用当前页背景到全部页面
