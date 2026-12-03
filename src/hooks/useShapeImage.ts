@@ -2,6 +2,7 @@ import { storeToRefs } from 'pinia'
 import { useSlidesStore, useMainStore } from '@/store'
 import type { PPTShapeElement } from '@/types/slides'
 import { compressImageFile } from '@/utils/imageCompress'
+import { getPatternImageSize } from '@/utils/shapePatternCrop'
 import message from '@/utils/message'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
@@ -32,6 +33,15 @@ export default () => {
       slidesStore.updateElement({ id: shapeId, props })
     }
     addHistorySnapshot()
+    // Đo tỉ lệ ảnh phụ sau khi gán (không snapshot thêm — aspect chỉ là dữ
+    // liệu phụ để tính bù khi patternKeepSize bật, snapshot của lần gán
+    // ảnh đã có).
+    getPatternImageSize(dataUrl).then(size => {
+      if (!size) return
+      for (const shapeId of shapeIds) {
+        slidesStore.updateElement({ id: shapeId, props: { patternImageAspect: size.width / size.height } })
+      }
+    })
   }
 
   // Dán ảnh vào các shape đang chọn (nếu được): chỉ áp dụng khi đang chọn

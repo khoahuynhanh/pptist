@@ -6,6 +6,7 @@ import { OperateResizeHandlers, type AlignmentLineProps, type MultiSelectRange }
 import { MIN_SIZE } from '@/configs/element'
 import { SHAPE_PATH_FORMULAS } from '@/configs/shapes'
 import { type AlignLine, uniqAlignLines } from '@/utils/element'
+import { computeKeepSizePatternTransform } from '@/utils/shapePatternKeepSize'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 interface RotateElementData {
@@ -147,6 +148,36 @@ export default (
     const elOriginTop = element.top
     const elOriginWidth = element.width
     const elOriginHeight = element.height
+
+    // Giá trị pattern lúc bắt đầu kéo, để bù khi patternKeepSize bật:
+    // mọi lần mousemove đều tính lại TỪ ORIGIN (không cộng dồn, không trôi),
+    // giống cách left/top/width/height đã làm.
+    const originPattern = element.type === 'shape' && element.pattern
+      ? {
+          imageAspect: element.patternImageAspect,
+          patternScale: element.patternScale ?? 1,
+          patternOffsetX: element.patternOffsetX ?? 0,
+          patternOffsetY: element.patternOffsetY ?? 0,
+        }
+      : null
+
+    // Bù pattern khi patternKeepSize bật: hình giữ nguyên cỡ + vị trí trên
+    // canvas, shape chỉ cắt bớt phần thừa. Tính từ ORIGIN, không dùng giá
+    // trị pattern hiện tại (đã bị bù ở mousemove trước) để khỏi cộng dồn.
+    const getKeepSizePatternProps = (el: PPTElement, newLeft: number, newTop: number, newWidth: number, newHeight: number) => {
+      if (el.type !== 'shape' || !el.pattern || !el.patternKeepSize || !originPattern) return {}
+      return computeKeepSizePatternTransform(
+        {
+          ...originPattern,
+          left: elOriginLeft,
+          top: elOriginTop,
+          width: elOriginWidth,
+          height: elOriginHeight,
+          rotate: elRotate,
+        },
+        { left: newLeft, top: newTop, width: newWidth, height: newHeight },
+      )
+    }
 
     const originTableCellMinHeight = element.type === 'table' ? element.cellMinHeight : 0
     const originTableRowHeights = element.type === 'table' ? element.rowHeights : undefined
@@ -497,6 +528,7 @@ export default (
             ...el, left, top, width, height,
             viewBox: [width, height],
             path,
+            ...getKeepSizePatternProps(el, left, top, width, height),
           }
         }
         if (el.type === 'table') {
@@ -522,7 +554,7 @@ export default (
             cellMinHeight: cellMinHeight < 36 ? 36 : cellMinHeight,
           }
         }
-        return { ...el, left, top, width, height }
+        return { ...el, left, top, width, height, ...getKeepSizePatternProps(el, left, top, width, height) }
       })
     }
 
@@ -636,12 +668,36 @@ export default (
       elementList.value = elementList.value.map(el => {
         if ((el.type === 'image' || el.type === 'shape') && activeElementIdList.value.includes(el.id)) {
           const originElement = originElementList.find(originEl => originEl.id === el.id) as PPTImageElement | PPTShapeElement
+          const newWidth = originElement.width * widthScale
+          const newHeight = originElement.height * heightScale
+          const newLeft = currentMinX + (originElement.left - minX) * widthScale
+          const newTop = currentMinY + (originElement.top - minY) * heightScale
+          // Shape bật patternKeepSize: bù pattern từ ORIGIN (không cộng dồn),
+          // hình giữ nguyên cỡ + vị trí trên canvas như khi resize đơn.
+          let keepSizeProps = {}
+          if (originElement.type === 'shape' && originElement.pattern && originElement.patternKeepSize) {
+            keepSizeProps = computeKeepSizePatternTransform(
+              {
+                imageAspect: originElement.patternImageAspect,
+                patternScale: originElement.patternScale ?? 1,
+                patternOffsetX: originElement.patternOffsetX ?? 0,
+                patternOffsetY: originElement.patternOffsetY ?? 0,
+                left: originElement.left,
+                top: originElement.top,
+                width: originElement.width,
+                height: originElement.height,
+                rotate: originElement.rotate ?? 0,
+              },
+              { left: newLeft, top: newTop, width: newWidth, height: newHeight },
+            )
+          }
           return {
             ...el,
-            width: originElement.width * widthScale,
-            height: originElement.height * heightScale,
-            left: currentMinX + (originElement.left - minX) * widthScale,
-            top: currentMinY + (originElement.top - minY) * heightScale,
+            width: newWidth,
+            height: newHeight,
+            left: newLeft,
+            top: newTop,
+            ...keepSizeProps,
           }
         }
         return el

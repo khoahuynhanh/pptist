@@ -408,6 +408,11 @@ export interface PPTShapeElement extends PPTBaseElement {
   patternOffsetY?: number
   // Độ phóng của hình trong shape (1 = vừa khít)
   patternScale?: number
+  // Giữ nguyên cỡ hình khi đổi cỡ shape: bật thì kéo co/giãn shape chỉ cắt
+  // bớt phần hình thừa, hình giữ nguyên kích thước tuyệt đối và vị trí trên slide
+  patternKeepSize?: boolean
+  // Tỉ lệ iw/ih của ảnh pattern, chỉ để tính bù khi patternKeepSize bật (không hiện UI)
+  patternImageAspect?: number
   outline?: PPTElementOutline
   opacity?: number
   flipH?: boolean

@@ -137,6 +137,13 @@
           @update:value="value => updatePatternScale(value as number)"
         />
       </div>
+      <div class="row">
+        <CheckboxButton
+          style="flex: 1;"
+          :checked="patternKeepSize"
+          @click="updatePatternKeepSize(!patternKeepSize)"
+        >Giữ nguyên cỡ hình khi đổi cỡ shape</CheckboxButton>
+      </div>
     </template>
 
     <ElementFlip />
@@ -277,6 +284,7 @@ import { useMainStore, useSlidesStore } from '@/store'
 import type { GradientType, PPTShapeElement, Gradient, ShapeText, TextInset } from '@/types/slides'
 import { type ShapePoolItem, SHAPE_LIST, SHAPE_PATH_FORMULAS } from '@/configs/shapes'
 import { compressImageFile } from '@/utils/imageCompress'
+import { getPatternImageSize } from '@/utils/shapePatternCrop'
 import emitter, { EmitterEvents } from '@/utils/emitter'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useShapeFormatPainter from '@/hooks/useShapeFormatPainter'
@@ -312,6 +320,8 @@ const pattern = ref<string>('')
 const patternOffsetX = ref(0)
 const patternOffsetY = ref(0)
 const patternScale = ref(1)
+// Giữ nguyên cỡ hình khi đổi cỡ shape (mặc định tắt: hành vi cũ, hình co theo shape)
+const patternKeepSize = ref(false)
 // Độ lệch tối đa cho phép: hình phóng scale lần thì tâm chỉ dịch được tối đa (scale - 1) / 2
 const maxPan = computed(() => (patternScale.value - 1) / 2)
 const gradient = ref<Gradient>({
@@ -346,6 +356,7 @@ watch(handleElement, () => {
   patternOffsetX.value = handleElement.value.patternOffsetX ?? 0
   patternOffsetY.value = handleElement.value.patternOffsetY ?? 0
   patternScale.value = handleElement.value.patternScale ?? 1
+  patternKeepSize.value = handleElement.value.patternKeepSize ?? false
   fillType.value = (handleElement.value.pattern !== undefined) ? 'pattern' : (handleElement.value.gradient ? 'gradient' : 'fill')
   textAlign.value = handleElement.value?.text?.align || 'middle'
   lineHeight.value = handleElement.value?.text?.lineHeight || 1.5
@@ -409,6 +420,15 @@ const uploadPattern = (files: FileList) => {
     if (!dataUrl) return
     pattern.value = dataUrl
     updateElement({ pattern: dataUrl })
+    // Đo tỉ lệ ảnh phụ sau khi gán (không snapshot thêm — aspect chỉ là
+    // dữ liệu phụ để tính bù khi patternKeepSize bật, snapshot của lần
+    // gán ảnh đã có). Chỉ lưu khi pattern vẫn là ảnh vừa gán.
+    getPatternImageSize(dataUrl).then(size => {
+      if (!size) return
+      const el = handleElement.value
+      if (!el || el.type !== 'shape' || el.pattern !== dataUrl) return
+      slidesStore.updateElement({ id: handleElementId.value, props: { patternImageAspect: size.width / size.height } })
+    })
   })
 }
 
@@ -432,6 +452,25 @@ const updatePatternScale = (value: number) => {
 }
 const resetPatternTransform = () => {
   updateElement({ patternOffsetX: 0, patternOffsetY: 0, patternScale: 1 })
+}
+
+// Bật/tắt "Giữ nguyên cỡ hình khi đổi cỡ shape" (lưu theo từng shape, vào
+// lịch sử hoàn tác + tự lưu như các thuộc tính pattern khác). Bật mà shape
+// chưa có aspect thì đo ngay rồi lưu aspect + cờ trong cùng 1 lần cập nhật.
+// Tắt chỉ lưu cờ false. resetPatternTransform không đụng tới cờ này.
+const updatePatternKeepSize = async (value: boolean) => {
+  const el = handleShapeElement.value
+  if (value && !el.patternImageAspect && el.pattern) {
+    const size = await getPatternImageSize(el.pattern)
+    if (size) {
+      patternKeepSize.value = true
+      updateElement({ patternKeepSize: true, patternImageAspect: size.width / size.height })
+      return
+    }
+    // Đo lỗi / pattern rỗng: vẫn cho bật, lúc resize dùng fallback tỉ lệ shape.
+  }
+  patternKeepSize.value = value
+  updateElement({ patternKeepSize: value })
 }
 
 // 设置填充色
