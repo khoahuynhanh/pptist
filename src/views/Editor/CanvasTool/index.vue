@@ -384,11 +384,12 @@ const openImageLibPanel = () => {
     cursor: pointer;
 
     &:not(.group-btn):hover {
-      background-color: #f1f1f1;
+      background-color: rgba(37, 99, 235, .08);
     }
 
     &.active {
-      background-color: #f1f1f1;
+      background-color: $primarySoft;
+      color: $themeColor;
     }
 
     .icon {
@@ -400,7 +401,7 @@ const openImageLibPanel = () => {
       padding: 0;
 
       &:hover {
-        background-color: #f3f3f3;
+        background-color: rgba(37, 99, 235, .08);
       }
 
       .group-btn-main {
@@ -411,7 +412,7 @@ const openImageLibPanel = () => {
         padding: 0 5px;
 
         &:hover {
-          background-color: #e9e9e9;
+          background-color: rgba(37, 99, 235, .12);
         }
       }
 
@@ -424,7 +425,7 @@ const openImageLibPanel = () => {
         padding: 0 1px;
   
         &:hover {
-          background-color: #e9e9e9;
+          background-color: rgba(37, 99, 235, .12);
         }
       }
     }
@@ -449,9 +450,12 @@ const openImageLibPanel = () => {
   .handler-item {
     padding: 0 8px;
 
-    &.active,
+    &.active {
+      background-color: $primarySoft;
+      color: $themeColor;
+    }
     &:not(.disable):hover {
-      background-color: #f1f1f1;
+      background-color: rgba(37, 99, 235, .08);
     }
   }
 }

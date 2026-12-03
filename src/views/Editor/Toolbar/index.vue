@@ -90,7 +90,7 @@ const currentPanelComponent = computed(() => {
   flex-direction: column;
 }
 .content {
-  padding: 12px;
+  padding: 16px;
   font-size: 13px;
 
   @include overflow-overlay();

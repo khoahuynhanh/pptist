@@ -87,7 +87,7 @@ const emit = defineEmits<{
 
   &.card {
     height: 40px;
-    font-size: 12px;
+    font-size: 13px;
     flex-shrink: 0;
 
     .tab {
@@ -100,8 +100,10 @@ const emit = defineEmits<{
       cursor: pointer;
 
       &.active {
-        background-color: transparent;
+        background-color: $primarySoft;
         border-bottom-color: transparent;
+        color: $themeColor;
+        font-weight: 700;
       }
 
       & + .tab {

@@ -423,7 +423,7 @@ provide(injectKeySlideScale, canvasScale)
   height: 100%;
   user-select: none;
   overflow: hidden;
-  background-color: $lightGray;
+  background-color: $canvasBg;
   position: relative;
 }
 .drag-mask {
@@ -432,7 +432,7 @@ provide(injectKeySlideScale, canvasScale)
 }
 .viewport-wrapper {
   position: absolute;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.01), 0 0 12px 0 rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .08), 0 8px 24px rgba(15, 23, 42, .12);
 }
 .viewport {
   position: absolute;

@@ -151,10 +151,10 @@ usePasteEvent()
   height: 100%;
 }
 .layout-header {
-  height: 40px;
+  height: 48px;
 }
 .layout-content {
-  height: calc(100% - 40px);
+  height: calc(100% - 48px);
   display: flex;
 }
 .layout-content-left {
@@ -176,10 +176,10 @@ usePasteEvent()
   align-items: center;
   gap: 8px;
   padding: 0 12px;
-  background-color: #fff8e6;
-  border-bottom: 1px solid #f0d9a0;
+  background-color: $primarySoft;
+  border-bottom: 1px solid $primarySoftBorder;
   font-size: 13px;
-  color: #8a6d1b;
+  color: #1E40AF;
   user-select: none;
 
   .master-banner-text {

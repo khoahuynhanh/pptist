@@ -322,7 +322,7 @@ const confirmNewDeck = async () => {
   border-bottom: 1px solid $borderColor;
   display: flex;
   justify-content: space-between;
-  padding: 0 5px;
+  padding: 0 12px;
 }
 .left, .right {
   display: flex;
@@ -349,14 +349,18 @@ const confirmNewDeck = async () => {
     font-size: 17px;
   }
   .ai {
-    background: linear-gradient(270deg, #d897fd, #33bcfc);
+    background: linear-gradient(270deg, #2563EB, #38BDF8);
     background-clip: text;
     color: transparent;
     font-weight: 700;
   }
 
   &:hover {
-    background-color: #f1f1f1;
+    background-color: rgba(37, 99, 235, .08);
+
+    .icon {
+      color: $themeColor;
+    }
   }
 }
 .popover-menu-item {
@@ -370,7 +374,7 @@ const confirmNewDeck = async () => {
 }
 .statement {
   font-size: 12px;
-  color: #999;
+  color: $textColorSecondary;
   padding: 8px 10px;
   font-style: italic;
 }
@@ -399,14 +403,14 @@ const confirmNewDeck = async () => {
     font-size: 16px;
 
     span {
-      background: linear-gradient(270deg, #d897fd, #33bcfc);
+      background: linear-gradient(270deg, #2563EB, #38BDF8);
       background-clip: text;
       color: transparent;
     }
   }
   .aippt-subtitle {
     font-size: 12px;
-    color: #777;
+    color: $textColorSecondary;
     margin-top: 5px;
   }
 }
@@ -416,7 +420,7 @@ const confirmNewDeck = async () => {
 
   .import-label {
     font-size: 12px;
-    color: #999;
+    color: $textColorSecondary;
     margin-bottom: 6px;
   }
   .import-grid {
@@ -437,7 +441,7 @@ const confirmNewDeck = async () => {
     cursor: pointer;
   
     &:hover {
-      background-color: #f1f1f1;
+      background-color: rgba(37, 99, 235, .08);
     }
     &.import-block--disabled {
       opacity: 0.4;
@@ -454,7 +458,7 @@ const confirmNewDeck = async () => {
     }
     .sub-label {
       font-size: 10px;
-      color: #999;
+      color: $textColorLight;
     }
   }
 }
@@ -467,7 +471,7 @@ const confirmNewDeck = async () => {
   border-radius: $borderRadius;
 
   &:hover {
-    background-color: #f1f1f1;
+    background-color: rgba(37, 99, 235, .08);
   }
 
   .menu-item {
@@ -507,7 +511,7 @@ const confirmNewDeck = async () => {
     @include ellipsis-oneline();
 
     &:hover {
-      background-color: #f1f1f1;
+      background-color: rgba(37, 99, 235, .08);
     }
   }
 }
@@ -517,7 +521,7 @@ const confirmNewDeck = async () => {
 }
 .save-status {
   font-size: 12px;
-  color: #999;
+  color: $textColorSecondary;
   margin-left: 8px;
   line-height: 30px;
   white-space: nowrap;
@@ -530,7 +534,7 @@ const confirmNewDeck = async () => {
   }
   .new-deck-text {
     font-size: 13px;
-    color: #666;
+    color: $textColorSecondary;
     line-height: 1.6;
     margin-bottom: 16px;
   }

@@ -1,8 +1,14 @@
-$themeColor: #d14424;
-$themeHoverColor: lighten($themeColor, 8%);
-$textColor: #41464b;
-$borderColor: #e5e7eb;
-$lightGray: #f9f9f9;
+$themeColor: #2563EB;
+$themeHoverColor: #1D4ED8;
+$primarySoft: #EFF6FF;
+$primarySoftBorder: #BFDBFE;
+$primaryFocus: #93C5FD;
+$textColor: #0F172A;
+$textColorSecondary: #64748B;
+$textColorLight: #94A3B8;
+$borderColor: #E2E8F0;
+$lightGray: #F1F5F9;
+$canvasBg: #EDF1F7;
 
 $boxShadow: 0 4px 6px -1px rgba(0, 0, 0, .1), 0 2px 4px -2px rgba(0, 0, 0, .1);
 
@@ -10,6 +16,6 @@ $transitionDelay: .2s;
 $transitionDelayFast: .1s;
 $transitionDelaySlow: .3s;
 
-$borderRadius: 2px;
+$borderRadius: 8px;
 
 $textElementFont: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
