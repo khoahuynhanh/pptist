@@ -1,145 +1,154 @@
 <template>
   <div class="text-style-panel">
-    <div class="preset-style">
-      <div 
-        class="preset-style-item"
-        v-for="item in presetStyles"
-        :key="item.label"
-        :style="item.style"
-        @click="emitBatchRichTextCommand(item.cmd)"
-      >{{item.label}}</div>
-    </div>
-
-    <Divider />
-    <RichTextBase />
-    <Divider />
-
-    <div class="row">
-      <div style="width: 40%;">Khoảng cách dòng:</div>
-      <Select style="width: 60%;"
-        :value="lineHeight || 1"
-        @update:value="value => updateText({ lineHeight: value as number })"
-        :options="lineHeightOptions.map(item => ({
-          label: item + ' lần', value: item
-        }))"
-      >
-        <template #icon>
-          <i-icon-park-outline:row-height />
-        </template>
-      </Select>
-    </div>
-    <div class="row">
-      <div style="width: 40%;">Khoảng cách đoạn:</div>
-      <Select style="width: 60%;"
-        :value="paragraphSpace || 0"
-        @update:value="value => updateText({ paragraphSpace: value as number })"
-        :options="paragraphSpaceOptions.map(item => ({
-          label: item + 'px', value: item
-        }))"
-      >
-        <template #icon>
-          <i-icon-park-outline:vertical-spacing-between-items />
-        </template>
-      </Select>
-    </div>
-    <div class="row">
-      <div style="width: 40%;">Khoảng cách chữ:</div>
-      <Select style="width: 60%;"
-        :value="wordSpace || 0"
-        @update:value="value => updateText({ wordSpace: value as number })"
-        :options="wordSpaceOptions.map(item => ({
-          label: item + 'px', value: item
-        }))"
-      >
-        <template #icon>
-          <i-icon-park-outline:fullwidth />
-        </template>
-      </Select>
-    </div>
-    <div class="row">
-      <div style="width: 40%;">Tô hộp văn bản:</div>
-      <Popover trigger="click" style="width: 60%;">
-        <template #content>
-          <ColorPicker
-            :modelValue="fill"
-            @update:modelValue="value => updateText({ fill: value })"
-          />
-        </template>
-        <ColorButton :color="fill" />
-      </Popover>
-    </div>
-
-    <Divider />
-
-    <div class="row">
-      <NumberInput
-        :min="0"
-        :max="50"
-        :value="inset[0]"
-        @update:value="value => updateInset(0, value)"
-        style="width: 45%;"
-      >
-        <template #prefix>Lề trên:</template>
-      </NumberInput>
-      <div style="width: 10%;"></div>
-      <NumberInput
-        :min="0"
-        :max="50"
-        :value="inset[2]"
-        @update:value="value => updateInset(2, value)"
-        style="width: 45%;"
-      >
-        <template #prefix>Lề dưới:</template>
-      </NumberInput>
-    </div>
-    <div class="row">
-      <NumberInput
-        :min="0"
-        :max="50"
-        :value="inset[3]"
-        @update:value="value => updateInset(3, value)"
-        style="width: 45%;"
-      >
-        <template #prefix>Lề trái:</template>
-      </NumberInput>
-      <div style="width: 10%;"></div>
-      <NumberInput
-        :min="0"
-        :max="50"
-        :value="inset[1]"
-        @update:value="value => updateInset(1, value)"
-        style="width: 45%;"
-      >
-        <template #prefix>Lề phải:</template>
-      </NumberInput>
-    </div>
-
-    <Divider />
-    <div class="row">
-      <div style="width: 40%;">Chiều cao cố định:</div>
-      <div class="switch-wrapper" style="width: 60%;">
-        <Switch
-          :value="fixedHeight"
-          @update:value="value => updateFixedHeight(value)"
-        />
+    <div class="group">
+      <div class="group-title">Kiểu chữ</div>
+      <div class="preset-style">
+        <div 
+          class="preset-style-item"
+          v-for="item in presetStyles"
+          :key="item.label"
+          :style="item.style"
+          @click="emitBatchRichTextCommand(item.cmd)"
+        >{{item.label}}</div>
       </div>
     </div>
-    <RadioGroup
-      class="row"
-      button-style="solid"
-      :value="vAlign"
-      @update:value="value => updateText({ vAlign: value as TextAlignVertical })"
-      v-if="fixedHeight"
-    >
-      <RadioButton value="top" v-tooltip="'Căn trên'" style="flex: 1;"><i-icon-park-outline:align-text-top-one /></RadioButton>
-      <RadioButton value="middle" v-tooltip="'Căn giữa dọc'" style="flex: 1;"><i-icon-park-outline:align-text-middle-one /></RadioButton>
-      <RadioButton value="bottom" v-tooltip="'Căn dưới'" style="flex: 1;"><i-icon-park-outline:align-text-bottom-one /></RadioButton>
-    </RadioGroup>
-    <Divider />
+
+    <Divider :margin="8" />
+    <div class="group">
+      <div class="group-title">Định dạng</div>
+      <RichTextBase />
+    </div>
+    <Divider :margin="8" />
+
+    <div class="group">
+      <div class="group-title">Khoảng cách</div>
+      <div class="row">
+        <div class="row-label">Khoảng cách dòng:</div>
+        <Select class="row-control"
+          :value="lineHeight || 1"
+          @update:value="value => updateText({ lineHeight: value as number })"
+          :options="lineHeightOptions.map(item => ({
+            label: item + ' lần', value: item
+          }))"
+        >
+          <template #icon>
+            <i-icon-park-outline:row-height />
+          </template>
+        </Select>
+      </div>
+      <div class="row">
+        <div class="row-label">Khoảng cách đoạn:</div>
+        <Select class="row-control"
+          :value="paragraphSpace || 0"
+          @update:value="value => updateText({ paragraphSpace: value as number })"
+          :options="paragraphSpaceOptions.map(item => ({
+            label: item + 'px', value: item
+          }))"
+        >
+          <template #icon>
+            <i-icon-park-outline:vertical-spacing-between-items />
+          </template>
+        </Select>
+      </div>
+      <div class="row">
+        <div class="row-label">Khoảng cách chữ:</div>
+        <Select class="row-control"
+          :value="wordSpace || 0"
+          @update:value="value => updateText({ wordSpace: value as number })"
+          :options="wordSpaceOptions.map(item => ({
+            label: item + 'px', value: item
+          }))"
+        >
+          <template #icon>
+            <i-icon-park-outline:fullwidth />
+          </template>
+        </Select>
+      </div>
+      <div class="row">
+        <div class="row-label">Tô hộp văn bản:</div>
+        <Popover trigger="click" class="row-control">
+          <template #content>
+            <ColorPicker
+              :modelValue="fill"
+              @update:modelValue="value => updateText({ fill: value })"
+            />
+          </template>
+          <ColorButton :color="fill" />
+        </Popover>
+      </div>
+    </div>
+
+    <Divider :margin="8" />
+
+    <div class="group">
+      <div class="group-title">Căn lề trong</div>
+      <div class="row inset-row">
+        <NumberInput
+          :min="0"
+          :max="50"
+          :value="inset[0]"
+          @update:value="value => updateInset(0, value)"
+        >
+          <template #prefix>Lề trên:</template>
+        </NumberInput>
+        <NumberInput
+          :min="0"
+          :max="50"
+          :value="inset[2]"
+          @update:value="value => updateInset(2, value)"
+        >
+          <template #prefix>Lề dưới:</template>
+        </NumberInput>
+      </div>
+      <div class="row inset-row">
+        <NumberInput
+          :min="0"
+          :max="50"
+          :value="inset[3]"
+          @update:value="value => updateInset(3, value)"
+        >
+          <template #prefix>Lề trái:</template>
+        </NumberInput>
+        <NumberInput
+          :min="0"
+          :max="50"
+          :value="inset[1]"
+          @update:value="value => updateInset(1, value)"
+        >
+          <template #prefix>Lề phải:</template>
+        </NumberInput>
+      </div>
+    </div>
+
+    <Divider :margin="8" />
+    <div class="group">
+      <div class="group-title">Chiều cao</div>
+      <div class="row">
+        <div class="row-label">Chiều cao cố định:</div>
+        <div class="switch-wrapper">
+          <Switch
+            :value="fixedHeight"
+            @update:value="value => updateFixedHeight(value)"
+          />
+        </div>
+      </div>
+      <RadioGroup
+        class="row"
+        button-style="solid"
+        :value="vAlign"
+        @update:value="value => updateText({ vAlign: value as TextAlignVertical })"
+        v-if="fixedHeight"
+      >
+        <RadioButton value="top" v-tooltip="'Căn trên'" class="grow"><i-icon-park-outline:align-text-top-one /></RadioButton>
+        <RadioButton value="middle" v-tooltip="'Căn giữa dọc'" class="grow"><i-icon-park-outline:align-text-middle-one /></RadioButton>
+        <RadioButton value="bottom" v-tooltip="'Căn dưới'" class="grow"><i-icon-park-outline:align-text-bottom-one /></RadioButton>
+      </RadioGroup>
+    </div>
+    <Divider :margin="8" />
     <ElementOutline />
-    <Divider />
+    <Divider :margin="8" />
     <ElementShadow />
-    <Divider />
+    <Divider :margin="8" />
     <ElementOpacity />
   </div>
 </template>
@@ -172,7 +181,7 @@ const presetStyles = [
   {
     label: 'Tiêu đề lớn',
     style: {
-      fontSize: '26px',
+      fontSize: '20px',
       fontWeight: 700,
     },
     cmd: [
@@ -185,7 +194,7 @@ const presetStyles = [
   {
     label: 'Tiêu đề nhỏ',
     style: {
-      fontSize: '22px',
+      fontSize: '18px',
       fontWeight: 700,
     },
     cmd: [
@@ -208,7 +217,7 @@ const presetStyles = [
   {
     label: 'Nội dung [nhỏ]',
     style: {
-      fontSize: '18px',
+      fontSize: '16px',
     },
     cmd: [
       { command: 'clear' },
@@ -301,24 +310,67 @@ const updateFixedHeight = (fixed: boolean) => {
 .text-style-panel {
   user-select: none;
 }
+.group {
+  margin-bottom: 4px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+.group-title {
+  font-size: 11px;
+  color: #a6a6a6;
+  letter-spacing: .5px;
+  margin-bottom: 6px;
+}
 .row {
   width: 100%;
   display: flex;
   align-items: center;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+.row-label {
+  width: 40%;
+  flex: none;
+}
+.row-control {
+  width: 60%;
+  flex: none;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
 }
 .switch-wrapper {
+  width: 60%;
   text-align: right;
+}
+.inset-row {
+  gap: 10px;
+
+  > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 }
 .preset-style {
   display: flex;
   flex-wrap: wrap;
-  margin-bottom: 10px;
+  gap: 8px;
 }
 .preset-style-item {
-  width: 50%;
-  height: 50px;
+  width: calc(50% - 4px);
+  min-height: 52px;
+  height: auto;
+  padding: 6px 4px;
+  line-height: 1.25;
+  text-align: center;
   border: solid 1px #d6d6d6;
+  border-radius: $borderRadius;
   box-sizing: border-box;
   display: flex;
   justify-content: center;
@@ -328,16 +380,10 @@ const updateFixedHeight = (fixed: boolean) => {
   transition: all $transitionDelay;
 
   &:hover {
-    border-color: $themeColor;
+    border-color: lighten($themeColor, 25%);
     color: $themeColor;
+    background-color: rgba($themeColor, .04);
     z-index: 1;
-  }
-
-  &:nth-child(2n) {
-    margin-left: -1px;
-  }
-  &:nth-child(n+3) {
-    margin-top: -1px;
   }
 }
 </style>

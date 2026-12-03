@@ -2,7 +2,7 @@
   <div class="rich-text-base">
     <SelectGroup class="row">
       <Select
-        style="width: 60%;"
+        class="font-select"
         :value="richTextAttrs.fontname"
         search
         searchLabel="Tìm phông chữ"
@@ -15,7 +15,7 @@
         </template>
       </Select>
       <Select
-        style="width: 40%;"
+        class="size-select"
         :value="richTextAttrs.fontsize"
         search
         searchLabel="Tìm cỡ chữ"
@@ -32,7 +32,7 @@
     </SelectGroup>
 
     <ButtonGroup class="row" passive>
-      <Popover trigger="click" style="width: 30%;">
+      <Popover trigger="click" class="color-popover">
         <template #content>
           <ColorPicker
             :modelValue="richTextAttrs.color"
@@ -43,7 +43,7 @@
           <i-icon-park-outline:text />
         </TextColorButton>
       </Popover>
-      <Popover trigger="click" style="width: 30%;">
+      <Popover trigger="click" class="color-popover">
         <template #content>
           <ColorPicker
             :modelValue="richTextAttrs.backcolor"
@@ -55,15 +55,13 @@
         </TextColorButton>
       </Popover>
       <Button 
-        class="font-size-btn"
-        style="width: 20%;"
+        class="font-size-btn step-btn"
         v-tooltip="'Tăng cỡ chữ'"
         @click="emitRichTextCommand('fontsize-add')"
       ><i-icon-park-outline:font-size />+</Button>
       <Button
         last
-        class="font-size-btn"
-        style="width: 20%;"
+        class="font-size-btn step-btn"
         v-tooltip="'Giảm cỡ chữ'"
         @click="emitRichTextCommand('fontsize-reduce')"
       ><i-icon-park-outline:font-size />-</Button>
@@ -71,25 +69,25 @@
 
     <ButtonGroup class="row">
       <CheckboxButton 
-        style="flex: 1;"
+        class="grow"
         :checked="richTextAttrs.bold"
         v-tooltip="'Đậm'"
         @click="emitRichTextCommand('bold')"
       ><i-icon-park-outline:text-bold /></CheckboxButton>
       <CheckboxButton 
-        style="flex: 1;"
+        class="grow"
         :checked="richTextAttrs.em"
         v-tooltip="'Nghiêng'"
         @click="emitRichTextCommand('em')"
       ><i-icon-park-outline:text-italic /></CheckboxButton>
       <CheckboxButton 
-        style="flex: 1;"
+        class="grow"
         :checked="richTextAttrs.underline"
         v-tooltip="'Gạch chân'"
         @click="emitRichTextCommand('underline')"
       ><i-icon-park-outline:text-underline /></CheckboxButton>
       <CheckboxButton 
-        style="flex: 1;"
+        class="grow"
         :checked="richTextAttrs.strikethrough"
         v-tooltip="'Gạch ngang'"
         @click="emitRichTextCommand('strikethrough')"
@@ -98,25 +96,25 @@
 
     <ButtonGroup class="row">
       <CheckboxButton
-        style="flex: 1;"
+        class="grow"
         :checked="richTextAttrs.superscript"
         v-tooltip="'Chỉ số trên'"
         @click="emitRichTextCommand('superscript')"
       >A²</CheckboxButton>
       <CheckboxButton
-        style="flex: 1;"
+        class="grow"
         :checked="richTextAttrs.subscript"
         v-tooltip="'Chỉ số dưới'"
         @click="emitRichTextCommand('subscript')"
       >A₂</CheckboxButton>
       <CheckboxButton
-        style="flex: 1;"
+        class="grow"
         :checked="richTextAttrs.code"
         v-tooltip="'Mã nội dòng'"
         @click="emitRichTextCommand('code')"
       ><i-icon-park-outline:code /></CheckboxButton>
       <CheckboxButton
-        style="flex: 1;"
+        class="grow"
         :checked="richTextAttrs.blockquote"
         v-tooltip="'Trích dẫn'"
         @click="emitRichTextCommand('blockquote')"
@@ -124,7 +122,7 @@
     </ButtonGroup>
 
     <ButtonGroup class="row" passive>
-      <Popover trigger="click" v-model:value="AIPopoverVisible" style="width: 25%;">
+      <Popover trigger="click" v-model:value="AIPopoverVisible" class="tool-popover">
         <template #content>
           <PopoverMenuItem center @click="execAI('美化改写')">Làm đẹp</PopoverMenuItem>
           <PopoverMenuItem center @click="execAI('扩写丰富')">Mở rộng</PopoverMenuItem>
@@ -132,42 +130,42 @@
         </template>
         <CheckboxButton
           first
-          style="width: 100%;"
+          class="full-width"
           v-tooltip="'Hỗ trợ AI'"
         ><span :class="{ 'ai-loading': isAIWriting }">{{ isAIWriting ? '' : 'AI' }}</span></CheckboxButton>
       </Popover>
       <CheckboxButton
-        style="flex: 1;"
+        class="grow"
         v-tooltip="'Xóa định dạng'"
         @click="emitRichTextCommand('clear')"
       ><i-icon-park-outline:format /></CheckboxButton>
       <CheckboxButton
-        style="flex: 1;"
+        class="grow"
         :checked="!!textFormatPainter"
         v-tooltip="'Cọ định dạng (nhấp đúp để dùng liên tiếp)'"
         @click="toggleTextFormatPainter()"
         @dblclick="toggleTextFormatPainter(true)"
       ><i-icon-park-outline:format-brush /></CheckboxButton>
-      <Popover placement="bottom-end" trigger="click" v-model:value="linkPopoverVisible" style="width: 25%;">
+      <Popover placement="bottom-end" trigger="click" v-model:value="linkPopoverVisible" class="tool-popover">
         <template #content>
           <div class="link-popover">
             <Input v-model:value="link" placeholder="Nhập siêu liên kết" />
             <div class="btns">
-              <Button size="small" :disabled="!richTextAttrs.link" @click="removeLink()" style="margin-right: 5px;">Gỡ bỏ</Button>
+              <Button size="small" :disabled="!richTextAttrs.link" @click="removeLink()">Gỡ bỏ</Button>
               <Button size="small" type="primary" @click="updateLink(link)">Xác nhận</Button>
             </div>
           </div>
         </template>
         <CheckboxButton
           last
-          style="width: 100%;"
+          class="full-width"
           :checked="!!richTextAttrs.link"
           v-tooltip="'Siêu liên kết'"
           @click="openLinkPopover()"
         ><i-icon-park-outline:link-one /></CheckboxButton>
       </Popover>
     </ButtonGroup>
-    <Divider />
+    <Divider :margin="8" />
 
     <RadioGroup 
       class="row" 
@@ -175,18 +173,18 @@
       :value="richTextAttrs.align"
       @update:value="value => emitRichTextCommand('align', value)"
     >
-      <RadioButton value="left" v-tooltip="'Căn trái'" style="flex: 1;"><i-icon-park-outline:align-text-left /></RadioButton>
-      <RadioButton value="center" v-tooltip="'Căn giữa'" style="flex: 1;"><i-icon-park-outline:align-text-center /></RadioButton>
-      <RadioButton value="right" v-tooltip="'Căn phải'" style="flex: 1;"><i-icon-park-outline:align-text-right /></RadioButton>
-      <RadioButton value="justify" v-tooltip="'Căn đều hai bên'" style="flex: 1;"><i-icon-park-outline:align-text-both /></RadioButton>
+      <RadioButton value="left" v-tooltip="'Căn trái'" class="grow"><i-icon-park-outline:align-text-left /></RadioButton>
+      <RadioButton value="center" v-tooltip="'Căn giữa'" class="grow"><i-icon-park-outline:align-text-center /></RadioButton>
+      <RadioButton value="right" v-tooltip="'Căn phải'" class="grow"><i-icon-park-outline:align-text-right /></RadioButton>
+      <RadioButton value="justify" v-tooltip="'Căn đều hai bên'" class="grow"><i-icon-park-outline:align-text-both /></RadioButton>
     </RadioGroup>
 
-    <div class="row" passive>
-      <ButtonGroup style="flex: 1;">
+    <div class="row list-row" passive>
+      <ButtonGroup class="grow">
         <Button
           first
           :type="richTextAttrs.bulletList ? 'primary' : 'default'"
-          style="flex: 1;"
+          class="grow"
           v-tooltip="'Dấu đầu dòng'"
           @click="emitRichTextCommand('bulletList')"
         ><i-icon-park-outline:list /></Button>
@@ -206,12 +204,11 @@
           <Button last class="popover-btn"><i-icon-park-outline:down /></Button>
         </Popover>
       </ButtonGroup>
-      <div style="width: 10px;"></div>
-      <ButtonGroup style="flex: 1;" passive>
+      <ButtonGroup class="grow" passive>
         <Button
           first
           :type="richTextAttrs.orderedList ? 'primary' : 'default'"
-          style="flex: 1;"
+          class="grow"
           v-tooltip="'Đánh số'"
           @click="emitRichTextCommand('orderedList')"
         ><i-icon-park-outline:ordered-list /></Button>
@@ -234,8 +231,8 @@
     </div>
 
     <div class="row">
-      <ButtonGroup style="flex: 1;" passive>
-        <Button first style="flex: 1;" v-tooltip="'Giảm thụt lề đoạn'" @click="emitRichTextCommand('indent', '-1')"><i-icon-park-outline:indent-left /></Button>
+      <ButtonGroup class="grow" passive>
+        <Button first class="grow" v-tooltip="'Giảm thụt lề đoạn'" @click="emitRichTextCommand('indent', '-1')"><i-icon-park-outline:indent-left /></Button>
         <Popover trigger="click" v-model:value="indentLeftPanelVisible">
           <template #content>
             <PopoverMenuItem center @click="emitRichTextCommand('textIndent', '-1')">Giảm thụt lề dòng đầu</PopoverMenuItem>
@@ -243,9 +240,8 @@
           <Button last class="popover-btn"><i-icon-park-outline:down /></Button>
         </Popover>
       </ButtonGroup>
-      <div style="width: 10px;"></div>
-      <ButtonGroup style="flex: 1;" passive>
-        <Button first style="flex: 1;" v-tooltip="'Tăng thụt lề đoạn'" @click="emitRichTextCommand('indent', '+1')"><i-icon-park-outline:indent-right /></Button>
+      <ButtonGroup class="grow" passive>
+        <Button first class="grow" v-tooltip="'Tăng thụt lề đoạn'" @click="emitRichTextCommand('indent', '+1')"><i-icon-park-outline:indent-right /></Button>
         <Popover trigger="click" v-model:value="indentRightPanelVisible">
           <template #content>
             <PopoverMenuItem center @click="emitRichTextCommand('textIndent', '+1')">Tăng thụt lề dòng đầu</PopoverMenuItem>
@@ -401,7 +397,66 @@ const execAI = async (command: string) => {
   width: 100%;
   display: flex;
   align-items: center;
-  margin-bottom: 10px;
+  gap: 10px;
+  margin-bottom: 8px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.full-width {
+  width: 100%;
+}
+.font-select {
+  flex: 3;
+  min-width: 0;
+}
+.size-select {
+  flex: 2;
+  min-width: 0;
+}
+.color-popover {
+  flex: 3;
+  min-width: 0;
+}
+.step-btn {
+  flex: 2;
+  min-width: 0;
+}
+.tool-popover {
+  flex: 1;
+  min-width: 0;
+}
+
+// Nút đang bật: nền tint nhạt + chữ/viền đỏ chủ đạo — vẫn nhận biết rõ,
+// không còn nền đỏ đặc chói như trước. Chỉ áp trong panel này, không đổi
+// component Button dùng chung. Nút "Xác nhận" trong popover link giữ nguyên.
+::v-deep(.button.checkbox.checked),
+::v-deep(.button.radio.checked) {
+  background-color: rgba($themeColor, .08);
+  color: $themeColor;
+  border-color: $themeColor;
+
+  &:hover {
+    background-color: rgba($themeColor, .12);
+    color: $themeColor;
+    border-color: $themeColor;
+  }
+}
+::v-deep(.list-row .button.primary) {
+  background-color: rgba($themeColor, .08);
+  color: $themeColor;
+  border-color: $themeColor;
+
+  &:hover {
+    background-color: rgba($themeColor, .12);
+    color: $themeColor;
+    border-color: $themeColor;
+  }
 }
 .font-size-btn {
   padding: 0;
@@ -411,7 +466,9 @@ const execAI = async (command: string) => {
 
   .btns {
     margin-top: 10px;
-    text-align: right;
+    display: flex;
+    justify-content: flex-end;
+    gap: 5px;
   }
 }
 .list-wrap {
