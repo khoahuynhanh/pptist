@@ -18,21 +18,27 @@
                 <span class="label">JSON</span>
                 <span class="sub-label">(Chỉ để thử nghiệm)</span>
               </div>
-              <div class="import-block import-block--disabled" aria-disabled="true" title="Tạm vô hiệu hóa">
+              <FileInput class="import-block" accept=".pptist" @change="files => {
+                importSpecificFile(files)
+                mainMenuVisible = false
+              }">
                 <span class="icon"><i-custom:file-pptist /></span>
                 <span class="label">PPTIST</span>
                 <span class="sub-label">(Định dạng riêng)</span>
-              </div>
-              <div class="import-block import-block--disabled" aria-disabled="true" title="Tạm vô hiệu hóa">
+              </FileInput>
+              <div class="import-block" @click="mainMenuVisible = false; markdownImportDialogVisible = true">
                 <span class="icon"><i-custom:file-md /></span>
                 <span class="label">Markdown</span>
                 <span class="sub-label">(Dán văn bản)</span>
               </div>
-              <div class="import-block import-block--disabled" aria-disabled="true" title="Tạm vô hiệu hóa">
+              <FileInput class="import-block" accept="application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx" @change="files => {
+                importWord(files)
+                mainMenuVisible = false
+              }">
                 <span class="icon"><i-custom:file-word /></span>
                 <span class="label">Word</span>
                 <span class="sub-label">(.docx)</span>
-              </div>
+              </FileInput>
             </div>
           </div>
           <Divider :margin="10" />
@@ -42,6 +48,7 @@
           <PopoverMenuItem class="popover-menu-item" @click="toggleCloudSave(); mainMenuVisible = false"><i-icon-park-outline:cloud-storage class="icon" /> <span v-if="cloudEnabled">✓ </span>Tự lưu lên Drive</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="saveToDriveNow(); mainMenuVisible = false"><i-icon-park-outline:upload class="icon" /> Lưu lên Drive ngay</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; cloudDecksDialogVisible = true"><i-icon-park-outline:folder-open class="icon" /> Mở từ Drive</PopoverMenuItem>
+          <PopoverMenuItem class="popover-menu-item" v-if="driveConnected" @click="disconnectDrive(); mainMenuVisible = false"><i-icon-park-outline:logout class="icon" /> Ngắt kết nối Google Drive</PopoverMenuItem>
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="resetSlides(); mainMenuVisible = false"><i-icon-park-outline:refresh class="icon" /> Đặt lại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="openMasterEdit(); mainMenuVisible = false"><i-icon-park-outline:copy class="icon" /> Slide Master</PopoverMenuItem>
@@ -137,7 +144,7 @@ import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore, useDecksStore } from '@/store'
 import { lastSavedAt } from '@/utils/autosave'
 import message from '@/utils/message'
-import { ensureDriveAuth } from '@/services/googleDrive'
+import { ensureDriveAuth, driveConnected, clearDriveConnection } from '@/services/googleDrive'
 import {
   cloudSaveStatus,
   lastCloudSavedAt,
@@ -169,7 +176,7 @@ const slidesStore = useSlidesStore()
 const decksStore = useDecksStore()
 const { title } = storeToRefs(slidesStore)
 const { enterScreening, enterScreeningFromStart } = useScreening()
-const { importPPTXFile, exporting } = useImport()
+const { importSpecificFile, importPPTXFile, importWord, exporting } = useImport()
 const { resetSlides } = useSlideHandler()
 const { convertImagesToGray } = useConvertImagesToGray()
 
@@ -285,6 +292,13 @@ const saveToDriveNow = async () => {
   catch (e) {
     message.error(e instanceof Error ? e.message : 'Lưu lên Drive thất bại')
   }
+}
+
+// Ngắt kết nối Google Drive (dùng chung clearDriveConnection với panel kho
+// mẫu nên panel cũng tự hiện "Chưa kết nối").
+const disconnectDrive = () => {
+  clearDriveConnection()
+  message.info('Đã ngắt kết nối Google Drive.')
 }
 </script>
 

@@ -6,6 +6,8 @@
 // Client ID là định danh công khai của OAuth client "PPT Workflow" nên ghi sẵn
 // trong code được; không có secret nào khác.
 
+import { ref } from 'vue'
+
 export interface DriveTemplateFile {
   id: string
   name: string
@@ -114,10 +116,19 @@ export function getConnectedAccountEmail(): string {
   return lsGet(LS_ACCOUNT_HINT)
 }
 
+// Trạng thái kết nối Drive dùng chung cho panel kho mẫu + menu ☰: trước đây
+// DriveTemplates giữ ref riêng nên ngắt kết nối ở chỗ khác thì panel không
+// biết (2 nơi lệch nhau). Mọi chỗ đổi trạng thái kết nối đều cập nhật 2 ref
+// này (xem clearDriveConnection / callback cấp token / invalidateDriveToken).
+export const driveConnected = ref(false)
+export const driveAccountEmail = ref(lsGet(LS_ACCOUNT_HINT))
+
 export function clearDriveConnection() {
   accessToken = ''
   tokenExpiresAt = 0
   lsSet(LS_ACCOUNT_HINT, '')
+  driveConnected.value = false
+  driveAccountEmail.value = ''
 }
 
 let accessToken = ''
@@ -138,6 +149,7 @@ export function hasDriveToken(): boolean {
 export function invalidateDriveToken(): void {
   accessToken = ''
   tokenExpiresAt = 0
+  driveConnected.value = false
 }
 
 let gisPromise: Promise<boolean> | null = null
@@ -222,6 +234,7 @@ async function requestToken(interactive: boolean) {
           if (resp && resp.access_token) {
             accessToken = resp.access_token
             tokenExpiresAt = Date.now() + (Number(resp.expires_in) || 3600) * 1000
+            driveConnected.value = true
             settleToken(null, accessToken)
             void rememberAccountHint()
           }
@@ -304,7 +317,10 @@ function rememberAccountHint(): Promise<void> {
     .then(data => {
       hintFetching = false
       const email = data?.user?.emailAddress?.trim() || ''
-      if (email) lsSet(LS_ACCOUNT_HINT, email)
+      if (email) {
+        lsSet(LS_ACCOUNT_HINT, email)
+        driveAccountEmail.value = email
+      }
     })
     .catch(() => {
       hintFetching = false
@@ -332,6 +348,7 @@ async function driveFetchJson(path: string, timeoutMs = 20000): Promise<any> {
       if (res.status === 401) {
         accessToken = ''
         tokenExpiresAt = 0
+        driveConnected.value = false
         throw new DriveError('Phiên đăng nhập Google đã hết hạn. Hãy bấm “Ngắt kết nối” rồi kết nối lại.', 'expired')
       }
       if (res.status === 403) throw new DriveError('Tài khoản này không có quyền xem thư mục mẫu. Kiểm tra lại ID thư mục hoặc quyền chia sẻ. (Google báo: ' + msg + ')', 'forbidden')
@@ -388,6 +405,7 @@ export async function downloadTemplateFile(fileId: string): Promise<Blob> {
       if (res.status === 401) {
         accessToken = ''
         tokenExpiresAt = 0
+        driveConnected.value = false
         throw new DriveError('Phiên đăng nhập Google đã hết hạn. Hãy bấm “Ngắt kết nối” rồi kết nối lại.', 'expired')
       }
       throw new DriveError(`Tải file từ Drive báo lỗi: HTTP ${res.status}.`, 'download')

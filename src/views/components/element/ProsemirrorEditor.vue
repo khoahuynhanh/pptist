@@ -74,6 +74,17 @@ const handleFocus = () => {
 }
 
 const handleBlur = () => {
+  // Flush nội dung đang chờ (debounce 300ms) về store NGAY khi blur, để
+  // Ctrl+Z bấm ngay sau đó hoàn tác đúng chữ vừa gõ, thay vì để handleInput
+  // chạy muộn sau undo rồi emit lại chữ (chữ "hồi sinh", phải Undo lần 2).
+  // Gọi lại với ignore=false TRƯỚC khi flush: lodash flush dùng args của
+  // lần gọi cuối — lần cuối có thể là Ctrl+Z lúc đang gõ (isHanldeHistory=
+  // true, từ history nội bộ của ProseMirror) thì emit sẽ mang ignore=true
+  // và bỏ qua snapshot, chữ về store nhưng không có bước hoàn tác.
+  // handleInput(false) chỉ re-arm debounce rồi flush chạy ngay; nếu DOM
+  // bằng props.value thì hàm tự return nên không emit thừa.
+  handleInput(false)
+  handleInput.flush()
   mainStore.setDisableHotkeysState(false)
   emit('blur')
 }

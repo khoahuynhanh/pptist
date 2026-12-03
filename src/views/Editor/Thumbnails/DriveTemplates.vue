@@ -54,6 +54,8 @@ import {
   getConnectedAccountEmail,
   ensureDriveAuth,
   clearDriveConnection,
+  driveConnected,
+  driveAccountEmail,
   listTemplateFiles,
   downloadTemplateFile,
   DriveError,
@@ -68,8 +70,10 @@ const { importPPTXFile, exporting } = useImport()
 const clientId = ref(getDriveClientId())
 const folderId = ref(getTemplateFolderId())
 const folderName = ref('')
-const accountEmail = ref(getConnectedAccountEmail())
-const connected = ref(false)
+// Trạng thái kết nối dùng chung với menu ☰ (googleDrive.ts): ngắt kết nối ở
+// menu thì panel cũng tự hiện "Chưa kết nối" và ngược lại.
+const connected = driveConnected
+const accountEmail = driveAccountEmail
 const connecting = ref(false)
 const loadingFiles = ref(false)
 const files = ref<DriveTemplateFile[]>([])
@@ -79,6 +83,13 @@ const error = ref('')
 // Nhập PPTX xong (thành công hay lỗi) thì bỏ trạng thái "Đang nhập..." ở dòng file.
 watch(exporting, value => {
   if (!value) importingId.value = ''
+})
+
+// Kết nối từ chỗ khác (vd bật "Tự lưu lên Drive" ở menu ☰ xin quyền xong)
+// thì panel cũng nạp lại danh sách mẫu. Guard loadingFiles để không gọi
+// trùng với loadFiles() mà connect()/onMounted đã chạy ngay sau đó.
+watch(connected, value => {
+  if (value && !files.value.length && !loadingFiles.value) void loadFiles()
 })
 
 const saveClientId = () => {
@@ -130,11 +141,11 @@ const connect = async () => {
 }
 
 const disconnect = () => {
+  // clearDriveConnection() đã lật state dùng chung (connected/accountEmail)
+  // nên cả panel lẫn menu ☰ tự cập nhật theo.
   clearDriveConnection()
-  connected.value = false
   files.value = []
   folderName.value = ''
-  accountEmail.value = ''
   error.value = ''
   message.info('Đã ngắt kết nối Google Drive.')
 }
