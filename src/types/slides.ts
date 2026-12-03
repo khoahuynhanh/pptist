@@ -543,6 +543,13 @@ export interface PPTChartElement extends PPTBaseElement {
  * 
  * align?: 对齐方式
  */
+export interface TableCellBorders {
+  top?: PPTElementOutline
+  bottom?: PPTElementOutline
+  left?: PPTElementOutline
+  right?: PPTElementOutline
+}
+
 export interface TableCellStyle {
   bold?: boolean
   em?: boolean
@@ -554,6 +561,9 @@ export interface TableCellStyle {
   fontname?: string
   align?: TextAlign
   vAlign?: TextAlignVertical
+  // Viền riêng từng cạnh của ô (nhập từ PPTX); cạnh nào không có thì lúc
+  // vẽ rơi về viền chung của bảng (outline).
+  border?: TableCellBorders
 }
 
 

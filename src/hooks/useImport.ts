@@ -16,6 +16,7 @@ import message from '@/utils/message'
 import { toPoints } from '@/utils/svgPathParser'
 import { loadGoogleFonts } from '@/utils/font'
 import { parseTableText, serializeTableText } from '@/utils/prosemirror/table'
+import { collectUsedFonts, estimateTextHeightPt, extractTextParagraphs, mapTableCellBorders } from '@/utils/pptxImport'
 import { parseMarkdown, buildSlidesFromMarkdown } from '@/utils/markdown'
 import mammoth from 'mammoth'
 import { parseWord, buildSlidesFromWord } from '@/utils/word'
@@ -939,18 +940,33 @@ export default () => {
         return
       }
 
-      if (json.usedFonts && json.usedFonts.length) loadGoogleFonts(json.usedFonts)
+      // pptxtojson chỉ trả usedFonts từ theme nên thường là [] dù file dùng
+      // font lạ (Meiryo UI, Arial Black...); quét thêm font-family trong
+      // nội dung HTML của mọi phần tử để load chủ động khi có thể.
+      const usedFonts = [...new Set([...(json.usedFonts || []), ...collectUsedFonts(json.slides)])]
+      if (usedFonts.length) loadGoogleFonts(usedFonts)
 
       let ratio = 96 / 72
       const width = json.size.width
       const height = json.size.height
 
       const aspectRatio = getAspectRatio(width, height)
-      
+
+      // Nối thêm vào deck đang mở thì KHÔNG đổi viewport toàn cục theo file
+      // nhập nữa: giữ viewport hiện tại, co/giãn phần tử nhập theo bề rộng
+      // đó. Chỉ khi thay toàn bộ deck (cover / slide đang trống) mới đặt
+      // viewport theo kích thước file nhập.
+      const replacing = cover || isEmptySlide.value
       if (fixedViewport) ratio = 1000 / width
-      else slidesStore.setViewportSize(width * ratio)
+      else if (replacing) slidesStore.setViewportSize(width * ratio)
+      else ratio = viewportSize.value / width
 
       slidesStore.setTheme({ themeColors: json.themeColors })
+
+      // Đếm phần tử bị bỏ qua im lặng trước đây để báo cho user ở cuối.
+      let droppedShapes = 0
+      let droppedCharts = 0
+      let blankLayoutId: string | null = null
 
       const slides: Slide[] = []
       for (const item of json.slides) {
@@ -979,9 +995,11 @@ export default () => {
           }
         }
         else if (type === 'pattern') {
+          // Nền pattern không vẽ được hoa văn trong app: giữ màu nền của
+          // pattern thay vì ép trắng, để slide không mất màu chủ đạo.
           background = {
             type: 'solid',
-            color: '#fff',
+            color: value.backgroundColor || value.foregroundColor || '#fff',
           }
         }
         else {
@@ -1005,6 +1023,24 @@ export default () => {
             const customShapeLinePoints = el.type === 'shape' ? getCustomLinePoints(el) : null
             const customLinePoints = el.type === 'shape' && customShapeLinePoints && !hasImportedText(el.content) ? customShapeLinePoints : null
             let backstopSize = 1
+
+            // Textbox/shape không có `h` (PptxGenJS không ghi) thì parser trả
+            // height = 0; ước lượng từ cỡ chữ/số dòng để khung không sập về
+            // 1px (trước đây chữ 13–40pt bị nhét vào khung cao 1,33px).
+            // Chỉ áp khi có chữ thật; chữ dọc thì bỏ qua vì chiều cao không
+            // tính theo bề rộng khung. Khung có `h` thật thì giữ nguyên.
+            const isVerticalText = (el.type === 'text' && el.isVertical) ||
+              (el.type === 'shape' && !!el.textDirection && el.textDirection !== 'horz')
+            if (!el.height && !isVerticalText && (el.type === 'text' || el.type === 'shape') &&
+              'content' in el && hasImportedText(el.content) && el.width > 0) {
+              const estimated = estimateTextHeightPt(
+                extractTextParagraphs(el.content),
+                el.width,
+                el.textInset,
+                getParagraphMetrics(el.content, ratio).lineHeight,
+              )
+              if (estimated > 0) el.height = estimated
+            }
 
             if (el.type === 'shape') {
               if (el.shapType === 'line' || /straightConnector/.test(el.shapType) || /bentConnector/.test(el.shapType) || /curvedConnector/.test(el.shapType) || customLinePoints) {
@@ -1196,9 +1232,22 @@ export default () => {
 
                 const pattern: string | undefined = el.fill?.type === 'image' ? el.fill.value.base64 : undefined
 
-                const fill = (!el.strokeOnly && el.fill?.type === 'color') ? el.fill.value : ''
+                // Fill pattern (không vẽ được hoa văn): giữ màu nền pattern.
+                const fill = !el.strokeOnly
+                  ? el.fill?.type === 'color'
+                    ? el.fill.value
+                    : el.fill?.type === 'pattern'
+                      ? el.fill.value.backgroundColor || el.fill.value.foregroundColor || ''
+                      : ''
+                  : ''
 
-                const metrics = getParagraphMetrics(el.content, ratio)
+                // Chữ trong shape trước đây không được xử lý autoFit như nhánh
+                // text: autoFit "shrink text" (fontScale) bị bỏ qua. Áp cùng
+                // tỉ lệ co chữ cho metrics + nội dung; co tràn lúc hiển thị
+                // vẫn do autofit của ShapeElement lo (như hộp chữ thường).
+                const shapeFontScale = el.autoFit?.type === 'text' ? (el.autoFit.fontScale || 100) / 100 : 1
+                const shapeTextRatio = ratio * shapeFontScale
+                const metrics = getParagraphMetrics(el.content, shapeTextRatio)
                 
                 const element: PPTShapeElement = {
                   type: 'shape',
@@ -1220,7 +1269,7 @@ export default () => {
                     style: el.borderType,
                   },
                   text: {
-                    content: convertTextContent(el.content, ratio),
+                    content: convertTextContent(el.content, shapeTextRatio),
                     defaultFontName: theme.value.fontName,
                     defaultColor: theme.value.fontColor,
                     align: vAlignMap[el.vAlign] || 'middle',
@@ -1243,7 +1292,12 @@ export default () => {
                 }
     
                 const importedGeometry = !shape ? getImportedShapeGeometry(el, customShapeLinePoints) : null
-                if (!shape && !importedGeometry) continue
+                if (!shape && !importedGeometry) {
+                  // Shape không có hình học vẽ được (vd: hình tự vẽ lạ):
+                  // đếm để báo user thay vì bỏ qua im lặng.
+                  droppedShapes++
+                  continue
+                }
                 if (shape) {
                   element.path = shape.path
                   element.viewBox = shape.viewBox
@@ -1340,6 +1394,11 @@ export default () => {
                 color: theme.value.fontColor,
               }
               const data: TableCell[][] = []
+              // Viền từng ô/cạnh: parser trả borders cho từng ô; cạnh nào ô
+              // có thì giữ riêng (kể cả width 0 = không viền), cạnh nào ô
+              // không có thì để undefined để lúc vẽ rơi về viền chung của
+              // bảng (outline). Trước đây mọi viền gộp thành 1 viền phổ biến
+              // nhất cho cả bảng nên bảng có viền không đều bị mất nét.
               for (let i = 0; i < row; i++) {
                 const rowCells: TableCell[] = []
                 for (let j = 0; j < col; j++) {
@@ -1381,6 +1440,7 @@ export default () => {
                       underline,
                       strikethrough,
                       backcolor: cellData.fillColor,
+                      border: mapTableCellBorders(cellData.borders, ratio),
                     },
                   })
                   textDiv = null
@@ -1390,8 +1450,13 @@ export default () => {
   
               const allWidth = el.colWidths.reduce((a, b) => a + b, 0)
               const colWidths: number[] = el.colWidths.map(item => item / allWidth)
-              const cellMinHeight = el.rowHeights[0] ? el.rowHeights[0] * ratio : 36
-              const rowHeights = el.rowHeights.slice(0, row).map(height => Math.max(height * ratio, cellMinHeight))
+              // Trước đây rowHeights bị kẹp tối thiểu bằng chiều cao dòng
+              // đầu nên dòng ngắn bị kéo dài bằng dòng đầu. Giữ đúng từng
+              // dòng; cellMinHeight chỉ là sàn nhỏ khi thiếu dữ liệu.
+              const rowHeights = el.rowHeights.slice(0, row).map(height => Math.max(height * ratio, 0))
+              const cellMinHeight = el.rowHeights.length
+                ? Math.max(18, Math.min(...el.rowHeights) * ratio)
+                : 36
 
               const isVisibleBorder = (b?: { borderColor?: string; borderWidth?: number }) => {
                 if (!b || !b.borderWidth) return false
@@ -1441,7 +1506,10 @@ export default () => {
             }
             else if (el.type === 'chart') {
               const imported = convertImportedChart(el)
-              if (!imported) continue
+              if (!imported) {
+                droppedCharts++
+                continue
+              }
               const { chart, data } = imported
               const { labels, legends, series } = data
               const options: ChartOptions = {}
@@ -1552,7 +1620,16 @@ export default () => {
             }
           }
         }
+        // Phần tử layout (header/footer/logo...) được nhập thành phần tử
+        // thường trên slide để giữ đúng thiết kế gốc — nhưng slide đó phải
+        // dùng layout TRỐNG của deck hiện tại, nếu không master/layout mặc
+        // định của deck sẽ vẽ thêm 1 lớp header/footer nữa chồng lên.
+        const hasLayoutElements = (item.layoutElements?.length || 0) > 0
         parseElements([...item.elements, ...item.layoutElements])
+        if (hasLayoutElements) {
+          if (!blankLayoutId) blankLayoutId = slidesStore.ensureBlankLayout()
+          slide.layoutId = blankLayoutId
+        }
         slides.push(slide)
       }
 
@@ -1568,6 +1645,13 @@ export default () => {
         addHistorySnapshot()
       }
       else addSlidesFromData(slides)
+
+      if (droppedShapes || droppedCharts) {
+        const parts: string[] = []
+        if (droppedShapes) parts.push(`${droppedShapes} hình không vẽ được`)
+        if (droppedCharts) parts.push(`${droppedCharts} biểu đồ trống`)
+        message.warning(`Đã nhập PPTX nhưng bỏ qua ${parts.join(' và ')}`)
+      }
 
       exporting.value = false
     }

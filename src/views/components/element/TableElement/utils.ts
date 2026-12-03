@@ -10,11 +10,22 @@ export const getTableRowHeight = (rowHeights: number[] | undefined, rowIndex: nu
  * @param style 单元格文本样式原数据
  */
 export const getCellStyle = (outline: PPTElementOutline, style?: TableCellStyle): CSSProperties => {
+  const border = style?.border
+  const side = (name: 'top' | 'bottom' | 'left' | 'right') => border?.[name]
   return {
     backgroundColor: style?.backcolor || '',
-    borderStyle: outline.style,
-    borderColor: outline.color,
-    borderWidth: outline.width + 'px',
+    borderTopStyle: side('top')?.style || outline.style,
+    borderTopColor: side('top')?.color || outline.color,
+    borderTopWidth: (side('top')?.width ?? outline.width) + 'px',
+    borderBottomStyle: side('bottom')?.style || outline.style,
+    borderBottomColor: side('bottom')?.color || outline.color,
+    borderBottomWidth: (side('bottom')?.width ?? outline.width) + 'px',
+    borderLeftStyle: side('left')?.style || outline.style,
+    borderLeftColor: side('left')?.color || outline.color,
+    borderLeftWidth: (side('left')?.width ?? outline.width) + 'px',
+    borderRightStyle: side('right')?.style || outline.style,
+    borderRightColor: side('right')?.color || outline.color,
+    borderRightWidth: (side('right')?.width ?? outline.width) + 'px',
   }
 }
 

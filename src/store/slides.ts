@@ -388,6 +388,31 @@ export const useSlidesStore = defineStore('slides', {
       return layoutId
     },
 
+    // Layout trống để gán cho slide nhập từ PPTX đã mang sẵn phần tử layout
+    // (header/footer/logo...) trong elements: slide dùng layout trống thì
+    // master/layout của deck hiện tại không vẽ thêm 1 lớp trang trí nữa.
+    // Ưu tiên layout trống đã có (master cha trống + layout con trống);
+    // chưa có thì tạo mới dưới master đầu tiên. Không đổi layout mặc định,
+    // không đổi vị trí đang sửa.
+    ensureBlankLayout(): string {
+      for (const master of this.masters) {
+        if ((master.elements || []).length) continue
+        const blank = (master.layouts || []).find(layout => !(layout.elements || []).length)
+        if (blank) return blank.id
+      }
+      if (!this.masters.length) {
+        const masterId = nanoid(10)
+        const layoutId = nanoid(10)
+        this.masters = [{ id: masterId, name: 'Master 1', elements: [], layouts: [{ id: layoutId, name: 'Bố cục trống (nhập PPTX)', elements: [] }] }]
+        return layoutId
+      }
+      const layoutId = nanoid(10)
+      const first = this.masters[0]
+      if (!first.layouts) first.layouts = []
+      first.layouts.push({ id: layoutId, name: 'Bố cục trống (nhập PPTX)', elements: [] })
+      return layoutId
+    },
+
     // Nhân bản 1 master (sao chép sâu cha + toàn bộ layout con, id mới cho
     // cha và từng layout), chuyển sang sửa bản sao. Trả về id mới, '' nếu
     // không tìm thấy. KHÔNG đổi layout mặc định.

@@ -12,16 +12,12 @@
               }">
                 <span class="icon"><i-custom:file-ppt /></span>
                 <span class="label">PPTX</span>
-                <span class="sub-label">(Chỉ để thử nghiệm)</span>
               </FileInput>
-              <FileInput class="import-block" accept=".json" @change="files => {
-                importJSON(files)
-                mainMenuVisible = false
-              }">
+              <div class="import-block import-block--disabled" aria-disabled="true" title="Tạm vô hiệu hóa">
                 <span class="icon"><i-custom:file-jpg /></span>
                 <span class="label">JSON</span>
                 <span class="sub-label">(Chỉ để thử nghiệm)</span>
-              </FileInput>
+              </div>
               <FileInput class="import-block" accept=".pptist" @change="files => {
                 importSpecificFile(files)
                 mainMenuVisible = false
@@ -195,7 +191,7 @@ const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
 const { title } = storeToRefs(slidesStore)
 const { enterScreening, enterScreeningFromStart } = useScreening()
-const { importSpecificFile, importPPTXFile, importJSON, importWord, exporting } = useImport()
+const { importSpecificFile, importPPTXFile, importWord, exporting } = useImport()
 const { resetSlides } = useSlideHandler()
 const { convertImagesToGray } = useConvertImagesToGray()
 
@@ -442,6 +438,11 @@ const confirmNewDeck = async () => {
   
     &:hover {
       background-color: #f1f1f1;
+    }
+    &.import-block--disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      pointer-events: none;
     }
     .icon {
       font-size: 24px;
