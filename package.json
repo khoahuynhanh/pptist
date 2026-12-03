@@ -25,6 +25,7 @@
     "file-saver": "^2.0.5",
     "html-to-image": "^1.11.13",
     "jsonrepair": "^3.13.2",
+    "jszip": "^3.10.2",
     "lodash": "^4.17.21",
     "mammoth": "^1.13.0",
     "mitt": "^3.0.1",
