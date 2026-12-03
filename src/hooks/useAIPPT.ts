@@ -229,7 +229,65 @@ export default () => {
   
     return { ...el, src, clip }
   }
-  
+
+  const RECT_PATH = 'M 0 0 L 200 0 L 200 200 L 0 200 Z'
+
+  // Điền ảnh từ pool; pool rỗng thì trả về shape trang trí (panel màu nhấn)
+  // cùng vị trí/kích thước để không bao giờ còn khung ảnh trống/broken.
+  const getImageOrFallback = (el: PPTImageElement, accent: string): PPTElement => {
+    if (imgPool.value.length) return getNewImgElement(el)
+    return {
+      type: 'shape',
+      id: el.id,
+      left: el.left,
+      top: el.top,
+      width: el.width,
+      height: el.height,
+      viewBox: [200, 200],
+      path: RECT_PATH,
+      fill: accent,
+      fixedRatio: false,
+      rotate: 0,
+      lock: true,
+    }
+  }
+
+  // Lưới an toàn cuối cùng: không bao giờ để chữ placeholder của mẫu lọt ra
+  // slide thành phẩm. Chỉ khớp đúng nguyên văn chuỗi placeholder (kể cả
+  // "Mục N" / "Tiêu đề mục N" / "Nội dung mục N" với N bất kỳ). Element nào
+  // bị gỡ mà có groupId thì gỡ luôn cả hàng cùng group (thẻ nền, chip số).
+  const PLACEHOLDER_TEXTS = new Set([
+    'Tiêu đề trang bìa', 'Nội dung trang bìa',
+    'Tiêu đề phần', 'Nội dung phần',
+    'Tiêu đề nội dung', 'Nội dung',
+  ])
+  const PLACEHOLDER_PATTERNS = [/^Mục \d+$/, /^Tiêu đề mục \d+$/, /^Nội dung mục \d+$/]
+
+  const getPlainText = (el: PPTElement): string => {
+    let html = ''
+    if (el.type === 'text') html = el.content
+    else if (el.type === 'shape' && el.text) html = el.text.content
+    else return ''
+    return html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim()
+  }
+
+  const isPlaceholderText = (text: string): boolean => {
+    return PLACEHOLDER_TEXTS.has(text) || PLACEHOLDER_PATTERNS.some(re => re.test(text))
+  }
+
+  const stripPlaceholders = (elements: PPTElement[]): PPTElement[] => {
+    const badIds = new Set<string>()
+    const badGroupIds = new Set<string>()
+    for (const el of elements) {
+      if ((el.type === 'text' || el.type === 'shape') && isPlaceholderText(getPlainText(el))) {
+        badIds.add(el.id)
+        if (el.groupId) badGroupIds.add(el.groupId)
+      }
+    }
+    if (!badIds.size) return elements
+    return elements.filter(el => !badIds.has(el.id) && !(el.groupId && badGroupIds.has(el.groupId)))
+  }
+
   const getMdContent = (content: string) => {
     const regex = /```markdown([^```]*)```/
     const match = content.match(regex)
@@ -241,13 +299,51 @@ export default () => {
     imgPool.value = imgs
   }
 
-  const AIPPT = (templateSlides: Slide[], _AISlides: AIPPTSlide[], imgs?: ImgPoolItem[]) => {
+  const AIPPT = (templateSlides: Slide[], _AISlides: AIPPTSlide[], imgs?: ImgPoolItem[], accent?: string) => {
     slidesStore.updateSlideIndex(slidesStore.slides.length - 1)
 
     if (imgs) imgPool.value = imgs
 
+    // Màu nhấn để vẽ shape trang trí thay khung hình khi pool ảnh rỗng.
+    const fallbackAccent = accent || '#5b9bd5'
+
+    // Chuẩn hóa dữ liệu AI trả về: item có thể là chuỗi thuần hoặc object
+    // thiếu title/text (model nhỏ hay bỏ trống 1 trong 2 trường). Mục nào
+    // không có gì thì bỏ luôn để slide sau không còn hàng trống.
+    const normalizeContentItems = (items: unknown): { title: string; text: string }[] => {
+      if (!Array.isArray(items)) return []
+      return items.map((raw) => {
+        if (typeof raw === 'string') {
+          const t = raw.trim()
+          const words = t.split(/\s+/)
+          return { title: words.length > 5 ? words.slice(0, 5).join(' ') : t, text: t }
+        }
+        if (raw && typeof raw === 'object') {
+          const title = typeof (raw as { title?: unknown }).title === 'string' ? (raw as { title: string }).title.trim() : ''
+          const text = typeof (raw as { text?: unknown }).text === 'string' ? (raw as { text: string }).text.trim() : ''
+          return { title: title || text, text: text || title }
+        }
+        return { title: '', text: '' }
+      }).filter(item => item.title !== '' || item.text !== '')
+    }
+
+    const normalizeContentsItems = (items: unknown): string[] => {
+      if (!Array.isArray(items)) return []
+      return items.map((raw) => {
+        if (typeof raw === 'string') return raw.trim()
+        if (raw && typeof raw === 'object' && typeof (raw as { title?: unknown }).title === 'string') return (raw as { title: string }).title.trim()
+        return ''
+      }).filter(item => item !== '')
+    }
+
+    const normalizedSlides: AIPPTSlide[] = _AISlides.map((slide) => {
+      if (slide.type === 'content') return { ...slide, data: { ...slide.data, items: normalizeContentItems(slide.data.items) } }
+      if (slide.type === 'contents') return { ...slide, data: { ...slide.data, items: normalizeContentsItems(slide.data.items) } }
+      return slide
+    })
+
     const AISlides: AIPPTSlide[] = []
-    for (const template of _AISlides) {
+    for (const template of normalizedSlides) {
       if (template.type === 'content') {
         const items = template.data.items
         if (items.length === 5 || items.length === 6) {
@@ -320,10 +416,10 @@ export default () => {
       if (item.type === 'cover') {
         const coverTemplate = coverTemplates[Math.floor(Math.random() * coverTemplates.length)]
         const elements = coverTemplate.elements.map(el => {
-          if (el.type === 'image' && el.imageType && imgPool.value.length) return getNewImgElement(el)
+          if (el.type === 'image' && el.imageType) return getImageOrFallback(el, fallbackAccent)
           if (el.type !== 'text' && el.type !== 'shape') return el
           if (checkTextType(el, 'title') && item.data.title) {
-            return getNewTextElement({ el, text: item.data.title, maxLine: 1 })
+            return getNewTextElement({ el, text: item.data.title, maxLine: 3 })
           }
           if (checkTextType(el, 'content') && item.data.text) {
             return getNewTextElement({ el, text: item.data.text, maxLine: 3 })
@@ -333,10 +429,13 @@ export default () => {
         slides.push({
           ...coverTemplate,
           id: nanoid(10),
-          elements,
+          elements: stripPlaceholders(elements),
         })
       }
       else if (item.type === 'contents') {
+        // Slide mục lục mà không còn chương nào sau khi chuẩn hóa thì bỏ qua.
+        if (!item.data.items.length) continue
+
         const _contentsTemplates = getUseableTemplates(contentsTemplates, item.data.items.length, 'item')
         const contentsTemplate = _contentsTemplates[Math.floor(Math.random() * _contentsTemplates.length)]
 
@@ -357,9 +456,7 @@ export default () => {
               return aIndex - bIndex
             }
           }
-          const aIndex = a.left + a.top * 2
-          const bIndex = b.left + b.top * 2
-          return aIndex - bIndex
+          return (a.top - b.top) || (a.left - b.left)
         }).map(el => el.id)
 
         const sortedItems = contentsTemplate.elements.filter(el => checkTextType(el, 'item'))
@@ -385,9 +482,7 @@ export default () => {
             }
           }
 
-          const aIndex = a.left + a.top * 2
-          const bIndex = b.left + b.top * 2
-          return aIndex - bIndex
+          return (a.top - b.top) || (a.left - b.left)
         }).map(el => el.id)
 
         const longestText = item.data.items.reduce((longest, current) => current.length > longest.length ? current : longest, '')
@@ -395,7 +490,7 @@ export default () => {
         const unusedElIds: string[] = []
         const unusedGroupIds: string[] = []
         const elements = contentsTemplate.elements.map(el => {
-          if (el.type === 'image' && el.imageType && imgPool.value.length) return getNewImgElement(el)
+          if (el.type === 'image' && el.imageType) return getImageOrFallback(el, fallbackAccent)
           if (el.type !== 'text' && el.type !== 'shape') return el
           if (checkTextType(el, 'item')) {
             const index = sortedItemIds.findIndex(id => id === el.id)
@@ -415,16 +510,16 @@ export default () => {
         slides.push({
           ...contentsTemplate,
           id: nanoid(10),
-          elements,
+          elements: stripPlaceholders(elements),
         })
       }
       else if (item.type === 'transition') {
         transitionIndex.value = transitionIndex.value + 1
         const elements = transitionTemplate.value.elements.map(el => {
-          if (el.type === 'image' && el.imageType && imgPool.value.length) return getNewImgElement(el)
+          if (el.type === 'image' && el.imageType) return getImageOrFallback(el, fallbackAccent)
           if (el.type !== 'text' && el.type !== 'shape') return el
           if (checkTextType(el, 'title') && item.data.title) {
-            return getNewTextElement({ el, text: item.data.title, maxLine: 1 })
+            return getNewTextElement({ el, text: item.data.title, maxLine: 2 })
           }
           if (checkTextType(el, 'content') && item.data.text) {
             return getNewTextElement({ el, text: item.data.text, maxLine: 3 })
@@ -437,29 +532,26 @@ export default () => {
         slides.push({
           ...transitionTemplate.value,
           id: nanoid(10),
-          elements,
+          elements: stripPlaceholders(elements),
         })
       }
       else if (item.type === 'content') {
+        // Slide nội dung mà không còn mục nào sau khi chuẩn hóa thì bỏ qua.
+        if (!item.data.items.length) continue
+
         const _contentTemplates = getUseableTemplates(contentTemplates, item.data.items.length, 'item')
         const contentTemplate = _contentTemplates[Math.floor(Math.random() * _contentTemplates.length)]
 
         const sortedTitleItemIds = contentTemplate.elements.filter(el => checkTextType(el, 'itemTitle')).sort((a, b) => {
-          const aIndex = a.left + a.top * 2
-          const bIndex = b.left + b.top * 2
-          return aIndex - bIndex
+          return (a.top - b.top) || (a.left - b.left)
         }).map(el => el.id)
 
         const sortedTextItemIds = contentTemplate.elements.filter(el => checkTextType(el, 'item')).sort((a, b) => {
-          const aIndex = a.left + a.top * 2
-          const bIndex = b.left + b.top * 2
-          return aIndex - bIndex
+          return (a.top - b.top) || (a.left - b.left)
         }).map(el => el.id)
 
         const sortedNumberItemIds = contentTemplate.elements.filter(el => checkTextType(el, 'itemNumber')).sort((a, b) => {
-          const aIndex = a.left + a.top * 2
-          const bIndex = b.left + b.top * 2
-          return aIndex - bIndex
+          return (a.top - b.top) || (a.left - b.left)
         }).map(el => el.id)
 
         const itemTitles = []
@@ -472,13 +564,23 @@ export default () => {
         const longestTitle = itemTitles.reduce((longest, current) => current.length > longest.length ? current : longest, '')
         const longestText = itemTexts.reduce((longest, current) => current.length > longest.length ? current : longest, '')
 
+        // Hàng nào không có nội dung thật thì bỏ cả hàng (thẻ nền, chip số,
+        // tiêu đề, nội dung) để không còn chữ placeholder trên slide.
+        const unusedElIds: string[] = []
+        const unusedGroupIds: string[] = []
+        const markUnused = (el: PPTElement) => {
+          unusedElIds.push(el.id)
+          if (el.groupId) unusedGroupIds.push(el.groupId)
+        }
+
         const elements = contentTemplate.elements.map(el => {
-          if (el.type === 'image' && el.imageType && imgPool.value.length) return getNewImgElement(el)
+          if (el.type === 'image' && el.imageType) return getImageOrFallback(el, fallbackAccent)
           if (el.type !== 'text' && el.type !== 'shape') return el
           if (item.data.items.length === 1) {
             const contentItem = item.data.items[0]
-            if (checkTextType(el, 'content') && contentItem.text) {
-              return getNewTextElement({ el, text: contentItem.text, maxLine: 6 })
+            if (checkTextType(el, 'content')) {
+              if (contentItem.text) return getNewTextElement({ el, text: contentItem.text, maxLine: 6 })
+              markUnused(el)
             }
           }
           else {
@@ -488,6 +590,7 @@ export default () => {
               if (contentItem && contentItem.title) {
                 return getNewTextElement({ el, text: contentItem.title, longestText: longestTitle, maxLine: 1 })
               }
+              markUnused(el)
             }
             if (checkTextType(el, 'item')) {
               const index = sortedTextItemIds.findIndex(id => id === el.id)
@@ -495,34 +598,41 @@ export default () => {
               if (contentItem && contentItem.text) {
                 return getNewTextElement({ el, text: contentItem.text, longestText, maxLine: 4 })
               }
+              markUnused(el)
             }
             if (checkTextType(el, 'itemNumber')) {
               const index = sortedNumberItemIds.findIndex(id => id === el.id)
+              const contentItem = item.data.items[index]
+              if (!contentItem) {
+                markUnused(el)
+                return el
+              }
               const offset = item.offset || 0
               return getNewTextElement({ el, text: index + offset + 1 + '', maxLine: 1, digitPadding: true })
             }
           }
-          if (checkTextType(el, 'title') && item.data.title) {
-            return getNewTextElement({ el, text: item.data.title, maxLine: 1 })
+          if (checkTextType(el, 'title')) {
+            if (item.data.title) return getNewTextElement({ el, text: item.data.title, maxLine: 2 })
+            markUnused(el)
           }
           return el
-        })
+        }).filter(el => !unusedElIds.includes(el.id) && !(el.groupId && unusedGroupIds.includes(el.groupId)))
         slides.push({
           ...contentTemplate,
           id: nanoid(10),
-          elements,
+          elements: stripPlaceholders(elements),
         })
       }
       else if (item.type === 'end') {
         const endTemplate = endTemplates[Math.floor(Math.random() * endTemplates.length)]
         const elements = endTemplate.elements.map(el => {
-          if (el.type === 'image' && el.imageType && imgPool.value.length) return getNewImgElement(el)
+          if (el.type === 'image' && el.imageType) return getImageOrFallback(el, fallbackAccent)
           return el
         })
         slides.push({
           ...endTemplate,
           id: nanoid(10),
-          elements,
+          elements: stripPlaceholders(elements),
         })
       }
     }

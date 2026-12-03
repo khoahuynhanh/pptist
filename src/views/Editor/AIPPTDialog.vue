@@ -252,6 +252,26 @@ const createPPT = async (template?: { slides: Slide[], theme: SlideTheme }) => {
     const imgs = await api.getMockData('imgs')
     presetImgPool(imgs)
   }
+  else if (img.value === '') {
+    // Không chọn ảnh minh họa: tự lấy vài ảnh miễn phí theo chủ đề
+    // (Wikimedia Commons, searchImage đã dịch từ khóa Việt→Anh sẵn).
+    // Best-effort, tối đa 8 giây — lỗi thì bỏ qua, slide dùng shape trang
+    // trí thay khung hình, không làm hỏng luồng tạo slide.
+    try {
+      const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), 8000))
+      const res = await Promise.race([
+        api.searchImage({ query: keyword.value, per_page: 8 }).catch(() => null),
+        timeout,
+      ]) as { data?: { id: number | string; width: number; height: number; src: string }[] } | null
+      const items = (res?.data || []).filter(item => item && item.src && item.width > 0 && item.height > 0)
+      if (items.length) {
+        presetImgPool(items.map(item => ({ id: String(item.id), src: item.src, width: item.width, height: item.height })))
+      }
+    }
+    catch {
+      // bỏ qua, tạo slide tiếp bằng shape dự phòng
+    }
+  }
 
   // Không còn mẫu JSON có sẵn: dùng mẫu mặc định tạo bằng code (đủ 5 loại
   // slide cho useAIPPT) với theme hiện tại của bài; chỉ khi người dùng tải
@@ -262,22 +282,30 @@ const createPPT = async (template?: { slides: Slide[], theme: SlideTheme }) => {
 
   const reader: ReadableStreamDefaultReader = stream.body.getReader()
   const decoder = new TextDecoder('utf-8')
-  
+
+  // Đệm dòng JSON dở qua các chunk: textToStreamResponse() cắt stream thành
+  // đoạn 120 ký tự nên 1 dòng JSONL có thể bị chẻ đôi giữa 2 chunk — chỉ
+  // parse dòng đã kết thúc bằng xuống dòng, phần dở giữ lại cho chunk sau.
+  // (Trước đây parse ngay từng chunk khiến dòng JSON bị cắt dở, nội dung
+  // slide rớt mất hoặc chỉ còn mảnh câu.)
+  let lineBuffer = ''
   const readStream = () => {
     reader.read().then(({ done, value }) => {
       if (done) {
+        if (lineBuffer.trim()) processChunk(lineBuffer)
         loading.value = false
         message.closeAll()
         mainStore.setAIPPTDialogState(false)
         slidesStore.setTheme(templateTheme)
         return
       }
-  
-      const chunk = decoder.decode(value, { stream: true })
-      const lines = chunk.split(/\n+/)
+
+      lineBuffer += decoder.decode(value, { stream: true })
+      const lines = lineBuffer.split('\n')
+      lineBuffer = lines.pop() || ''
 
       for (const line of lines) {
-        if (line) processChunk(line)
+        if (line.trim()) processChunk(line)
       }
 
       readStream()
@@ -289,7 +317,7 @@ const createPPT = async (template?: { slides: Slide[], theme: SlideTheme }) => {
       const text = chunk.replace('```jsonl', '').replace('```json', '').replace('```', '').trim()
       if (text) {
         const slide: AIPPTSlide = JSON.parse(jsonrepair(text))
-        AIPPT(templateSlides, [slide])
+        AIPPT(templateSlides, [slide], undefined, templateTheme.themeColors?.[0])
       }
     }
     catch (err) {

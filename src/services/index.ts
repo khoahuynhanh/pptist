@@ -209,7 +209,7 @@ Yêu cầu định dạng — CHỈ trả về các dòng JSON (JSONL), mỗi d�
 - Với mỗi chương: một dòng {"type":"transition","data":{"title":"<tên chương>","text":"<1 câu giới thiệu chương>"}} rồi với mỗi mục trong chương đó, một dòng {"type":"content","data":{"title":"<tên mục>","items":[{"title":"<tiêu đề ý, 2-6 từ>","text":"<1-2 câu diễn giải, dưới 30 từ>"}, ...]}}
 - Dòng cuối: {"type":"end"}
 Quy tắc:
-- Mỗi slide "content" có 2-4 items, mỗi item gồm "title" ngắn và "text" diễn giải.
+- Mỗi slide "content" có 2-4 items; mỗi item BẮT BUỘC có đủ cả "title" (2-6 từ) và "text" (1-2 câu diễn giải, dưới 30 từ) — không được bỏ trống "text", không được chỉ có "title".
 - Giữ đúng thứ tự chương/mục trong dàn ý. Dùng dấu ngoặc kép cho chuỗi JSON, không thêm dấu phẩy thừa.`
 }
 
