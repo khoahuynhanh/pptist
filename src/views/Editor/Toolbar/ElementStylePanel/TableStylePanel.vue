@@ -225,7 +225,8 @@ const { handleElement, handleElementId, tableTextAttrs, selectedTableCells: sele
 const themeColor = computed(() => slidesStore.theme.themeColors[0])
 
 const fontSizeOptions = [
-  '12px', '14px', '16px', '18px', '20px', '22px', '24px', '28px', '32px',
+  '12px', '13px', '14px', '15px', '16px', '17px', '18px', '19px', '20px', '21px',
+  '22px', '23px', '24px', '25px', '26px', '27px', '28px', '30px', '32px',
 ]
 
 const cellAttrs = computed(() => {

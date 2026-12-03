@@ -152,7 +152,7 @@ const execCommand = ({ target, action }: RichTextCommand) => {
       setListStyle(editorView, { key: 'fontsize', value: item.value })
     }
     else if (item.command === 'fontsize-add') {
-      const step = item.value ? +item.value : 2
+      const step = item.value ? +item.value : 1
       autoSelectAll(editorView)
       const fontsize = getFontsize(editorView) + step + 'px'
       const mark = editorView.state.schema.marks.fontsize.create({ fontsize })
@@ -160,7 +160,7 @@ const execCommand = ({ target, action }: RichTextCommand) => {
       setListStyle(editorView, { key: 'fontsize', value: fontsize })
     }
     else if (item.command === 'fontsize-reduce') {
-      const step = item.value ? +item.value : 2
+      const step = item.value ? +item.value : 1
       autoSelectAll(editorView)
       let fontsize = getFontsize(editorView) - step
       if (fontsize < 12) fontsize = 12
@@ -346,13 +346,7 @@ const execCommand = ({ target, action }: RichTextCommand) => {
     }
   }
 
-  // Không cướp focus khi người dùng đang gõ trong ô nhập (VD ô mã hex của
-  // bảng màu): mỗi lần đổi màu sẽ gọi execCommand, focus() sẽ kéo focus
-  // khỏi ô nhập về hộp chữ, Enter sau đó rơi vào hộp chữ và xóa mất chữ
-  // đang chọn. Chỉ focus lại hộp chữ khi focus không ở trong ô nhập.
-  const activeEl = document.activeElement as HTMLElement | null
-  const isTypingInInput = !!activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')
-  if (!isTypingInInput) editorView.focus()
+  editorView.focus()
   handleInput()
   handleClick()
 }

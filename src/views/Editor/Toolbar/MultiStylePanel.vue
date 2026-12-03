@@ -108,14 +108,14 @@
         class="font-size-btn"
         style="width: 20%;"
         v-tooltip="'Tăng cỡ chữ'"
-        @click="updateFontStyle('fontsize-add', '2')"
+        @click="updateFontStyle('fontsize-add', '1')"
       ><i-icon-park-outline:font-size />+</Button>
       <Button
         last
         class="font-size-btn"
         style="width: 20%;"
         v-tooltip="'Giảm cỡ chữ'"
-        @click="updateFontStyle('fontsize-reduce', '2')"
+        @click="updateFontStyle('fontsize-reduce', '1')"
       ><i-icon-park-outline:font-size />-</Button>
     </ButtonGroup>
     <RadioGroup 

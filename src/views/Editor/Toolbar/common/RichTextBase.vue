@@ -1,7 +1,5 @@
 <template>
   <div class="rich-text-base">
-    <div class="sub-group">
-      <div class="sub-title">Phông &amp; cỡ chữ</div>
     <SelectGroup class="row">
       <Select
         class="font-select"
@@ -16,40 +14,67 @@
           <i-icon-park-outline:font-size />
         </template>
       </Select>
-      <Select
-        class="size-select"
-        :value="richTextAttrs.fontsize"
-        search
-        searchLabel="Nhập cỡ chữ, vd 19"
-        autofocus
-        allow-custom
-        @update:value="value => handleFontSizeChange(value)"
-        :options="fontSizeOptions.map(item => ({
-          label: item, value: item
-        }))"
-      >
-        <template #icon>
-          <i-icon-park-outline:add-text />
-        </template>
-      </Select>
+      <div class="size-select size-edit">
+        <Input
+          simple
+          :value="sizeText"
+          placeholder="Cỡ chữ, vd 19"
+          @update:value="value => sizeText = value"
+          @enter="commitSizeText"
+          @blur="commitSizeText"
+        />
+        <Popover trigger="click" placement="bottom" v-model:value="sizePopoverVisible">
+          <template #content>
+            <div class="size-presets">
+              <div
+                class="size-preset"
+                :class="{ 'selected': item === richTextAttrs.fontsize }"
+                v-for="item in fontSizeOptions"
+                :key="item"
+                @click="() => { handleFontSizeChange(item); sizePopoverVisible = false }"
+              >{{ item }}</div>
+            </div>
+          </template>
+          <div class="size-chevron" v-tooltip="'Chọn cỡ chữ'"><i-icon-park-outline:down /></div>
+        </Popover>
+      </div>
     </SelectGroup>
 
     <ButtonGroup class="row" passive>
-      <Button
-        class="font-size-btn grow"
-        v-tooltip="'Giảm cỡ chữ'"
-        @click="emitRichTextCommand('fontsize-reduce')"
-      ><i-icon-park-outline:font-size />-</Button>
-      <Button
-        class="font-size-btn grow"
+      <Popover trigger="click" class="color-popover">
+        <template #content>
+          <ColorPicker
+            :modelValue="richTextAttrs.color"
+            @update:modelValue="value => emitRichTextCommand('color', value)"
+          />
+        </template>
+        <TextColorButton first v-tooltip="'Màu chữ'" :color="richTextAttrs.color">
+          <i-icon-park-outline:text />
+        </TextColorButton>
+      </Popover>
+      <Popover trigger="click" class="color-popover">
+        <template #content>
+          <ColorPicker
+            :modelValue="richTextAttrs.backcolor"
+            @update:modelValue="value => emitRichTextCommand('backcolor', value)"
+          />
+        </template>
+        <TextColorButton v-tooltip="'Tô sáng chữ'" :color="richTextAttrs.backcolor">
+          <i-icon-park-outline:high-light />
+        </TextColorButton>
+      </Popover>
+      <Button 
+        class="font-size-btn step-btn"
         v-tooltip="'Tăng cỡ chữ'"
         @click="emitRichTextCommand('fontsize-add')"
       ><i-icon-park-outline:font-size />+</Button>
+      <Button
+        last
+        class="font-size-btn step-btn"
+        v-tooltip="'Giảm cỡ chữ'"
+        @click="emitRichTextCommand('fontsize-reduce')"
+      ><i-icon-park-outline:font-size />-</Button>
     </ButtonGroup>
-    </div>
-
-    <div class="sub-group">
-      <div class="sub-title">Kiểu dáng</div>
 
     <ButtonGroup class="row">
       <CheckboxButton 
@@ -114,38 +139,7 @@
         @click="emitRichTextCommand('blockquote')"
       ><i-icon-park-outline:quote /></CheckboxButton>
     </ButtonGroup>
-    </div>
 
-    <div class="sub-group">
-      <div class="sub-title">Màu chữ</div>
-      <div class="row">
-        <Popover trigger="click" class="color-popover">
-          <template #content>
-            <ColorPicker
-              :modelValue="richTextAttrs.color"
-              @update:modelValue="value => emitRichTextCommand('color', value)"
-            />
-          </template>
-          <TextColorButton v-tooltip="'Màu chữ'" :color="richTextAttrs.color">
-            <i-icon-park-outline:text />
-          </TextColorButton>
-        </Popover>
-        <Popover trigger="click" class="color-popover">
-          <template #content>
-            <ColorPicker
-              :modelValue="richTextAttrs.backcolor"
-              @update:modelValue="value => emitRichTextCommand('backcolor', value)"
-            />
-          </template>
-          <TextColorButton v-tooltip="'Tô sáng chữ'" :color="richTextAttrs.backcolor">
-            <i-icon-park-outline:high-light />
-          </TextColorButton>
-        </Popover>
-      </div>
-    </div>
-
-    <div class="sub-group">
-      <div class="sub-title">Công cụ</div>
     <ButtonGroup class="row" passive>
       <Popover trigger="click" v-model:value="AIPopoverVisible" class="tool-popover">
         <template #content>
@@ -190,11 +184,8 @@
         ><i-icon-park-outline:link-one /></CheckboxButton>
       </Popover>
     </ButtonGroup>
-    </div>
     <Divider :margin="8" />
 
-    <div class="sub-group">
-      <div class="sub-title">Căn lề &amp; danh sách</div>
     <RadioGroup 
       class="row" 
       button-style="solid" 
@@ -278,7 +269,6 @@
         </Popover>
       </ButtonGroup>
     </div>
-    </div>
   </div>
 </template>
 
@@ -312,10 +302,24 @@ const { handleElement, handleElementId, richTextAttrs, textFormatPainter } = sto
 const { toggleTextFormatPainter } = useTextFormatPainter()
 
 const fontSizeOptions = [
-  '12px', '14px', '16px', '18px', '20px', '22px', '24px', '28px', '32px',
-  '36px', '40px', '44px', '48px', '54px', '60px', '66px', '72px', '76px',
+  '12px', '13px', '14px', '15px', '16px', '17px', '18px', '19px', '20px', '21px',
+  '22px', '23px', '24px', '25px', '26px', '27px', '28px', '30px', '32px', '36px',
+  '40px', '44px', '48px', '54px', '60px', '66px', '72px', '76px',
   '80px', '88px', '96px', '104px', '112px', '120px',
 ]
+
+// Ô cỡ chữ gõ trực tiếp được (như PowerPoint): chữ trong ô đồng bộ với cỡ
+// chữ đang chọn; Enter hoặc click ra ngoài thì áp dụng; nhập sai thì trả về
+// cỡ hiện tại. Trước đây ô này chỉ là Select hiển thị nên bấm vào gõ không được.
+const sizeText = ref('')
+const sizePopoverVisible = ref(false)
+watch(() => richTextAttrs.value.fontsize, (size) => { sizeText.value = size }, { immediate: true })
+const commitSizeText = () => {
+  const size = normalizeFontSize(sizeText.value)
+  if (!size) { sizeText.value = richTextAttrs.value.fontsize; return }
+  sizeText.value = size
+  handleFontSizeChange(size)
+}
 
 const emitRichTextCommand = (command: string, value?: string) => {
   emitter.emit(EmitterEvents.RICH_TEXT_COMMAND, { action: { command, value } })
@@ -454,19 +458,6 @@ const execAI = async (command: string) => {
 .full-width {
   width: 100%;
 }
-.sub-group {
-  margin-bottom: 10px;
-
-  &:last-child {
-    margin-bottom: 0;
-  }
-}
-.sub-title {
-  font-size: 11px;
-  color: #a6a6a6;
-  letter-spacing: .5px;
-  margin-bottom: 6px;
-}
 .font-select {
   flex: 3;
   min-width: 0;
@@ -475,8 +466,62 @@ const execAI = async (command: string) => {
   flex: 2;
   min-width: 0;
 }
+// Ô cỡ chữ gõ trực tiếp: Input không viền nằm trong khung có viền, nút mũi
+// tên bên phải mở danh sách cỡ mẫu.
+.size-edit {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid #d9d9d9;
+  border-radius: $borderRadius;
+  background-color: #fff;
+  transition: border-color .25s;
+
+  &:hover {
+    border-color: $themeColor;
+  }
+  &:focus-within {
+    border-color: $themeColor;
+  }
+  .size-chevron {
+    flex: none;
+    width: 26px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #bfbfbf;
+    cursor: pointer;
+  }
+}
+.size-presets {
+  max-height: 260px;
+  width: 92px;
+  padding: 5px;
+  overflow: auto;
+  font-size: 13px;
+}
+.size-preset {
+  height: 32px;
+  line-height: 32px;
+  padding: 0 8px;
+  border-radius: $borderRadius;
+  cursor: pointer;
+
+  &:hover {
+    background-color: rgba($themeColor, .05);
+  }
+  &.selected {
+    color: $themeColor;
+    font-weight: 700;
+  }
+}
 .color-popover {
-  flex: 1;
+  flex: 3;
+  min-width: 0;
+}
+.step-btn {
+  flex: 2;
   min-width: 0;
 }
 .tool-popover {
