@@ -71,6 +71,7 @@
               <PopoverMenuItem center><i-icon-park-outline:upload class="icon" /> Tải ảnh lên</PopoverMenuItem>
             </FileInput>
             <PopoverMenuItem center @click="openImageLibPanel(); imageMenuVisible = false"><i-icon-park-outline:picture class="icon" /> Thư viện ảnh trực tuyến</PopoverMenuItem>
+            <PopoverMenuItem center @click="openIconLibPanel(); imageMenuVisible = false"><i-icon-park-outline:application class="icon" /> Thư viện icon</PopoverMenuItem>
           </template>
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
@@ -329,6 +330,11 @@ const toggleSymbolPanel = () => {
 // 打开图库面板
 const openImageLibPanel = () => {
   mainStore.setImageLibPanelState(true)
+}
+
+// 打开图标库面板
+const openIconLibPanel = () => {
+  mainStore.setIconLibPanelState(true)
 }
 </script>
 

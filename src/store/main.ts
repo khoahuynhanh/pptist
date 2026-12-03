@@ -43,6 +43,7 @@ export interface MainState {
   showSymbolPanel: boolean
   showMarkupPanel: boolean
   showImageLibPanel: boolean
+  showIconLibPanel: boolean
   showAIPPTDialog: boolean | 'running'
 }
 
@@ -85,6 +86,7 @@ export const useMainStore = defineStore('main', {
     showSymbolPanel: false, // 打开符号面板
     showMarkupPanel: false, // 打开类型标注面板
     showImageLibPanel: false, // 打开图片库面板
+    showIconLibPanel: false, // 打开图标库面板
     showAIPPTDialog: false, // 打开AIPPT创建窗口
   }),
 
@@ -240,6 +242,10 @@ export const useMainStore = defineStore('main', {
 
     setImageLibPanelState(show: boolean) {
       this.showImageLibPanel = show
+    },
+
+    setIconLibPanelState(show: boolean) {
+      this.showIconLibPanel = show
     },
 
     setAIPPTDialogState(show: boolean | 'running') {

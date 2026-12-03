@@ -30,6 +30,7 @@
   <MarkupPanel v-if="showMarkupPanel" />
   <SymbolPanel v-if="showSymbolPanel" />
   <ImageLibPanel v-if="showImageLibPanel" />
+  <IconLibPanel v-if="showIconLibPanel" />
   <ChartDataEditorDialog />
   <LatexEditorDialog />
 
@@ -82,6 +83,7 @@ import NotesPanel from './NotesPanel.vue'
 import SymbolPanel from './SymbolPanel.vue'
 import MarkupPanel from './MarkupPanel.vue'
 import ImageLibPanel from './ImageLibPanel.vue'
+import IconLibPanel from './IconLibPanel.vue'
 import AIPPTDialog from './AIPPTDialog.vue'
 import Modal from '@/components/Modal.vue'
 import Button from '@/components/Button.vue'
@@ -96,6 +98,7 @@ const {
   showSymbolPanel,
   showMarkupPanel,
   showImageLibPanel,
+  showIconLibPanel,
   showAIPPTDialog,
   isEditingMaster,
 } = storeToRefs(mainStore)
