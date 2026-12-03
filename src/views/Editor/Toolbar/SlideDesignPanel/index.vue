@@ -276,6 +276,10 @@
     </div>
 
     <div class="row">
+      <Button style="flex: 1;" @click="fontColorDialogVisible = true"><i-icon-park-outline:check /> Đổi font & màu toàn bài</Button>
+    </div>
+
+    <div class="row">
       <Button style="flex: 1;" @click="themeStylesExtractVisible = true"><i-icon-park-outline:platte /> Trích chủ đề từ slide</Button>
     </div>
 
@@ -338,6 +342,14 @@
   >
     <LayoutSuggestDialog @close="layoutSuggestVisible = false" />
   </Modal>
+
+  <Modal
+    v-model:visible="fontColorDialogVisible"
+    :width="360"
+    @closed="fontColorDialogVisible = false"
+  >
+    <FontColorDialog @close="fontColorDialogVisible = false" />
+  </Modal>
 </template>
 
 <script lang="ts" setup>
@@ -363,6 +375,7 @@ import { toFixed } from '@/utils/common'
 
 import ThemeStylesExtract from './ThemeStylesExtract.vue'
 import ThemeColorsSetting from './ThemeColorsSetting.vue'
+import FontColorDialog from './FontColorDialog.vue'
 import ViewportSizeSetting from './ViewportSizeSetting.vue'
 import LayoutSuggestDialog from '@/components/LayoutSuggestDialog.vue'
 import SVGLine from '../common/SVGLine.vue'
@@ -391,6 +404,7 @@ const themeStylesExtractVisible = ref(false)
 const themeColorsSettingVisible = ref(false)
 const customViewportSizeVisible = ref(false)
 const layoutSuggestVisible = ref(false)
+const fontColorDialogVisible = ref(false)
 const currentGradientIndex = ref(0)
 const lineStyleOptions = ref<LineStyleType[]>(['solid', 'dashed', 'dotted'])
 
