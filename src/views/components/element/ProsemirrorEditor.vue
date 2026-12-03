@@ -346,7 +346,13 @@ const execCommand = ({ target, action }: RichTextCommand) => {
     }
   }
 
-  editorView.focus()
+  // Không cướp focus khi người dùng đang gõ trong ô nhập (VD ô mã hex của
+  // bảng màu): mỗi lần đổi màu sẽ gọi execCommand, focus() sẽ kéo focus
+  // khỏi ô nhập về hộp chữ, Enter sau đó rơi vào hộp chữ và xóa mất chữ
+  // đang chọn. Chỉ focus lại hộp chữ khi focus không ở trong ô nhập.
+  const activeEl = document.activeElement as HTMLElement | null
+  const isTypingInInput = !!activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')
+  if (!isTypingInInput) editorView.focus()
   handleInput()
   handleClick()
 }
