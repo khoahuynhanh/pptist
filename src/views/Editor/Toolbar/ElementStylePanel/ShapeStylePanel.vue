@@ -104,6 +104,7 @@
         <div style="width: 40%;">Ngang:</div>
         <Slider
           style="width: 60%;"
+          :key="'pan-x-' + patternScale"
           :min="-maxPan"
           :max="maxPan"
           :step="0.01"
@@ -116,6 +117,7 @@
         <div style="width: 40%;">Dọc:</div>
         <Slider
           style="width: 60%;"
+          :key="'pan-y-' + patternScale"
           :min="-maxPan"
           :max="maxPan"
           :step="0.01"

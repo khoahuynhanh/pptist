@@ -26,6 +26,7 @@ export interface MainState {
   creatingCustomShape: boolean
   toolbarState: ToolbarStates
   clipingImageElementId: string
+  adjustingPatternElementId: string
   isScaling: boolean
   isEditingMaster: boolean
   richTextAttrs: TextAttrs
@@ -67,6 +68,7 @@ export const useMainStore = defineStore('main', {
     creatingCustomShape: false, // 正在绘制任意多边形
     toolbarState: ToolbarStates.SLIDE_DESIGN, // 右侧工具栏状态
     clipingImageElementId: '', // 当前正在裁剪的图片ID  
+    adjustingPatternElementId: '', // 当前正在调整填充图片的形状ID
     richTextAttrs: defaultRichTextAttrs, // 富文本状态
     tableTextAttrs: defaultTableTextAttrs, // 表格文字状态
     selectedTableCells: [], // 选中的表格单元格
@@ -174,6 +176,10 @@ export const useMainStore = defineStore('main', {
   
     setClipingImageElementId(elId: string) {
       this.clipingImageElementId = elId
+    },
+  
+    setAdjustingPatternElementId(elId: string) {
+      this.adjustingPatternElementId = elId
     },
   
     setRichtextAttrs(attrs: TextAttrs) {

@@ -225,6 +225,41 @@ const execCommand = ({ target, action }: RichTextCommand) => {
       }
       editorView.dispatch(tr)
     }
+    else if (item.command === 'lowercase') {
+      // Viết thường toàn bộ chữ trong vùng chọn; nếu không có vùng chọn thì
+      // viết thường toàn bộ hộp chữ (autoSelectAll). Đổi nội dung chữ thật
+      // (không phải CSS text-transform) nên xuất PPTX cũng ra chữ thường,
+      // và đi qua handleInput() bên dưới nên có trong lịch sử hoàn tác.
+      autoSelectAll(editorView)
+      const { state } = editorView
+      const { $from, $to } = state.selection
+      const ranges: { from: number; to: number; text: string; marks: readonly Mark[] }[] = []
+      state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
+        if (node.isText) {
+          const from = Math.max(pos, $from.pos)
+          const to = Math.min(pos + node.nodeSize, $to.pos)
+          if (from < to) {
+            ranges.push({
+              from,
+              to,
+              text: (node.text || '').slice(from - pos, to - pos),
+              marks: node.marks,
+            })
+          }
+        }
+      })
+      // Thay từ cuối lên đầu để vị trí các đoạn trước không bị lệch
+      // (toLowerCase của JS giữ đúng dấu tiếng Việt: Đ→đ, À→à, Ố→ố...)
+      const tr = state.tr
+      for (let i = ranges.length - 1; i >= 0; i--) {
+        const range = ranges[i]
+        const lower = range.text.toLowerCase()
+        if (lower !== range.text) {
+          tr.replaceWith(range.from, range.to, state.schema.text(lower, range.marks))
+        }
+      }
+      editorView.dispatch(tr)
+    }
     else if (item.command === 'blockquote') {
       const isBlockquote = isActiveOfParentNodeType('blockquote', editorView.state)
       if (isBlockquote) lift(editorView.state, editorView.dispatch)

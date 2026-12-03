@@ -18,6 +18,8 @@
     >
       <div 
         class="element-content" 
+        ref="patternContentRef"
+        :class="{ 'adjusting-pattern': isAdjusting, 'dragging-pattern': isDragging }"
         :style="{
           opacity: elementInfo.opacity,
           filter: shadowStyle ? `drop-shadow(${shadowStyle})` : '',
@@ -26,10 +28,10 @@
           fontFamily: text.defaultFontName,
         }"
         v-contextmenu="contextmenus"
-        @mousedown="$event => handleSelectElement($event)"
+        @mousedown="$event => handleMouseDown($event)"
         @mouseup="execFormatPainter()"
         @touchstart="$event => handleSelectElement($event)"
-        @dblclick="startEdit()"
+        @dblclick="$event => handleDblClick($event)"
       >
         <svg 
           overflow="visible" 
@@ -94,7 +96,7 @@
             :value="text.content"
             @update="({ value, ignore }) => updateText(value, ignore)"
             @blur="() => { runAutofit(); checkEmptyText() }"
-            @mousedown="$event => handleSelectElement($event, false)"
+            @mousedown="$event => isAdjusting ? handleMouseDown($event) : handleSelectElement($event, false)"
           />
         </div>
       </div>
@@ -103,7 +105,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, onMounted, ref, watch, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, toRef, watch, useTemplateRef } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { PPTShapeElement, ShapeText } from '@/types/slides'
@@ -113,6 +115,7 @@ import useElementShadow from '@/views/components/element/hooks/useElementShadow'
 import useElementFlip from '@/views/components/element/hooks/useElementFlip'
 import useElementFill from '@/views/components/element/hooks/useElementFill'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
+import useShapePatternAdjust from '@/hooks/useShapePatternAdjust'
 import { autofitTextContent, notifyAutofitted, notifyAutofitMinScale, shouldAutofitOnLoad, markAutofittedOnLoad } from '@/utils/textAutofit'
 
 import GradientDefs from './GradientDefs.vue'
@@ -137,6 +140,21 @@ const handleSelectElement = (e: MouseEvent | TouchEvent, canMove = true) => {
   e.stopPropagation()
 
   props.selectElement(e, props.elementInfo, canMove)
+}
+
+// Chỉnh hình trực tiếp trong shape (pattern fill) bằng kéo/lăn chuột
+const patternContentRef = useTemplateRef<HTMLElement>('patternContentRef')
+const { isAdjusting, isDragging, enterAdjustMode, exitAdjustMode, startPatternDrag } = useShapePatternAdjust(toRef(props, 'elementInfo'), patternContentRef)
+
+// Trong chế độ chỉnh hình, mousedown trên shape kéo HÌNH bên trong thay vì
+// kéo di chuyển element (không gọi handleSelectElement / selectElement).
+const handleMouseDown = (e: MouseEvent) => {
+  if (isAdjusting.value) {
+    e.stopPropagation()
+    startPatternDrag(e)
+    return
+  }
+  handleSelectElement(e)
 }
 
 const execFormatPainter = () => {
@@ -170,6 +188,8 @@ const editable = ref(false)
 watch(handleElementId, () => {
   if (handleElementId.value !== props.elementInfo.id) {
     if (editable.value) editable.value = false
+    // Bấm ra ngoài shape / chọn element khác → thoát chế độ chỉnh hình
+    exitAdjustMode()
   }
 })
 
@@ -251,6 +271,47 @@ const startEdit = () => {
   editable.value = true
   nextTick(() => prosemirrorEditorRef.value && prosemirrorEditorRef.value.focus())
 }
+
+// Shape vừa có hình vừa có chữ: chỉ mở sửa chữ khi double-click đúng vào
+// khung chữ đang hiển thị, còn lại vào chế độ chỉnh hình.
+const hasText = computed(() => {
+  return (text.value.content || '').replace(/<[^>]+>/g, '').trim() !== ''
+})
+
+const isPointInTextBox = (e: MouseEvent) => {
+  const editor = shapeTextRef.value?.querySelector('.ProseMirror')
+  if (!editor) return false
+  const rect = editor.getBoundingClientRect()
+  const pad = 4
+  return e.clientX >= rect.left - pad && e.clientX <= rect.right + pad &&
+         e.clientY >= rect.top - pad && e.clientY <= rect.bottom + pad
+}
+
+const handleDblClick = (e: MouseEvent) => {
+  // Shape khóa: giữ nguyên hành vi cũ
+  if (props.elementInfo.lock) {
+    startEdit()
+    return
+  }
+  if (props.elementInfo.pattern) {
+    // Double-click lần nữa vào shape → thoát chế độ chỉnh hình (toggle)
+    if (isAdjusting.value) {
+      exitAdjustMode()
+      return
+    }
+    // Bấm đúng khung chữ thì sửa chữ; không đo được khung chữ (hoặc không
+    // có chữ) thì vào chế độ chỉnh hình.
+    if (hasText.value && isPointInTextBox(e)) {
+      startEdit()
+      return
+    }
+    // Thoát sửa chữ nếu đang mở rồi vào chế độ chỉnh hình
+    editable.value = false
+    enterAdjustMode()
+    return
+  }
+  startEdit()
+}
 </script>
 
 <style lang="scss" scoped>
@@ -276,6 +337,17 @@ const startEdit = () => {
   position: relative;
   font-family: $textElementFont;
   cursor: move;
+
+  // Đang chỉnh hình trong shape: grab/grabbing + viền đứt nét (khác với
+  // viền chọn thường là nét liền 1px $themeColor ở ShapeElementOperate).
+  &.adjusting-pattern {
+    cursor: grab;
+    outline: 2px dashed $themeColor;
+    outline-offset: 2px;
+  }
+  &.adjusting-pattern.dragging-pattern {
+    cursor: grabbing;
+  }
 
   svg {
     transform-origin: 0 0;

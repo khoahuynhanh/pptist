@@ -114,6 +114,11 @@
       >AA</CheckboxButton>
       <CheckboxButton
         class="grow"
+        v-tooltip="'Viết thường toàn bộ'"
+        @click="emitRichTextCommand('lowercase')"
+      >aa</CheckboxButton>
+      <CheckboxButton
+        class="grow"
         :checked="richTextAttrs.code"
         v-tooltip="'Mã nội dòng'"
         @click="emitRichTextCommand('code')"
