@@ -14,6 +14,7 @@ import { storeToRefs } from 'pinia'
 import { useKeyboardStore, useMainStore } from '@/store'
 import type { EditorView } from 'prosemirror-view'
 import { toggleMark, wrapIn, lift } from 'prosemirror-commands'
+import { TextSelection } from 'prosemirror-state'
 import type { Mark } from 'prosemirror-model'
 import { initProsemirrorEditor, createDocument } from '@/utils/prosemirror'
 import { isActiveOfParentNodeType, findNodesWithSameMark, getTextAttrs, autoSelectAll, addMark, markActive, getFontsize } from '@/utils/prosemirror/utils'
@@ -134,6 +135,12 @@ const execCommand = ({ target, action }: RichTextCommand) => {
   if (target && target !== props.elementId) return
 
   const actions = ('command' in action) ? [action] : action
+
+  // Ghi lại vị trí con trỏ trước khi chạy lệnh: các lệnh dùng autoSelectAll
+  // sẽ chọn hết chữ khi không có vùng chọn, cần trả con trỏ về đúng chỗ cũ
+  // sau khi áp lệnh, nếu không gõ chữ sẽ ghi đè toàn bộ chữ.
+  const { from: selFrom } = editorView.state.selection
+  const selectionWasEmpty = editorView.state.selection.empty
 
   for (const item of actions) {
     if (item.command === 'fontname' && item.value !== undefined) {
@@ -344,6 +351,16 @@ const execCommand = ({ target, action }: RichTextCommand) => {
     else if (item.command === 'replace' && item.value) {
       replaceText(editorView, item.value)
     }
+  }
+
+  // Nếu trước đó chỉ là con trỏ (không có vùng chọn) mà sau khi chạy lệnh
+  // cả hộp chữ đang bị chọn (do autoSelectAll chọn hết để áp lệnh), trả con
+  // trỏ về đúng vị trí cũ — nếu không, gõ chữ sẽ ghi đè toàn bộ chữ.
+  if (selectionWasEmpty && !editorView.state.selection.empty) {
+    const pos = Math.min(selFrom, editorView.state.doc.content.size)
+    editorView.dispatch(
+      editorView.state.tr.setSelection(TextSelection.create(editorView.state.doc, pos))
+    )
   }
 
   // Không cướp focus khi người dùng đang gõ trong ô nhập (VD ô mã hex của
