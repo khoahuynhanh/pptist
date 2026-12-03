@@ -1,21 +1,21 @@
 import { nanoid } from 'nanoid'
-import { SHAPE_PATH_FORMULAS } from '@/configs/shapes'
-import type { Gradient, PPTElement, PPTImageElement, PPTShapeElement, PPTTextElement, Slide, SlideTheme, TextAlignVertical, TextType } from '@/types/slides'
-import { ShapePathFormulasKeys } from '@/types/slides'
+import type { PPTElement, PPTImageElement, PPTShapeElement, PPTTextElement, Slide, SlideTheme, TextAlignVertical, TextType } from '@/types/slides'
 
-// Mẫu mặc định cho AIPPT — PHONG CÁCH HIỆN ĐẠI.
-// Chữ lớn, khoảng trắng thoáng, nền tối/gradient, thẻ trắng bo góc có bóng
-// đổ, ảnh bo góc. Màu lấy từ theme hiện tại của bài (accent + fontColor),
-// không tự bịa theme mới.
-// - cover: nền tối ink + vòng gradient + tiêu đề trắng cực lớn + ảnh bo góc.
-// - contents: nền giấy sáng, hàng editorial — số khổng lồ màu accent +
-//   tên chương đậm + đường kẻ mảnh (không thẻ nền/chip vuông).
-// - transition: nền gradient accent → đậm, số chương trắng khổng lồ mờ,
-//   tiêu đề trắng lớn, ảnh phải bo góc.
-// - content: nền giấy sáng, tiêu đề lớn, các mục là THẺ TRẮNG bo góc +
-//   bóng đổ mềm + vạch accent trái + số accent; 4 mục xếp lưới 2x2.
-// - content 1 mục: chữ trái + khung hình phải bo góc.
-// - end: nền tối ink, chữ cảm ơn trắng cực lớn ở giữa + vạch gradient.
+// Mẫu mặc định cho AIPPT — theo đúng file mẫu người dùng gửi
+// ("White Blue and Yellow Geometric Modern Minimalist Presentation"):
+// nền xám nhạt #F2F2F2, xanh navy #001E6C, vàng #FAD02C; cung tròn đồng tâm
+// ở 2 góc đối diện, lưới chấm bi, motif ô vuông + chấm bi ở giữa dưới;
+// tiêu đề Montserrat Bold VIẾT HOA, nội dung Inter, chữ navy.
+// - cover: tiêu đề trắng... không — tiêu đề navy cực lớn ở giữa + cung tròn
+//   2 góc + chấm bi + motif, không ảnh (đúng file mẫu).
+// - contents: "MỤC LỤC" + mỗi chương 1 hàng: vòng tròn vàng + số navy +
+//   tên chương đậm.
+// - transition: vòng tròn vàng lớn + số chương navy + tiêu đề viết hoa.
+// - content: tiêu đề viết hoa ở giữa; 2-3 mục xếp cột như slide "COST
+//   PROJECTIONS" trong file mẫu (vòng tròn vàng + tiêu đề mục + nội dung);
+//   4 mục xếp lưới 2x2; 1 mục: chữ trái + ảnh phải (như các slide có hình
+//   trong file mẫu).
+// - end: "CẢM ƠN BẠN ĐÃ LẮNG NGHE" ở giữa.
 // Ô chữ đều rộng rãi, tiêu đề cho phép xuống 2-3 dòng để không cắt chữ.
 // Khung hình là element image kèm imageType để useAIPPT() điền ảnh từ pool;
 // khi pool rỗng, useAIPPT() thay bằng shape trang trí (không để ảnh trống).
@@ -24,73 +24,18 @@ const SLIDE_WIDTH = 1000
 const SLIDE_HEIGHT = 562.5
 
 const RECT_PATH = 'M 0 0 L 200 0 L 200 200 L 0 200 Z'
-const CIRCLE_PATH = 'M 100 0 A 100 100 0 1 1 100 200 A 100 100 0 1 1 100 0 Z'
+const CIRCLE_PATH = 'M 100 0 A 50 50 0 1 1 100 200 A 50 50 0 1 1 100 0 Z'
 
-const CARD_SHADOW = { h: 0, v: 8, blur: 20, color: 'rgba(15,23,42,0.10)' } as const
+// Bảng màu CỐ ĐỊNH theo file mẫu (không lấy theo theme của bài).
+const NAVY = '#001E6C'
+const YELLOW = '#FAD02C'
+const PAPER = '#F2F2F2'
+const WHITE = '#ffffff'
 
-interface Palette {
-  accent: string
-  accentDark: string
-  accentDeep: string
-  accentMid: string
-  accentSoft: string
-  ink: string
-  body: string
-  muted: string
-  white: string
-  dark: string
-  darkSoft: string
-  paper: string
-  hairline: string
-}
-
-function isHex(color: string | undefined): color is string {
-  return !!color && /^#[0-9a-fA-F]{6}$/.test(color)
-}
-
-function hexToRgb(hex: string): [number, number, number] {
-  return [
-    parseInt(hex.slice(1, 3), 16),
-    parseInt(hex.slice(3, 5), 16),
-    parseInt(hex.slice(5, 7), 16),
-  ]
-}
-
-function mixHex(a: string, b: string, t: number): string {
-  const ca = hexToRgb(a)
-  const cb = hexToRgb(b)
-  const toHex = (v: number) => Math.round(v).toString(16).padStart(2, '0')
-  return '#' + ca.map((v, i) => toHex(v + (cb[i] - v) * t)).join('')
-}
-
-function buildPalette(theme: SlideTheme): Palette {
-  const accent = isHex(theme.themeColors?.[0]) ? theme.themeColors[0] : '#5b9bd5'
-  const ink = isHex(theme.fontColor) ? theme.fontColor : '#333333'
-  const dark = mixHex(ink, '#0f172a', 0.6)
-  return {
-    accent,
-    accentDark: mixHex(accent, '#000000', 0.35),
-    accentDeep: mixHex(accent, '#000000', 0.55),
-    accentMid: mixHex(accent, '#ffffff', 0.55),
-    accentSoft: mixHex(accent, '#ffffff', 0.88),
-    ink,
-    body: mixHex(ink, '#ffffff', 0.22),
-    muted: mixHex(ink, '#ffffff', 0.5),
-    white: '#ffffff',
-    dark,
-    darkSoft: mixHex(dark, '#ffffff', 0.68),
-    paper: '#fafaf9',
-    hairline: mixHex(ink, '#ffffff', 0.86),
-  }
-}
-
-function linearGradient(c1: string, c2: string, rotate = 0): Gradient {
-  return {
-    type: 'linear',
-    colors: [{ pos: 0, color: c1 }, { pos: 100, color: c2 }],
-    rotate,
-  }
-}
+// Font theo file mẫu: tiêu đề Poppins Bold ~ Montserrat Bold (có sẵn trong
+// app), nội dung HK Grotesk ~ Inter (có sẵn trong app).
+const TITLE_FONT = 'Montserrat'
+const BODY_FONT = 'Inter'
 
 function textElement(
   opts: {
@@ -168,65 +113,8 @@ function rectShape(
   }
 }
 
-// Thẻ bo góc thật theo px (viewBox = đúng kích thước element nên bán kính
-// không bị méo khi thẻ dài/ngắn). gradient ưu tiên hơn fill khi truyền vào.
-function roundRectShape(
-  left: number,
-  top: number,
-  width: number,
-  height: number,
-  radius: number,
-  fill: string,
-  opts: { lock?: boolean; opacity?: number; groupId?: string; shadow?: { h: number; v: number; blur: number; color: string }; gradient?: Gradient } = {},
-): PPTShapeElement {
-  const value = Math.min(0.5, radius / Math.min(width, height))
-  return {
-    type: 'shape',
-    id: nanoid(10),
-    left,
-    top,
-    width,
-    height,
-    viewBox: [width, height],
-    path: SHAPE_PATH_FORMULAS[ShapePathFormulasKeys.ROUND_RECT].formula(width, height, [value]),
-    fill,
-    fixedRatio: false,
-    rotate: 0,
-    ...(opts.gradient ? { gradient: opts.gradient } : {}),
-    ...(opts.lock ? { lock: true } : {}),
-    ...(opts.opacity !== undefined ? { opacity: opts.opacity } : {}),
-    ...(opts.shadow ? { shadow: opts.shadow } : {}),
-    ...(opts.groupId ? { groupId: opts.groupId } : {}),
-  }
-}
-
-// Vạch ngang gradient (trái accent → phải accent nhạt).
-function gradientBar(left: number, top: number, width: number, height: number, c1: string, c2: string): PPTShapeElement {
-  return {
-    type: 'shape',
-    id: nanoid(10),
-    left,
-    top,
-    width,
-    height,
-    viewBox: [200, 200],
-    path: RECT_PATH,
-    fill: c1,
-    gradient: linearGradient(c1, c2, 0),
-    fixedRatio: false,
-    rotate: 0,
-    lock: true,
-  }
-}
-
-// Vòng tròn trang trí (gradient, thường đặt tràn viền slide, mờ nhẹ).
-function circleShape(
-  left: number,
-  top: number,
-  size: number,
-  gradient: Gradient,
-  opacity: number,
-): PPTShapeElement {
+// Hình tròn (đường kính = size), dùng cho cung tròn ở góc và vòng tròn vàng.
+function circleShape(left: number, top: number, size: number, fill: string): PPTShapeElement {
   return {
     type: 'shape',
     id: nanoid(10),
@@ -236,24 +124,75 @@ function circleShape(
     height: size,
     viewBox: [200, 200],
     path: CIRCLE_PATH,
-    fill: gradient.colors[0].color,
-    gradient,
+    fill,
     fixedRatio: true,
     rotate: 0,
     lock: true,
-    opacity,
   }
+}
+
+// Lưới chấm bi trong 1 shape duy nhất (đường path gồm nhiều hình tròn nhỏ).
+function dotsShape(left: number, top: number, cols: number, rows: number, gap: number, r: number, color: string): PPTShapeElement {
+  let d = ''
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const cx = x * gap + r
+      const cy = y * gap + r
+      d += `M ${cx - r} ${cy} a ${r} ${r} 0 1 0 ${r * 2} 0 a ${r} ${r} 0 1 0 ${-r * 2} 0 Z `
+    }
+  }
+  const w = cols * gap
+  const h = rows * gap
+  return {
+    type: 'shape',
+    id: nanoid(10),
+    left,
+    top,
+    width: w,
+    height: h,
+    viewBox: [w, h],
+    path: d.trim(),
+    fill: color,
+    fixedRatio: false,
+    rotate: 0,
+    lock: true,
+  }
+}
+
+// Cung tròn đồng tâm ở 2 góc đối diện (đúng file mẫu):
+// góc phải-trên: vàng ngoài + navy trong; góc trái-dưới: navy ngoài + vàng trong.
+function cornerArcs(): PPTElement[] {
+  return [
+    circleShape(1000 - 230, -230, 460, YELLOW),
+    circleShape(1000 - 150, -150, 300, NAVY),
+    circleShape(-230, 562.5 - 230, 460, NAVY),
+    circleShape(-150, 562.5 - 150, 300, YELLOW),
+  ]
+}
+
+// Motif cuối slide trong file mẫu: ô vuông navy có lõi trắng + lưới chấm
+// vàng bên phải, đặt giữa dưới.
+function motif(top: number): PPTElement[] {
+  const square = 30
+  const gap = 10
+  const dotsW = 4 * 12
+  const totalW = square + gap + dotsW
+  const left = (SLIDE_WIDTH - totalW) / 2
+  return [
+    rectShape(left, top, square, square, NAVY, { lock: true }),
+    rectShape(left + 9, top + 9, 12, 12, WHITE, { lock: true }),
+    dotsShape(left + square + gap, top + 3, 4, 3, 12, 2.5, YELLOW),
+  ]
 }
 
 // Khung hình chờ điền ảnh (imageType để useAIPPT nhận diện và điền từ pool;
 // khi pool rỗng sẽ thay bằng shape trang trí cùng vị trí/kích thước).
-// radius bo góc ảnh (px).
+// Ảnh trong file mẫu là hình chữ nhật không bo góc.
 function imageFrame(
   left: number,
   top: number,
   width: number,
   height: number,
-  radius = 18,
 ): PPTImageElement {
   return {
     type: 'image',
@@ -265,226 +204,234 @@ function imageFrame(
     rotate: 0,
     fixedRatio: false,
     src: '',
-    radius,
+    radius: 0,
     imageType: 'pageFigure',
   }
 }
 
-// COVER — nền tối ink + vòng gradient góc phải + tiêu đề trắng cực lớn,
-// ảnh phải bo góc lớn, có khung gradient lệch góc làm lớp nền.
-function coverSlide(p: Palette, fontName: string): Slide {
+// COVER — nền giấy + cung tròn 2 góc + chấm bi + tiêu đề navy viết hoa cực
+// lớn ở giữa + phụ đề + motif. Không ảnh (đúng file mẫu).
+function coverSlide(): Slide {
   return {
     id: nanoid(10),
     type: 'cover',
-    background: { type: 'solid', color: p.dark },
+    background: { type: 'solid', color: PAPER },
     elements: [
-      circleShape(600, -170, 480, linearGradient(p.accent, p.accentDeep, 135), 0.5),
-      roundRectShape(664, 92, 300, 410, 20, p.accent, { lock: true, gradient: linearGradient(p.accent, p.accentDeep, 90) }),
-      imageFrame(648, 76, 300, 410, 20),
+      ...cornerArcs(),
+      dotsShape(14, 14, 5, 4, 13, 3.5, NAVY),
+      dotsShape(922, 498, 5, 4, 13, 3.5, YELLOW),
       textElement({
-        left: 64, top: 84, width: 540, height: 26,
-        html: pHtml('BÀI THUYẾT TRÌNH', 13, { bold: true, color: p.accentMid }),
-        lineHeight: 1.2, fontColor: p.white, fontName, wordSpace: 4,
+        left: 100, top: 168, width: 800, height: 200,
+        html: pHtml('Tiêu đề trang bìa'.toUpperCase(), 56, { bold: true, center: true }),
+        textType: 'title', lineHeight: 1.15, fontColor: NAVY, fontName: TITLE_FONT,
       }),
       textElement({
-        left: 64, top: 122, width: 560, height: 210,
-        html: pHtml('Tiêu đề trang bìa', 50, { bold: true, color: '#ffffff' }),
-        textType: 'title', lineHeight: 1.15, fontColor: p.white, fontName,
+        left: 150, top: 384, width: 700, height: 60,
+        html: pHtml('Nội dung trang bìa', 20, { center: true }),
+        textType: 'content', lineHeight: 1.5, fontColor: NAVY, fontName: BODY_FONT,
       }),
-      gradientBar(64, 350, 96, 6, p.accent, p.accentMid),
-      textElement({
-        left: 64, top: 374, width: 560, height: 100,
-        html: pHtml('Nội dung trang bìa', 18, { color: p.darkSoft }),
-        textType: 'content', lineHeight: 1.55, fontColor: p.white, fontName,
-      }),
+      ...motif(478),
     ],
   }
 }
 
-// MỤC LỤC — nền giấy sáng, hàng editorial: số khổng lồ màu accent + tên
-// chương đậm + đường kẻ mảnh. Mỗi hàng chung 1 groupId để useAIPPT() lọc
-// bỏ cả hàng khi chương đó không có nội dung thật.
-function contentsSlide(itemCount: number, p: Palette, fontName: string): Slide {
+// MỤC LỤC — nền giấy + cung tròn + chấm bi + motif; mỗi chương 1 hàng:
+// vòng tròn vàng + số navy + tên chương đậm. Mỗi hàng chung 1 groupId để
+// useAIPPT() lọc bỏ cả hàng khi chương đó không có nội dung thật.
+function contentsSlide(itemCount: number): Slide {
   const elements: PPTElement[] = [
+    ...cornerArcs(),
+    dotsShape(14, 14, 5, 4, 13, 3.5, NAVY),
+    dotsShape(922, 498, 5, 4, 13, 3.5, YELLOW),
     textElement({
-      left: 64, top: 38, width: 400, height: 24,
-      html: pHtml('MỤC LỤC', 13, { bold: true, color: p.accent }),
-      lineHeight: 1.2, fontColor: p.ink, fontName, wordSpace: 4,
+      left: 100, top: 66, width: 800, height: 50,
+      html: pHtml('MỤC LỤC', 34, { bold: true, center: true }),
+      lineHeight: 1.2, fontColor: NAVY, fontName: TITLE_FONT,
     }),
-    textElement({
-      left: 64, top: 62, width: 500, height: 56,
-      html: pHtml('Mục lục', 38, { bold: true }),
-      lineHeight: 1, fontColor: p.ink, fontName,
-    }),
-    gradientBar(64, 130, 96, 5, p.accent, p.accentMid),
+    ...motif(508),
   ]
 
   const cfg = itemCount <= 4
-    ? { top0: 164, rowHeight: 86, numFont: 40, itemFont: 22 }
+    ? { top0: 168, rowHeight: 76, circle: 56, numFont: 22, itemFont: 22 }
     : itemCount <= 6
-      ? { top0: 158, rowHeight: 63, numFont: 30, itemFont: 20 }
-      : { top0: 156, rowHeight: 38, numFont: 22, itemFont: 17 }
+      ? { top0: 158, rowHeight: 56, circle: 44, numFont: 19, itemFont: 20 }
+      : { top0: 148, rowHeight: 36, circle: 30, numFont: 14, itemFont: 17 }
   for (let i = 0; i < itemCount; i++) {
     const top = cfg.top0 + i * cfg.rowHeight
     const groupId = nanoid(10)
     const num = String(i + 1).padStart(2, '0')
+    const circleTop = top + (cfg.rowHeight - cfg.circle) / 2
+    elements.push(circleShape(200, circleTop, cfg.circle, YELLOW))
     elements.push(textElement({
-      left: 64, top, width: 96, height: cfg.rowHeight,
-      html: pHtml(num, cfg.numFont, { bold: true, color: p.accent }),
-      textType: 'itemNumber', lineHeight: 1, fontColor: p.ink, fontName,
+      left: 200, top: circleTop, width: cfg.circle, height: cfg.circle,
+      html: pHtml(num, cfg.numFont, { bold: true, center: true }),
+      textType: 'itemNumber', lineHeight: 1, fontColor: NAVY, fontName: TITLE_FONT,
       fixedHeight: true, vAlign: 'middle', groupId,
     }))
     elements.push(textElement({
-      left: 176, top, width: 760, height: cfg.rowHeight,
+      left: 200 + cfg.circle + 18, top, width: 600, height: cfg.rowHeight,
       html: pHtml(`Mục ${i + 1}`, cfg.itemFont, { bold: true }),
-      textType: 'item', lineHeight: 1.2, fontColor: p.ink, fontName,
+      textType: 'item', lineHeight: 1.2, fontColor: NAVY, fontName: BODY_FONT,
       fixedHeight: true, vAlign: 'middle', groupId,
     }))
-    elements.push(rectShape(64, top + cfg.rowHeight - 1, 872, 1, p.hairline, { lock: true, groupId }))
   }
 
   return {
     id: nanoid(10),
     type: 'contents',
-    background: { type: 'solid', color: p.paper },
+    background: { type: 'solid', color: PAPER },
     elements,
   }
 }
 
-// TRANSITION — nền gradient accent → đậm phủ kín, số chương trắng khổng lồ
-// mờ làm nền, tiêu đề trắng lớn, ảnh phải bo góc.
-function transitionSlide(p: Palette, fontName: string): Slide {
+// TRANSITION — nền giấy + cung tròn + chấm bi + motif; vòng tròn vàng lớn
+// với số chương navy ở giữa, tiêu đề chương viết hoa, mô tả chương.
+function transitionSlide(): Slide {
   return {
     id: nanoid(10),
     type: 'transition',
-    background: { type: 'gradient', gradient: linearGradient(p.accent, p.accentDeep, 45) },
+    background: { type: 'solid', color: PAPER },
     elements: [
+      ...cornerArcs(),
+      dotsShape(14, 14, 5, 4, 13, 3.5, NAVY),
+      dotsShape(922, 498, 5, 4, 13, 3.5, YELLOW),
+      circleShape(415, 92, 170, YELLOW),
       textElement({
-        left: 56, top: 40, width: 340, height: 150,
-        html: pHtml('01', 120, { bold: true, color: 'rgba(255,255,255,0.25)' }),
-        textType: 'partNumber', lineHeight: 1, fontColor: p.white, fontName,
+        left: 415, top: 92, width: 170, height: 170,
+        html: pHtml('01', 62, { bold: true, center: true }),
+        textType: 'partNumber', lineHeight: 1, fontColor: NAVY, fontName: TITLE_FONT,
+        fixedHeight: true, vAlign: 'middle',
       }),
       textElement({
-        left: 64, top: 208, width: 600, height: 120,
-        html: pHtml('Tiêu đề phần', 38, { bold: true, color: '#ffffff' }),
-        textType: 'title', lineHeight: 1.25, fontColor: p.white, fontName,
+        left: 100, top: 292, width: 800, height: 70,
+        html: pHtml('Tiêu đề phần'.toUpperCase(), 38, { bold: true, center: true }),
+        textType: 'title', lineHeight: 1.25, fontColor: NAVY, fontName: TITLE_FONT,
       }),
-      rectShape(64, 340, 96, 6, '#ffffff', { lock: true }),
       textElement({
-        left: 64, top: 364, width: 600, height: 100,
-        html: pHtml('Nội dung phần', 18, { color: 'rgba(255,255,255,0.85)' }),
-        textType: 'content', lineHeight: 1.55, fontColor: p.white, fontName,
+        left: 150, top: 372, width: 700, height: 60,
+        html: pHtml('Nội dung phần', 19, { center: true }),
+        textType: 'content', lineHeight: 1.5, fontColor: NAVY, fontName: BODY_FONT,
       }),
-      imageFrame(700, 80, 240, 400, 20),
+      ...motif(478),
     ],
   }
 }
 
-function contentTitle(p: Palette, fontName: string): PPTElement[] {
+// Tiêu đề slide nội dung: viết hoa, ở giữa (đúng file mẫu).
+function contentTitle(): PPTElement[] {
   return [
     textElement({
-      left: 60, top: 30, width: 880, height: 72,
-      html: pHtml('Tiêu đề nội dung', 34, { bold: true }),
-      textType: 'title', lineHeight: 1.2, fontColor: p.ink, fontName,
+      left: 60, top: 40, width: 880, height: 64,
+      html: pHtml('Tiêu đề nội dung'.toUpperCase(), 36, { bold: true, center: true }),
+      textType: 'title', lineHeight: 1.2, fontColor: NAVY, fontName: TITLE_FONT,
     }),
-    gradientBar(60, 114, 120, 6, p.accent, p.accentMid),
   ]
 }
 
 // Slide nội dung 1 mục duy nhất: title + content (không có 'item').
 // useAIPPT() dùng đúng mẫu này cho slide 1 mục (nhánh getUseableTemplates n=1:
-// 0 item, đúng 1 title, đúng 1 content). Chữ nằm trái, khung hình nằm phải.
-function contentSingleSlide(p: Palette, fontName: string): Slide {
+// 0 item, đúng 1 title, đúng 1 content). Chữ nằm trái, khung hình nằm phải
+// (như các slide có hình trong file mẫu).
+function contentSingleSlide(): Slide {
   return {
     id: nanoid(10),
     type: 'content',
-    background: { type: 'solid', color: p.paper },
+    background: { type: 'solid', color: PAPER },
     elements: [
-      ...contentTitle(p, fontName),
+      ...cornerArcs(),
+      dotsShape(14, 14, 5, 4, 13, 3.5, NAVY),
+      dotsShape(922, 498, 5, 4, 13, 3.5, YELLOW),
+      ...contentTitle(),
       textElement({
-        left: 60, top: 150, width: 540, height: 360,
+        left: 80, top: 150, width: 420, height: 330,
         html: pHtml('Nội dung', 19),
-        textType: 'content', lineHeight: 1.65, fontColor: p.body, fontName,
+        textType: 'content', lineHeight: 1.65, fontColor: NAVY, fontName: BODY_FONT,
       }),
-      roundRectShape(676, 166, 280, 360, 18, p.accent, { lock: true, gradient: linearGradient(p.accent, p.accentDeep, 90) }),
-      imageFrame(660, 150, 280, 360, 18),
+      imageFrame(560, 150, 360, 330),
+      ...motif(508),
     ],
   }
 }
 
-// Slide nội dung nhiều mục (2-3 mục): mỗi mục là 1 THẺ TRẮNG bo góc + bóng
-// đổ mềm + vạch accent trái + số accent + tiêu đề mục đậm + nội dung xám.
-// Cả hàng dùng chung 1 groupId để lọc bỏ cả hàng khi mục đó không có nội
-// dung thật.
-function contentMultiSlide(pairCount: number, p: Palette, fontName: string): Slide {
-  const elements: PPTElement[] = [...contentTitle(p, fontName)]
-  const rowHeight = pairCount === 2 ? 192 : 130
-  const titleFont = pairCount === 2 ? 23 : 21
-  const itemFont = pairCount === 2 ? 17 : 16
-  const top0 = 146
+// Slide nội dung nhiều mục (2-3 mục): xếp cột như slide "COST PROJECTIONS"
+// trong file mẫu — vòng tròn vàng + số navy ở trên, tiêu đề mục đậm + nội
+// dung bên dưới. Cả cột dùng chung 1 groupId để lọc bỏ cả cột khi mục đó
+// không có nội dung thật.
+function contentMultiSlide(pairCount: number): Slide {
+  const elements: PPTElement[] = [
+    ...cornerArcs(),
+    dotsShape(14, 14, 5, 4, 13, 3.5, YELLOW),
+    dotsShape(922, 498, 5, 4, 13, 3.5, NAVY),
+    ...contentTitle(),
+    ...motif(508),
+  ]
+  const colW = 270
+  const centers = pairCount === 2 ? [330, 670] : [200, 500, 800]
   for (let i = 0; i < pairCount; i++) {
-    const top = top0 + i * rowHeight
     const groupId = nanoid(10)
     const num = String(i + 1).padStart(2, '0')
-    const cardH = rowHeight - 12
-    elements.push(roundRectShape(60, top, 880, cardH, 16, '#ffffff', { lock: true, shadow: CARD_SHADOW, groupId }))
-    elements.push(roundRectShape(60, top + 18, 6, cardH - 36, 3, p.accent, { lock: true, groupId }))
+    const left = centers[i] - colW / 2
+    elements.push(circleShape(centers[i] - 38, 140, 76, YELLOW))
     elements.push(textElement({
-      left: 86, top: top + 18, width: 56, height: 30,
-      html: pHtml(num, 20, { bold: true, color: p.accent }),
-      textType: 'itemNumber', lineHeight: 1.2, fontColor: p.ink, fontName, groupId,
+      left: centers[i] - 38, top: 140, width: 76, height: 76,
+      html: pHtml(num, 22, { bold: true, center: true }),
+      textType: 'itemNumber', lineHeight: 1, fontColor: NAVY, fontName: TITLE_FONT,
+      fixedHeight: true, vAlign: 'middle', groupId,
     }))
     elements.push(textElement({
-      left: 150, top: top + 16, width: 772, height: 40,
-      html: pHtml(`Tiêu đề mục ${i + 1}`, titleFont, { bold: true }),
-      textType: 'itemTitle', lineHeight: 1.2, fontColor: p.ink, fontName, groupId,
+      left, top: 234, width: colW, height: 40,
+      html: pHtml(`Tiêu đề mục ${i + 1}`, 19, { bold: true }),
+      textType: 'itemTitle', lineHeight: 1.25, fontColor: NAVY, fontName: BODY_FONT, groupId,
     }))
     elements.push(textElement({
-      left: 86, top: top + 60, width: 836, height: cardH - 72,
-      html: pHtml(`Nội dung mục ${i + 1}`, itemFont),
-      textType: 'item', lineHeight: 1.5, fontColor: p.body, fontName, groupId,
+      left, top: 278, width: colW, height: 210,
+      html: pHtml(`Nội dung mục ${i + 1}`, 16),
+      textType: 'item', lineHeight: 1.55, fontColor: NAVY, fontName: BODY_FONT, groupId,
     }))
   }
   return {
     id: nanoid(10),
     type: 'content',
-    background: { type: 'solid', color: p.paper },
+    background: { type: 'solid', color: PAPER },
     elements,
   }
 }
 
-// Slide nội dung 4 mục: lưới 2x2, mỗi ô là 1 thẻ trắng bo góc + bóng đổ.
-// Tọa độ ô được chọn sao cho thứ tự sắp xếp theo hàng của useAIPPT()
-// (sắp theo top rồi left) ra đúng thứ tự mục 1-2-3-4.
-function contentGridSlide(p: Palette, fontName: string): Slide {
-  const elements: PPTElement[] = [...contentTitle(p, fontName)]
-  const cols = [60, 508]
-  const rows = [
-    { top: 146, height: 188 },
-    { top: 350, height: 178 },
+// Slide nội dung 4 mục: lưới 2x2, mỗi ô theo đúng mẫu cột (vòng tròn vàng
+// + số, tiêu đề mục, nội dung). Tọa độ ô được chọn sao cho thứ tự sắp xếp
+// theo hàng của useAIPPT() (sắp theo top rồi left) ra đúng thứ tự 1-2-3-4.
+function contentGridSlide(): Slide {
+  const elements: PPTElement[] = [
+    ...cornerArcs(),
+    dotsShape(14, 14, 5, 4, 13, 3.5, YELLOW),
+    dotsShape(922, 498, 5, 4, 13, 3.5, NAVY),
+    ...contentTitle(),
+    ...motif(508),
   ]
-  const cellW = 432
+  const cols = [90, 530]
+  const rows = [140, 330]
+  const cellW = 380
   let index = 0
-  for (const row of rows) {
+  for (const top of rows) {
     for (const left of cols) {
       const groupId = nanoid(10)
       const num = String(index + 1).padStart(2, '0')
-      elements.push(roundRectShape(left, row.top, cellW, row.height, 16, '#ffffff', { lock: true, shadow: CARD_SHADOW, groupId }))
-      elements.push(roundRectShape(left, row.top + 18, 6, row.height - 36, 3, p.accent, { lock: true, groupId }))
+      elements.push(circleShape(left, top, 54, YELLOW))
       elements.push(textElement({
-        left: left + 26, top: row.top + 16, width: 48, height: 28,
-        html: pHtml(num, 18, { bold: true, color: p.accent }),
-        textType: 'itemNumber', lineHeight: 1.2, fontColor: p.ink, fontName, groupId,
+        left, top, width: 54, height: 54,
+        html: pHtml(num, 18, { bold: true, center: true }),
+        textType: 'itemNumber', lineHeight: 1, fontColor: NAVY, fontName: TITLE_FONT,
+        fixedHeight: true, vAlign: 'middle', groupId,
       }))
       elements.push(textElement({
-        left: left + 82, top: row.top + 14, width: cellW - 82 - 16, height: 40,
-        html: pHtml(`Tiêu đề mục ${index + 1}`, 19, { bold: true }),
-        textType: 'itemTitle', lineHeight: 1.2, fontColor: p.ink, fontName, groupId,
+        left: left + 66, top: top + 6, width: cellW - 66, height: 44,
+        html: pHtml(`Tiêu đề mục ${index + 1}`, 18, { bold: true }),
+        textType: 'itemTitle', lineHeight: 1.25, fontColor: NAVY, fontName: BODY_FONT, groupId,
       }))
       elements.push(textElement({
-        left: left + 26, top: row.top + 62, width: cellW - 52, height: row.height - 74,
+        left, top: top + 64, width: cellW, height: 110,
         html: pHtml(`Nội dung mục ${index + 1}`, 15),
-        textType: 'item', lineHeight: 1.5, fontColor: p.body, fontName, groupId,
+        textType: 'item', lineHeight: 1.5, fontColor: NAVY, fontName: BODY_FONT, groupId,
       }))
       index++
     }
@@ -492,56 +439,55 @@ function contentGridSlide(p: Palette, fontName: string): Slide {
   return {
     id: nanoid(10),
     type: 'content',
-    background: { type: 'solid', color: p.paper },
+    background: { type: 'solid', color: PAPER },
     elements,
   }
 }
 
-// END — nền tối ink + vòng gradient mờ 2 góc, chữ cảm ơn trắng cực lớn
-// ở giữa + vạch gradient.
-function endSlide(p: Palette, fontName: string): Slide {
+// END — nền giấy + cung tròn + chấm bi + motif; "CẢM ƠN BẠN ĐÃ LẮNG NGHE"
+// viết hoa ở giữa + "Hẹn gặp lại!".
+function endSlide(): Slide {
   return {
     id: nanoid(10),
     type: 'end',
-    background: { type: 'solid', color: p.dark },
+    background: { type: 'solid', color: PAPER },
     elements: [
-      circleShape(-140, -140, 320, linearGradient(p.accent, p.accentDeep, 135), 0.4),
-      circleShape(820, 380, 320, linearGradient(p.accent, p.accentDeep, 135), 0.3),
+      ...cornerArcs(),
+      dotsShape(14, 14, 5, 4, 13, 3.5, NAVY),
+      dotsShape(922, 498, 5, 4, 13, 3.5, YELLOW),
       textElement({
-        left: 90, top: 196, width: 820, height: 92,
-        html: pHtml('Cảm ơn bạn đã lắng nghe', 44, { bold: true, center: true, color: '#ffffff' }),
-        lineHeight: 1.2, fontColor: p.white, fontName,
+        left: 100, top: 210, width: 800, height: 70,
+        html: pHtml('CẢM ƠN BẠN ĐÃ LẮNG NGHE', 40, { bold: true, center: true }),
+        lineHeight: 1.2, fontColor: NAVY, fontName: TITLE_FONT,
       }),
-      gradientBar(450, 308, 100, 6, p.accent, p.accentMid),
       textElement({
-        left: 90, top: 330, width: 820, height: 50,
-        html: pHtml('Hẹn gặp lại!', 18, { center: true, color: p.darkSoft }),
-        lineHeight: 1.5, fontColor: p.white, fontName,
+        left: 100, top: 292, width: 800, height: 50,
+        html: pHtml('Hẹn gặp lại!', 20, { center: true }),
+        lineHeight: 1.5, fontColor: NAVY, fontName: BODY_FONT,
       }),
+      ...motif(478),
     ],
   }
 }
 
 /**
- * Mẫu AIPPT mặc định (phong cách hiện đại: nền tối/gradient, thẻ trắng bo
- * góc có bóng đổ, ảnh bo góc, số editorial khổng lồ) + theme hiện tại của bài.
+ * Mẫu AIPPT mặc định (theo file mẫu người dùng gửi: nền xám nhạt, navy +
+ * vàng, cung tròn góc, lưới chấm bi, motif ô vuông; tiêu đề Montserrat Bold
+ * viết hoa, nội dung Inter) + theme hiện tại của bài.
  * Trả về đúng hình dạng mà AIPPTDialog.createPPT() cần: { slides, theme }.
  */
 export function createDefaultAIPPTTemplate(theme: SlideTheme): { slides: Slide[]; theme: SlideTheme } {
-  const p = buildPalette(theme)
-  const fontName = theme.fontName || ''
-
   const slides: Slide[] = [
-    coverSlide(p, fontName),
-    contentsSlide(4, p, fontName),
-    contentsSlide(6, p, fontName),
-    contentsSlide(10, p, fontName),
-    transitionSlide(p, fontName),
-    contentSingleSlide(p, fontName),
-    contentMultiSlide(2, p, fontName),
-    contentMultiSlide(3, p, fontName),
-    contentGridSlide(p, fontName),
-    endSlide(p, fontName),
+    coverSlide(),
+    contentsSlide(4),
+    contentsSlide(6),
+    contentsSlide(10),
+    transitionSlide(),
+    contentSingleSlide(),
+    contentMultiSlide(2),
+    contentMultiSlide(3),
+    contentGridSlide(),
+    endSlide(),
   ]
 
   return { slides, theme }
