@@ -13,8 +13,8 @@ import { debounce } from 'lodash'
 import { storeToRefs } from 'pinia'
 import { useKeyboardStore, useMainStore } from '@/store'
 import type { EditorView } from 'prosemirror-view'
-import { toggleMark, wrapIn, lift } from 'prosemirror-commands'
 import { TextSelection } from 'prosemirror-state'
+import { toggleMark, wrapIn, lift } from 'prosemirror-commands'
 import type { Mark } from 'prosemirror-model'
 import { initProsemirrorEditor, createDocument } from '@/utils/prosemirror'
 import { isActiveOfParentNodeType, findNodesWithSameMark, getTextAttrs, autoSelectAll, addMark, markActive, getFontsize } from '@/utils/prosemirror/utils'
@@ -115,8 +115,20 @@ watch(textContent, () => {
   if (!editorView) return
   if (editorView.hasFocus()) return
 
-  const { doc, tr } = editorView.state
-  editorView.dispatch(tr.replaceRangeWith(0, doc.content.size, createDocument(textContent.value)))
+  const { doc, selection } = editorView.state
+  // Giữ lại vùng chọn qua lần thay toàn bộ doc: replaceRangeWith map mọi vị
+  // trí trong vùng bị thay về cuối doc (StepMap gộp các vị trí trong vùng
+  // replace về biên), nên selection 1..10 sẽ collapse thành cursor cuối doc;
+  // sau đó lệnh fontsize thấy selection rỗng -> autoSelectAll -> áp cả hộp.
+  // Doc mới thường cùng nội dung nên vị trí cũ vẫn đúng, chỉ cần clamp
+  // vào doc mới (không dùng tr.mapping vì nó chính là thứ làm collapse).
+  const { from: oldFrom, to: oldTo } = selection
+  const tr = editorView.state.tr
+  tr.replaceRangeWith(0, doc.content.size, createDocument(textContent.value))
+  const newSize = tr.doc.content.size
+  const clamp = (pos: number) => Math.max(0, Math.min(pos, newSize))
+  tr.setSelection(TextSelection.create(tr.doc, clamp(oldFrom), clamp(oldTo)))
+  editorView.dispatch(tr)
 })
 
 // 打开/关闭编辑器的编辑模式
@@ -136,12 +148,6 @@ const execCommand = ({ target, action }: RichTextCommand) => {
 
   const actions = ('command' in action) ? [action] : action
 
-  // Ghi lại vị trí con trỏ trước khi chạy lệnh: các lệnh dùng autoSelectAll
-  // sẽ chọn hết chữ khi không có vùng chọn, cần trả con trỏ về đúng chỗ cũ
-  // sau khi áp lệnh, nếu không gõ chữ sẽ ghi đè toàn bộ chữ.
-  const { from: selFrom } = editorView.state.selection
-  const selectionWasEmpty = editorView.state.selection.empty
-
   for (const item of actions) {
     if (item.command === 'fontname' && item.value !== undefined) {
       const mark = editorView.state.schema.marks.fontname.create({ fontname: item.value })
@@ -159,7 +165,7 @@ const execCommand = ({ target, action }: RichTextCommand) => {
       setListStyle(editorView, { key: 'fontsize', value: item.value })
     }
     else if (item.command === 'fontsize-add') {
-      const step = item.value ? +item.value : 1
+      const step = item.value ? +item.value : 2
       autoSelectAll(editorView)
       const fontsize = getFontsize(editorView) + step + 'px'
       const mark = editorView.state.schema.marks.fontsize.create({ fontsize })
@@ -167,7 +173,7 @@ const execCommand = ({ target, action }: RichTextCommand) => {
       setListStyle(editorView, { key: 'fontsize', value: fontsize })
     }
     else if (item.command === 'fontsize-reduce') {
-      const step = item.value ? +item.value : 1
+      const step = item.value ? +item.value : 2
       autoSelectAll(editorView)
       let fontsize = getFontsize(editorView) - step
       if (fontsize < 12) fontsize = 12
@@ -353,23 +359,7 @@ const execCommand = ({ target, action }: RichTextCommand) => {
     }
   }
 
-  // Nếu trước đó chỉ là con trỏ (không có vùng chọn) mà sau khi chạy lệnh
-  // cả hộp chữ đang bị chọn (do autoSelectAll chọn hết để áp lệnh), trả con
-  // trỏ về đúng vị trí cũ — nếu không, gõ chữ sẽ ghi đè toàn bộ chữ.
-  if (selectionWasEmpty && !editorView.state.selection.empty) {
-    const pos = Math.min(selFrom, editorView.state.doc.content.size)
-    editorView.dispatch(
-      editorView.state.tr.setSelection(TextSelection.create(editorView.state.doc, pos))
-    )
-  }
-
-  // Không cướp focus khi người dùng đang gõ trong ô nhập (VD ô mã hex của
-  // bảng màu): mỗi lần đổi màu sẽ gọi execCommand, focus() sẽ kéo focus
-  // khỏi ô nhập về hộp chữ, Enter sau đó rơi vào hộp chữ và xóa mất chữ
-  // đang chọn. Chỉ focus lại hộp chữ khi focus không ở trong ô nhập.
-  const activeEl = document.activeElement as HTMLElement | null
-  const isTypingInInput = !!activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')
-  if (!isTypingInInput) editorView.focus()
+  editorView.focus()
   handleInput()
   handleClick()
 }
