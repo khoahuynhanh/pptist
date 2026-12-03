@@ -176,6 +176,24 @@ export default () => {
       return
     }
     
+    // Hoàn tác/làm lại chạy được cả khi focus đang ở panel phải (vừa bấm
+    // nút/slider xong) — chỉ bị chặn khi đang gõ chữ (disableHotkeys=true:
+    // hộp chữ ProseMirror, bảng, hộp thoại link, ghi chú...), để Ctrl+Z
+    // lúc gõ chữ vẫn sửa chữ chứ không hoàn tác slide.
+    if (ctrlOrMetaKeyActive && key === KEYS.Z) {
+      if (disableHotkeys.value) return
+      e.preventDefault()
+      // Ctrl+Shift+Z = làm lại (redo); Ctrl+Z = hoàn tác (undo).
+      // Trước đây không phân biệt Shift nên Ctrl+Shift+Z lại chạy undo.
+      if (shiftKey) redo()
+      else undo()
+    }
+    if (ctrlOrMetaKeyActive && key === KEYS.Y) {
+      if (disableHotkeys.value) return
+      e.preventDefault()
+      redo()
+    }
+
     if (!editorAreaFocus.value && !thumbnailsFocus.value) return
 
     if (ctrlOrMetaKeyActive && key === KEYS.C) {
@@ -192,19 +210,6 @@ export default () => {
       if (disableHotkeys.value) return
       e.preventDefault()
       quickCopy()
-    }
-    if (ctrlOrMetaKeyActive && key === KEYS.Z) {
-      if (disableHotkeys.value) return
-      e.preventDefault()
-      // Ctrl+Shift+Z = làm lại (redo); Ctrl+Z = hoàn tác (undo).
-      // Trước đây không phân biệt Shift nên Ctrl+Shift+Z lại chạy undo.
-      if (shiftKey) redo()
-      else undo()
-    }
-    if (ctrlOrMetaKeyActive && key === KEYS.Y) {
-      if (disableHotkeys.value) return
-      e.preventDefault()
-      redo()
     }
     if (ctrlOrMetaKeyActive && key === KEYS.A) {
       if (disableHotkeys.value) return

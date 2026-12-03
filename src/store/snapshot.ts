@@ -84,7 +84,7 @@ export const useSnapshotStore = defineStore('snapshot', {
         let snapshotLength = allKeys.length - needDeleteKeys.length + 1
 
         // 快照数量超过长度限制时，应该将头部多余的快照删除
-        const snapshotLengthLimit = 20
+        const snapshotLengthLimit = 100
         if (snapshotLength > snapshotLengthLimit) {
           needDeleteKeys.push(allKeys[0])
           snapshotLength--
