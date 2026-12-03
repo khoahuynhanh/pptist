@@ -8,105 +8,113 @@
 
     <div class="group">
       <div class="group-title">Khoảng cách</div>
-      <div class="row">
-        <div class="row-label">Khoảng cách dòng:</div>
-        <Select class="row-control"
-          :value="lineHeight || 1"
-          @update:value="value => updateText({ lineHeight: value as number })"
-          :options="lineHeightOptions.map(item => ({
-            label: item + ' lần', value: item
-          }))"
-        >
-          <template #icon>
-            <i-icon-park-outline:row-height />
-          </template>
-        </Select>
-      </div>
-      <div class="row">
-        <div class="row-label">Khoảng cách đoạn:</div>
-        <Select class="row-control"
-          :value="paragraphSpace || 0"
-          @update:value="value => updateText({ paragraphSpace: value as number })"
-          :options="paragraphSpaceOptions.map(item => ({
-            label: item + 'px', value: item
-          }))"
-        >
-          <template #icon>
-            <i-icon-park-outline:vertical-spacing-between-items />
-          </template>
-        </Select>
-      </div>
-      <div class="row">
-        <div class="row-label">Khoảng cách chữ:</div>
-        <Select class="row-control"
-          :value="wordSpace || 0"
-          @update:value="value => updateText({ wordSpace: value as number })"
-          :options="wordSpaceOptions.map(item => ({
-            label: item + 'px', value: item
-          }))"
-        >
-          <template #icon>
-            <i-icon-park-outline:fullwidth />
-          </template>
-        </Select>
-      </div>
-      <div class="row">
-        <div class="row-label">Tô hộp văn bản:</div>
-        <Popover trigger="click" class="row-control">
-          <template #content>
-            <ColorPicker
-              :modelValue="fill"
-              @update:modelValue="value => updateText({ fill: value })"
-            />
-          </template>
-          <ColorButton :color="fill" />
-        </Popover>
+      <div class="compact-grid">
+        <div class="cell">
+          <div class="cell-label" title="Khoảng cách dòng">Dòng</div>
+          <Select
+            :value="lineHeight || 1"
+            @update:value="value => updateText({ lineHeight: value as number })"
+            :options="lineHeightOptions.map(item => ({
+              label: item + ' lần', value: item
+            }))"
+          >
+            <template #icon>
+              <i-icon-park-outline:row-height />
+            </template>
+          </Select>
+        </div>
+        <div class="cell">
+          <div class="cell-label" title="Khoảng cách đoạn">Đoạn</div>
+          <Select
+            :value="paragraphSpace || 0"
+            @update:value="value => updateText({ paragraphSpace: value as number })"
+            :options="paragraphSpaceOptions.map(item => ({
+              label: item + 'px', value: item
+            }))"
+          >
+            <template #icon>
+              <i-icon-park-outline:vertical-spacing-between-items />
+            </template>
+          </Select>
+        </div>
+        <div class="cell">
+          <div class="cell-label" title="Khoảng cách chữ">Chữ</div>
+          <Select
+            :value="wordSpace || 0"
+            @update:value="value => updateText({ wordSpace: value as number })"
+            :options="wordSpaceOptions.map(item => ({
+              label: item + 'px', value: item
+            }))"
+          >
+            <template #icon>
+              <i-icon-park-outline:fullwidth />
+            </template>
+          </Select>
+        </div>
+        <div class="cell">
+          <div class="cell-label" title="Tô hộp văn bản">Tô hộp</div>
+          <Popover trigger="click">
+            <template #content>
+              <ColorPicker
+                :modelValue="fill"
+                @update:modelValue="value => updateText({ fill: value })"
+              />
+            </template>
+            <ColorButton :color="fill" />
+          </Popover>
+        </div>
       </div>
     </div>
 
-    <Divider :margin="8" />
+    <Divider :margin="4" />
 
     <div class="group">
       <div class="group-title">Căn lề trong</div>
-      <div class="row inset-row">
-        <NumberInput
-          :min="0"
-          :max="50"
-          :value="inset[0]"
-          @update:value="value => updateInset(0, value)"
-        >
-          <template #prefix>Lề trên:</template>
-        </NumberInput>
-        <NumberInput
-          :min="0"
-          :max="50"
-          :value="inset[2]"
-          @update:value="value => updateInset(2, value)"
-        >
-          <template #prefix>Lề dưới:</template>
-        </NumberInput>
-      </div>
-      <div class="row inset-row">
-        <NumberInput
-          :min="0"
-          :max="50"
-          :value="inset[3]"
-          @update:value="value => updateInset(3, value)"
-        >
-          <template #prefix>Lề trái:</template>
-        </NumberInput>
-        <NumberInput
-          :min="0"
-          :max="50"
-          :value="inset[1]"
-          @update:value="value => updateInset(1, value)"
-        >
-          <template #prefix>Lề phải:</template>
-        </NumberInput>
+      <div class="inset-grid">
+        <div class="cell">
+          <div class="cell-label" title="Lề trên">Trên</div>
+          <NumberInput
+            :min="0"
+            :max="50"
+            :value="inset[0]"
+            @update:value="value => updateInset(0, value)"
+            style="width: 100%;"
+          />
+        </div>
+        <div class="cell">
+          <div class="cell-label" title="Lề dưới">Dưới</div>
+          <NumberInput
+            :min="0"
+            :max="50"
+            :value="inset[2]"
+            @update:value="value => updateInset(2, value)"
+            style="width: 100%;"
+          />
+        </div>
+        <div class="cell">
+          <div class="cell-label" title="Lề trái">Trái</div>
+          <NumberInput
+            :min="0"
+            :max="50"
+            :value="inset[3]"
+            @update:value="value => updateInset(3, value)"
+            style="width: 100%;"
+          />
+        </div>
+        <div class="cell">
+          <div class="cell-label" title="Lề phải">Phải</div>
+          <NumberInput
+            :min="0"
+            :max="50"
+            :value="inset[1]"
+            @update:value="value => updateInset(1, value)"
+            style="width: 100%;"
+          />
+        </div>
       </div>
     </div>
 
-    <Divider :margin="8" />
+    <Divider :margin="4" />
     <div class="group">
       <div class="group-title">Chiều cao</div>
       <div class="row">
@@ -130,11 +138,11 @@
         <RadioButton value="bottom" v-tooltip="'Căn dưới'" class="grow"><i-icon-park-outline:align-text-bottom-one /></RadioButton>
       </RadioGroup>
     </div>
-    <Divider :margin="8" />
+    <Divider :margin="4" />
     <ElementOutline />
-    <Divider :margin="8" />
+    <Divider :margin="4" />
     <ElementShadow />
-    <Divider :margin="8" />
+    <Divider :margin="4" />
     <ElementOpacity />
   </div>
 </template>
@@ -255,12 +263,19 @@ const updateFixedHeight = (fixed: boolean) => {
   width: 60%;
   text-align: right;
 }
-.inset-row {
-  gap: 10px;
-
-  > * {
-    flex: 1 1 0;
-    min-width: 0;
-  }
+.compact-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+}
+.inset-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.cell-label {
+  font-size: 11px;
+  color: #a6a6a6;
+  margin-bottom: 4px;
 }
 </style>
