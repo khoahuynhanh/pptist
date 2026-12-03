@@ -219,7 +219,7 @@ export default () => {
   const autoPlay = () => {
     closeAutoPlay()
     message.success('Bắt đầu tự động trình chiếu')
-    autoPlayTimer.value = setInterval(execNext, autoPlayInterval.value)
+    autoPlayTimer.value = window.setInterval(execNext, autoPlayInterval.value)
   }
 
   const setAutoPlayInterval = (interval: number) => {

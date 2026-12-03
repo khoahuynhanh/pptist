@@ -27,10 +27,21 @@
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { nanoid } from 'nanoid'
-import { useScreenStore, useMainStore, useSnapshotStore, useSlidesStore } from '@/store'
+import { useScreenStore, useMainStore, useSnapshotStore, useSlidesStore, useDecksStore } from '@/store'
+import type { DeckRecord } from '@/store/decks'
 import { LOCALSTORAGE_KEY_DISCARDED_DB } from '@/configs/storage'
 import { deleteDiscardedDB } from '@/utils/database'
-import { loadDraft, saveDraft, saveDraftNow, type AutosaveDraft } from '@/utils/autosave'
+import {
+  lastSavedAt,
+  loadAllDrafts,
+  loadTabsManifest,
+  migrateLegacyCurrentDraft,
+  saveDraft,
+  saveDraftNow,
+  saveTabsManifest,
+  setDraftSavedListener,
+  type AutosaveDraft,
+} from '@/utils/autosave'
 import { migrateLegacyMaster, remapSlidesToLayouts } from '@/utils/master'
 import { isPC } from '@/utils/common'
 import message from '@/utils/message'
@@ -38,6 +49,7 @@ import { buildSpecificFileContent } from '@/utils/specificFile'
 import useImport from '@/hooks/useImport'
 import {
   downloadCloudDeck,
+  getCloudFileId,
   getCloudFileMeta,
   isCloudSaveEnabled,
   noteCloudContent,
@@ -56,6 +68,7 @@ const _isPC = isPC()
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
 const snapshotStore = useSnapshotStore()
+const decksStore = useDecksStore()
 const screenStore = useScreenStore()
 const { databaseId } = storeToRefs(mainStore)
 const { slides } = storeToRefs(slidesStore)
@@ -79,18 +92,46 @@ const cloudTimeText = computed(() => {
   return `${hh}:${mm} ngày ${dd}/${month}`
 })
 
-const getCloudFileId = () => {
-  try {
-    return localStorage.getItem('pptist_drive_cloud_file_id') || ''
-  }
-  catch {
-    return ''
+// Dựng DeckRecord từ 1 draft autosave: migrate draft sang dạng master
+// cha-con (draft cũ: masters phẳng / chỉ có `master` / `defaultMasterId`),
+// kèm remap slide cũ có `masterId` sang `layoutId`. loadAllDrafts /
+// migrateLegacyCurrentDraft đã migrate 1 lần; chạy lại ở đây để luồng khởi
+// động tự chứa bước migrate (migrate có tính lũy đẳng).
+const draftToRecord = (draft: AutosaveDraft): DeckRecord => {
+  const migrated = migrateLegacyMaster(draft)
+  const draftSlides = remapSlidesToLayouts(draft.slides, migrated.masterIdToLayoutId, migrated.defaultLayoutId)
+  // Draft không có master/theme thì giữ master/theme mặc định sẵn có của store.
+  const masters = migrated.masters.length
+    ? migrated.masters
+    : JSON.parse(JSON.stringify(slidesStore.masters))
+  const defaultLayoutId = migrated.defaultLayoutId || slidesStore.defaultLayoutId
+  const firstMaster = masters[0]
+  return {
+    id: draft.deckId || draft.id,
+    title: draft.title || 'Bản trình bày chưa đặt tên',
+    slides: draftSlides,
+    theme: draft.theme
+      ? JSON.parse(JSON.stringify(draft.theme))
+      : JSON.parse(JSON.stringify(slidesStore.theme)),
+    masters,
+    defaultLayoutId,
+    viewportSize: 1000,
+    viewportRatio: 0.5625,
+    slideIndex: 0,
+    editingMasterId: firstMaster?.id || '',
+    editingLayoutId: defaultLayoutId || firstMaster?.layouts[0]?.id || '',
+    dirty: false,
+    lastSavedAt: draft.updatedAt ?? null,
+    lastCloudSavedAt: null,
+    cloudFileId: '',
+    cloudFileName: '',
   }
 }
 
-// Tải bản trên Drive về rồi nạp đè deck hiện tại. importSpecificFile đọc
-// file bất đồng bộ (FileReader) nên đợi 1 nhịp rồi mới cho caller đọc
-// slidesStore — tránh ghi local / ghi nhớ nội dung khi deck chưa nạp xong.
+// Tải bản trên Drive về rồi mở thành tab mới — importSpecificFile (useImport)
+// luôn mở tab mới, KHÔNG nạp đè deck đang mở nữa. FileReader đọc bất đồng
+// bộ nên đợi 1 nhịp rồi mới cho caller đọc slidesStore — tránh ghi local /
+// ghi nhớ nội dung khi deck chưa nạp xong.
 const downloadAndApplyCloudDeck = async (interactive: boolean) => {
   const fileId = getCloudFileId()
   if (!fileId) return false
@@ -106,8 +147,13 @@ const handleDownloadCloudDeck = async () => {
   cloudNewerModalVisible.value = false
   try {
     if (await downloadAndApplyCloudDeck(true)) {
-      await saveDraftNow(slidesStore.slides, slidesStore.title, undefined, [], slidesStore.masters, slidesStore.defaultLayoutId, slidesStore.theme)
-      noteCloudContent(buildSpecificFileContent(slidesStore.slides))
+      // Tab mới đã trở thành bài đang mở — lưu draft + ghi nhớ nội dung cho
+      // BÀI ĐANG MỞ lúc này (tab mới), không phải bài cũ.
+      const activeId = decksStore.activeDeckId
+      if (activeId) {
+        await saveDraftNow(activeId, slidesStore.slides, slidesStore.title, undefined, [], slidesStore.masters, slidesStore.defaultLayoutId, slidesStore.theme)
+        noteCloudContent(buildSpecificFileContent(slidesStore.slides))
+      }
     }
   }
   catch {
@@ -115,8 +161,8 @@ const handleDownloadCloudDeck = async () => {
   }
 }
 
-// Đồng bộ khi mở app: chỉ chạy khi đã bật lưu đám mây, lỗi cloud không bao
-// giờ làm hỏng khởi động app.
+// Đồng bộ khi mở app: chỉ chạy cho BÀI ĐANG MỞ (file id theo bài), lỗi
+// cloud không bao giờ làm hỏng khởi động app.
 const syncCloudOnStartup = async (draft: AutosaveDraft | undefined) => {
   try {
     if (!isCloudSaveEnabled()) return
@@ -161,53 +207,90 @@ onMounted(async () => {
     screenStore.setScreening(true)
   }
   else {
-    // Tự lưu: đọc bản nháp trước (DB tự lưu tên 'PPTAutosaveDB' không chứa
-    // chuỗi 'PPTist' nên deleteDiscardedDB() không xóa nó).
-    // Có draft thì khôi phục draft (kể cả masters đã migrate từ dạng cũ);
-    // chưa có draft thì mở deck mặc định là 1 slide trắng trống, không nạp
+    // Ghi draft xong cho bài nào thì đánh dấu bài đó đã lưu + hết dirty
+    // (đăng ký 1 lần, trước mọi lần lưu).
+    setDraftSavedListener((deckId, updatedAt) => decksStore.markDeckSaved(deckId, updatedAt))
+
+    // Tự lưu: đọc manifest tab + hết draft (DB tự lưu tên 'PPTAutosaveDB'
+    // không chứa chuỗi 'PPTist' nên deleteDiscardedDB() không xóa nó).
+    // Có manifest thì khôi phục đúng các tab đã mở (kể cả thứ tự + tab
+    // đang mở); chưa có manifest mà còn draft cũ id 'current' thì migrate
+    // draft đó thành 1 deck (không mất bài hiện tại của user).
+    // Chưa có gì thì mở deck mặc định là 1 slide trắng trống, không nạp
     // slide mẫu nữa (file mocks/slides.json vẫn giữ trong code).
-    const draft = await loadDraft()
-    if (draft) {
-      // Migrate draft sang dạng master cha-con (draft cũ: masters phẳng /
-      // chỉ có `master` / `defaultMasterId`), kèm remap slide cũ có `masterId`
-      // sang `layoutId`. loadDraft đã migrate 1 lần; chạy lại ở đây để luồng
-      // khởi động tự chứa bước migrate (migrate có tính lũy đẳng).
-      const migrated = migrateLegacyMaster(draft)
-      const draftSlides = remapSlidesToLayouts(draft.slides, migrated.masterIdToLayoutId, migrated.defaultLayoutId)
-      slidesStore.setTitle(draft.title || '')
-      // Khôi phục theme đã tự lưu; draft cũ không có trường theme thì giữ
-      // theme mặc định của store, không lỗi.
-      if (draft.theme) slidesStore.setTheme(draft.theme)
-      // Khôi phục masters TRƯỚC setSlides để slide chưa có layoutId được gán
-      // đúng layout mặc định của draft. Draft không có master thì giữ master
-      // mặc định sẵn có của store (Master 1 trống + layout "Bố cục 1").
-      if (migrated.masters.length) slidesStore.setMasters(migrated.masters, migrated.defaultLayoutId)
-      slidesStore.setSlides(draftSlides)
+    const manifest = loadTabsManifest()
+    let records: DeckRecord[] = []
+    let activeDraft: AutosaveDraft | undefined
+    const draftsById = new Map<string, AutosaveDraft>()
+
+    if (manifest) {
+      const drafts = await loadAllDrafts()
+      for (const draft of drafts) draftsById.set(draft.deckId || draft.id, draft)
+      for (const id of manifest.deckIds) {
+        const draft = draftsById.get(id)
+        if (draft) records.push(draftToRecord(draft))
+      }
+      activeDraft = draftsById.get(manifest.activeDeckId)
     }
     else {
-      slidesStore.resetToSingleBlankSlide()
+      const legacy = await migrateLegacyCurrentDraft()
+      if (legacy) {
+        records.push(draftToRecord(legacy))
+        draftsById.set(legacy.deckId || legacy.id, legacy)
+      }
     }
 
-    await deleteDiscardedDB()
-    snapshotStore.initSnapshotDatabase()
+    if (records.length) {
+      decksStore.restoreDecks(records, manifest?.activeDeckId || records[0].id)
+      // Ghi lại manifest đã lọc (draft trong manifest đã mất thì bỏ khỏi
+      // danh sách để lần mở sau không khôi phục tab rỗng).
+      saveTabsManifest(records.map(record => record.id), decksStore.activeDeckId)
+      const activeRecord = decksStore.activeDeck
+      if (activeRecord) {
+        // activeDraft chỉ để so giờ với bản Drive — lấy đúng draft của bài
+        // đang mở (bản trong manifest có thể trỏ bài khác).
+        activeDraft = draftsById.get(activeRecord.id)
+        lastSavedAt.value = activeRecord.lastSavedAt
+      }
+
+      await deleteDiscardedDB()
+      // Nạp bài đang mở vào slidesStore + khởi tạo hoàn tác của bài đó.
+      // (switchDeck nạp đồng bộ, rồi activateDeck + refresh trạng thái
+      // Drive trong đuôi bất đồng bộ của nó.)
+      await decksStore.switchDeck(decksStore.activeDeckId)
+    }
+    else {
+      await deleteDiscardedDB()
+      const blankId = decksStore.createBlankDeck()
+      await decksStore.switchDeck(blankId)
+    }
 
     // Ghi lại draft vừa đọc để đóng trang không sửa gì cũng không mất bài;
     // giữ nguyên giờ lưu gốc.
-    if (draft) await saveDraftNow(draft.slides, draft.title, draft.updatedAt, draft.master || [], slidesStore.masters, slidesStore.defaultLayoutId, draft.theme ?? slidesStore.theme)
+    if (activeDraft) {
+      const activeRecord = decksStore.activeDeck
+      if (activeRecord) {
+        await saveDraftNow(activeRecord.id, slidesStore.slides, slidesStore.title, activeDraft.updatedAt, [], slidesStore.masters, slidesStore.defaultLayoutId, slidesStore.theme)
+      }
+    }
 
     // Đăng ký tự lưu SAU khi nạp xong, để lần nạp đầu không tự ghi đè.
     // Mọi thay đổi sau đó (sửa tay, AIPPT, nhập file, đổi template, hoàn tác...)
-    // đều đi qua store nên đều được tự lưu.
+    // đều đi qua store nên đều được tự lưu — theo BÀI ĐANG MỞ.
     // Lưu ý: masterElements là getter (phần tử của thứ đang sửa — layout con
     // hoặc master cha), không nằm trong state nên đọc qua slidesStore, còn
     // masters/defaultLayoutId là state.
     slidesStore.$subscribe((_mutation, state) => {
-      saveDraft(state.slides, state.title, slidesStore.masterElements, state.masters, state.defaultLayoutId, state.theme)
+      const activeId = decksStore.activeDeckId
+      if (!activeId) return
+      decksStore.serializeActiveDeck()
+      decksStore.setDeckDirty(activeId, true)
+      saveDraft(activeId, state.slides, state.title, slidesStore.masterElements, state.masters, state.defaultLayoutId, state.theme)
       scheduleCloudSave()
     })
 
     // Đồng bộ đám mây khi mở app (chạy nền, không chặn khởi động).
-    syncCloudOnStartup(draft)
+    syncCloudOnStartup(activeDraft)
   }
 })
 

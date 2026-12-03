@@ -1,6 +1,7 @@
 <template>
   <div class="pptist-editor">
     <EditorHeader class="layout-header" />
+    <DeckTabs class="layout-tabs" />
     <div class="layout-content">
       <Thumbnails class="layout-content-left" />
       <div class="layout-content-center">
@@ -66,6 +67,7 @@ import usePasteEvent from '@/hooks/usePasteEvent'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 import EditorHeader from './EditorHeader/index.vue'
+import DeckTabs from './DeckTabs.vue'
 import Canvas from './Canvas/index.vue'
 import CanvasTool from './CanvasTool/index.vue'
 import Thumbnails from './Thumbnails/index.vue'
@@ -153,8 +155,11 @@ usePasteEvent()
 .layout-header {
   height: 48px;
 }
+.layout-tabs {
+  height: 36px;
+}
 .layout-content {
-  height: calc(100% - 48px);
+  height: calc(100% - 48px - 36px);
   display: flex;
 }
 .layout-content-left {

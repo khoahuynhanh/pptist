@@ -51,7 +51,7 @@
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="resetSlides(); mainMenuVisible = false"><i-icon-park-outline:refresh class="icon" /> Đặt lại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="openMasterEdit(); mainMenuVisible = false"><i-icon-park-outline:copy class="icon" /> Slide Master</PopoverMenuItem>
-          <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; newDeckConfirmVisible = true"><i-icon-park-outline:plus class="icon" /> Bài mới</PopoverMenuItem>
+          <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; decksStore.createBlankDeck()"><i-icon-park-outline:plus class="icon" /> Bài mới</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="openMarkupPanel(); mainMenuVisible = false"><i-icon-park-outline:mark class="icon" /> Gắn nhãn loại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; hotkeyDrawerVisible = true"><i-icon-park-outline:command class="icon" /> Thao tác nhanh</PopoverMenuItem>
         </template>
@@ -83,22 +83,6 @@
         @update:visible="(visible) => cloudDecksDialogVisible = visible"
       >
         <CloudDecksDialog @close="cloudDecksDialogVisible = false" />
-      </Modal>
-
-      <Modal
-        :visible="newDeckConfirmVisible"
-        :width="400"
-        closeButton
-        @update:visible="(visible) => newDeckConfirmVisible = visible"
-      >
-        <div class="new-deck-confirm">
-          <div class="new-deck-title">Bài mới</div>
-          <div class="new-deck-text">Tạo bài thuyết trình mới? Bản nháp đã tự lưu sẽ bị xóa và deck hiện tại sẽ trở về 1 slide trắng.</div>
-          <div class="new-deck-actions">
-            <Button @click="newDeckConfirmVisible = false">Hủy</Button>
-            <Button type="primary" @click="confirmNewDeck()">Tạo bài mới</Button>
-          </div>
-        </div>
       </Modal>
 
       <div class="title">
@@ -156,8 +140,8 @@
 <script lang="ts" setup>
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useMainStore, useSlidesStore } from '@/store'
-import { clearDraft, lastSavedAt } from '@/utils/autosave'
+import { useMainStore, useSlidesStore, useDecksStore } from '@/store'
+import { lastSavedAt } from '@/utils/autosave'
 import message from '@/utils/message'
 import { ensureDriveAuth } from '@/services/googleDrive'
 import {
@@ -179,7 +163,6 @@ import CloudDecksDialog from '../CloudDecksDialog.vue'
 import DesignQADialog from '@/components/DesignQADialog.vue'
 import FileInput from '@/components/FileInput.vue'
 import FullscreenSpin from '@/components/FullscreenSpin.vue'
-import Button from '@/components/Button.vue'
 import Drawer from '@/components/Drawer.vue'
 import Modal from '@/components/Modal.vue'
 import Input from '@/components/Input.vue'
@@ -189,6 +172,7 @@ import Divider from '@/components/Divider.vue'
 
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
+const decksStore = useDecksStore()
 const { title } = storeToRefs(slidesStore)
 const { enterScreening, enterScreeningFromStart } = useScreening()
 const { importSpecificFile, importPPTXFile, importWord, exporting } = useImport()
@@ -201,7 +185,6 @@ const markdownImportDialogVisible = ref(false)
 const designQADialogVisible = ref(false)
 const cloudDecksDialogVisible = ref(false)
 const cloudEnabled = ref(isCloudSaveEnabled())
-const newDeckConfirmVisible = ref(false)
 const editingTitle = ref(false)
 const titleValue = ref('')
 const titleInputRef = useTemplateRef<InstanceType<typeof Input>>('titleInputRef')
@@ -213,7 +196,13 @@ const startEditTitle = () => {
 }
 
 const handleUpdateTitle = () => {
+  const newTitle = titleValue.value.trim()
   slidesStore.setTitle(titleValue.value)
+  // Đồng bộ tên tab đang mở (decks store cũng tự serialize qua $subscribe,
+  // gọi thêm cho chắc — chỉ khi tên khác tên tab hiện tại).
+  if (newTitle && decksStore.activeDeck && newTitle !== decksStore.activeDeck.title) {
+    decksStore.renameDeck(decksStore.activeDeckId, newTitle)
+  }
   editingTitle.value = false
 }
 
@@ -303,16 +292,6 @@ const saveToDriveNow = async () => {
     message.error(e instanceof Error ? e.message : 'Lưu lên Drive thất bại')
   }
 }
-
-const confirmNewDeck = async () => {
-  newDeckConfirmVisible.value = false
-  mainMenuVisible.value = false
-  // Xóa draft trước (hủy luôn lần lưu đang chờ), rồi về deck 1 slide trắng.
-  // Lần tự lưu sau đó sẽ ghi lại deck 1 slide trắng nên tải lại trang vẫn là 1 slide trắng.
-  await clearDraft()
-  slidesStore.setTitle('')
-  slidesStore.resetToSingleBlankSlide()
-}
 </script>
 
 <style lang="scss" scoped>
@@ -341,7 +320,7 @@ const confirmNewDeck = async () => {
 
   .icon {
     font-size: 18px;
-    color: #666;
+    color: $textColorSecondary;
   }
   .text {
     width: 18px;
@@ -525,23 +504,5 @@ const confirmNewDeck = async () => {
   margin-left: 8px;
   line-height: 30px;
   white-space: nowrap;
-}
-.new-deck-confirm {
-  .new-deck-title {
-    font-size: 16px;
-    font-weight: 700;
-    margin-bottom: 10px;
-  }
-  .new-deck-text {
-    font-size: 13px;
-    color: $textColorSecondary;
-    line-height: 1.6;
-    margin-bottom: 16px;
-  }
-  .new-deck-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-  }
 }
 </style>

@@ -10,6 +10,10 @@ export interface writingBoardImg {
 
 export interface Snapshot {
   id: number
+  // Bài (tab) sở hữu snapshot — hoàn tác tách theo từng bài trong phiên.
+  // Snapshot cũ (trước khi có trường này) không có deckId thì được coi
+  // như của bài đầu tiên (xem snapshotOwnerDeckId trong store/snapshot.ts).
+  deckId?: string
   index: number
   slides: Slide[]
   // Theme lúc chụp snapshot — undo/redo khôi phục lại theme, nếu không

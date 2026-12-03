@@ -1,5 +1,6 @@
 import { ref, type Ref } from 'vue'
-import { useSlidesStore } from '@/store'
+import { getActivePinia } from 'pinia'
+import { useSlidesStore, useDecksStore } from '@/store'
 import { buildSpecificFileContent } from '@/utils/specificFile'
 import { decrypt } from '@/utils/crypto'
 import {
@@ -12,22 +13,42 @@ import {
 // Lưu đám mây: tự động lưu bản .pptist của bài đang mở lên thư mục "PPTist"
 // trên Google Drive của user. Chỉ gửi deck lên Drive của chính user, không
 // gửi đi đâu khác. Đường tự lưu im lặng không bao giờ mở popup đăng nhập.
+// File id / giờ lưu theo từng bài (tab); xem các key ..._<deckId> dưới đây.
 
 const LS_CLOUD_ENABLED = 'pptist_drive_cloud_enabled'
 const LS_CLOUD_FOLDER_ID = 'pptist_drive_cloud_folder_id'
 const LS_CLOUD_FILE_ID = 'pptist_drive_cloud_file_id'
 const LS_CLOUD_UPDATED_AT = 'pptist_drive_cloud_updated_at'
 
+// Key theo bài: pptist_drive_cloud_file_id_<deckId> /
+// pptist_drive_cloud_updated_at_<deckId>. Key toàn cục cũ (không hậu tố)
+// chỉ còn dùng để migrate 1 lần cho bài được nhận từ draft 'current'.
+const cloudFileIdKey = (deckId: string) => `${LS_CLOUD_FILE_ID}_${deckId}`
+const cloudUpdatedAtKey = (deckId: string) => `${LS_CLOUD_UPDATED_AT}_${deckId}`
+
 const CLOUD_FOLDER_NAME = 'PPTist'
 const CLOUD_FOLDER_MIME = 'application/vnd.google-apps.folder'
 const UPLOAD_API_BASE = 'https://www.googleapis.com/upload/drive/v3/files'
 
-// Lấy store lười (không gọi useSlidesStore() ở top-level để module này
-// import được an toàn trước khi Pinia khởi tạo xong).
+// Lấy store lười (không gọi useSlidesStore()/useDecksStore() ở top-level để
+// module này import được an toàn trước khi Pinia khởi tạo xong; decks store
+// import module này nên mọi lần gọi store đều phải lười).
 let slidesStore: ReturnType<typeof useSlidesStore> | null = null
 function getSlidesStore() {
   if (!slidesStore) slidesStore = useSlidesStore()
   return slidesStore
+}
+
+let decksStore: ReturnType<typeof useDecksStore> | null = null
+function getDecksStore() {
+  if (!decksStore) decksStore = useDecksStore()
+  return decksStore
+}
+
+// Id bài đang mở (đọc lười qua Pinia).
+function getActiveDeckId(): string {
+  const pinia = getActivePinia()
+  return (pinia?.state.value.decks?.activeDeckId as string) || ''
 }
 
 function lsGet(key: string): string {
@@ -56,9 +77,61 @@ export function isCloudSaveEnabled(): boolean {
 export const cloudSaveStatus: Ref<'disabled' | 'idle' | 'saving' | 'saved' | 'error'> =
   ref(isCloudSaveEnabled() ? 'idle' : 'disabled')
 
-function readStoredUpdatedAt(): number | null {
-  const raw = Number(lsGet(LS_CLOUD_UPDATED_AT))
+function readStoredUpdatedAt(deckId?: string): number | null {
+  // Không truyền deckId thì đọc key toàn cục cũ (chỉ dùng để khởi tạo ref
+  // lastCloudSavedAt lúc module nạp, trước khi biết bài đang mở).
+  const raw = Number(lsGet(deckId ? cloudUpdatedAtKey(deckId) : LS_CLOUD_UPDATED_AT))
   return Number.isFinite(raw) && raw > 0 ? raw : null
+}
+
+// Tương thích ngược 1 lần: bài đang mở chưa có key theo bài mà còn key toàn
+// cục cũ thì nhận key cũ cho bài đó rồi XÓA key cũ — key cũ chỉ thuộc về 1
+// bài duy nhất trước nâng cấp, các bài khác không được nhận ké file id đó.
+function migrateLegacyCloudKeys(deckId: string): void {
+  if (!deckId) return
+  const legacyFileId = lsGet(LS_CLOUD_FILE_ID)
+  const legacyUpdatedAt = lsGet(LS_CLOUD_UPDATED_AT)
+  if (!legacyFileId && !legacyUpdatedAt) return
+  if (legacyFileId && !lsGet(cloudFileIdKey(deckId))) {
+    lsSet(cloudFileIdKey(deckId), legacyFileId)
+  }
+  if (legacyUpdatedAt && !lsGet(cloudUpdatedAtKey(deckId))) {
+    lsSet(cloudUpdatedAtKey(deckId), legacyUpdatedAt)
+  }
+  lsSet(LS_CLOUD_FILE_ID, '')
+  lsSet(LS_CLOUD_UPDATED_AT, '')
+}
+
+// File id trên Drive của 1 bài (mặc định bài đang mở).
+export function getCloudFileId(deckId: string = getActiveDeckId()): string {
+  if (!deckId) return ''
+  migrateLegacyCloudKeys(deckId)
+  return lsGet(cloudFileIdKey(deckId))
+}
+
+// Giờ lưu Drive của 1 bài (mặc định bài đang mở).
+export function getCloudSavedAt(deckId: string = getActiveDeckId()): number | null {
+  if (!deckId) return null
+  migrateLegacyCloudKeys(deckId)
+  return readStoredUpdatedAt(deckId)
+}
+
+// Đồng bộ 2 ref header (lastCloudSavedAt/cloudSaveStatus) + record của bài
+// theo giờ lưu Drive của bài đó. decks.switchDeck gọi sau mỗi lần chuyển tab.
+export function refreshCloudStatusForDeck(deckId: string): void {
+  if (!deckId) return
+  const savedAt = getCloudSavedAt(deckId)
+  lastCloudSavedAt.value = savedAt
+  cloudSaveStatus.value = isCloudSaveEnabled() ? (savedAt ? 'saved' : 'idle') : 'disabled'
+  try {
+    getDecksStore().setDeckCloudInfo(deckId, {
+      fileId: getCloudFileId(deckId) || undefined,
+      savedAt,
+    })
+  }
+  catch {
+    // Decks store chưa sẵn sàng thì bỏ qua, header vẫn đúng.
+  }
 }
 
 export const lastCloudSavedAt: Ref<number | null> = ref(readStoredUpdatedAt())
@@ -68,27 +141,70 @@ export function setCloudSaveEnabled(v: boolean): void {
   cloudSaveStatus.value = v ? 'idle' : 'disabled'
 }
 
-// Nội dung đã mã hóa của bản vừa lưu/tải về (so sánh để lần tự lưu sau
-// không upload lại cùng nội dung).
-let lastSyncedContent = ''
+// Nội dung đã mã hóa của bản vừa lưu/tải về, theo từng bài (so sánh để lần
+// tự lưu sau không upload lại cùng nội dung).
+const lastSyncedContentByDeck = new Map<string, string>()
 
-export function noteCloudContent(content: string): void {
-  lastSyncedContent = content
+export function noteCloudContent(content: string, deckId: string = getActiveDeckId()): void {
+  if (deckId) lastSyncedContentByDeck.set(deckId, content)
+}
+
+// Tên file trên Drive từ 1 tiêu đề: làm sạch ký tự cấm, rỗng thì dùng tên mặc định.
+export function fileNameForTitle(title: string): string {
+  const raw = String(title || '').replace(/[\\/:*?"<>|]/g, '').trim()
+  return (raw || 'Bài thuyết trình') + '.pptist'
 }
 
 // Tên file trên Drive: tiêu đề đã làm sạch, rỗng thì dùng tên mặc định.
 function deckFileName(): string {
-  const raw = String(getSlidesStore().title || '').replace(/[\\/:*?"<>|]/g, '').trim()
-  return (raw || 'Bài thuyết trình') + '.pptist'
+  return fileNameForTitle(getSlidesStore().title)
 }
 
-function finishSave(content: string, fileId: string): void {
+// Tránh 2 bài đang mở cùng tên file trên Drive: nếu bài KHÁC đang mở đã giữ
+// tên file đó (tên đã lưu thực tế, hoặc tên suy ra từ tiêu đề) thì đổi tên
+// file upload thành `Tên (2).pptist`, `(3)`... cho tới khi hết trùng.
+// Hạn chế: 2 bài trùng tên mở ở 2 PHIÊN trình duyệt khác nhau vẫn có thể tạo
+// 2 file cùng tên trên Drive (Drive cho phép trùng tên) — chỉ chống được
+// trùng trong cùng 1 phiên app.
+function resolveUniqueFileName(baseName: string, deckId: string): string {
+  let taken: Set<string>
+  try {
+    taken = new Set(
+      getDecksStore().decks
+        .filter(deck => deck.id !== deckId)
+        .map(deck => deck.cloudFileName || fileNameForTitle(deck.title)),
+    )
+  }
+  catch {
+    taken = new Set()
+  }
+  if (!taken.has(baseName)) return baseName
+  const stem = baseName.replace(/\.pptist$/i, '')
+  let n = 2
+  let candidate = `${stem} (${n}).pptist`
+  while (taken.has(candidate)) {
+    n++
+    candidate = `${stem} (${n}).pptist`
+  }
+  return candidate
+}
+
+function finishSave(content: string, fileId: string, deckId: string, fileName: string): void {
   const now = Date.now()
-  lsSet(LS_CLOUD_FILE_ID, fileId)
-  lsSet(LS_CLOUD_UPDATED_AT, String(now))
-  lastSyncedContent = content
-  lastCloudSavedAt.value = now
-  cloudSaveStatus.value = 'saved'
+  lsSet(cloudFileIdKey(deckId), fileId)
+  lsSet(cloudUpdatedAtKey(deckId), String(now))
+  lastSyncedContentByDeck.set(deckId, content)
+  // Chỉ cập nhật ref header khi bài vừa lưu là bài đang mở.
+  if (deckId === getActiveDeckId()) {
+    lastCloudSavedAt.value = now
+    cloudSaveStatus.value = 'saved'
+  }
+  try {
+    getDecksStore().setDeckCloudInfo(deckId, { fileId, fileName, savedAt: now })
+  }
+  catch {
+    // Decks store chưa sẵn sàng thì bỏ qua (key localStorage đã ghi đúng).
+  }
 }
 
 async function driveErrorFromResponse(res: Response): Promise<DriveError> {
@@ -175,8 +291,8 @@ export async function ensureCloudFolder(interactive = true): Promise<string> {
 // File .pptist bị user xóa tay trên Drive thì PATCH trả 404 — lần lưu đó
 // tạo lại file mới bằng POST (chỉ thử lại 1 lần) và trả về id mới để phía
 // gọi lưu đè lên id cũ trong localStorage (qua finishSave).
-async function uploadDeck(content: string, fileName: string, interactive: boolean): Promise<{ id: string }> {
-  const existingId = lsGet(LS_CLOUD_FILE_ID)
+async function uploadDeck(content: string, fileName: string, interactive: boolean, deckId: string = getActiveDeckId()): Promise<{ id: string }> {
+  const existingId = deckId ? getCloudFileId(deckId) : ''
   const token = await getDriveAccessToken(interactive)
 
   const doUpload = async (fileId: string | null): Promise<Response> => {
@@ -224,7 +340,7 @@ async function uploadDeck(content: string, fileName: string, interactive: boolea
     if (!res.ok && res.status === 404 && existingId) {
       // File cũ không còn trên Drive: bỏ id đã lưu để lần lưu sau không
       // PATCH vào id chết nữa, rồi tạo file mới bằng POST.
-      lsSet(LS_CLOUD_FILE_ID, '')
+      if (deckId) lsSet(cloudFileIdKey(deckId), '')
       res = await doUpload(null)
     }
     if (!res.ok) throw await driveErrorFromResponse(res)
@@ -244,9 +360,12 @@ async function uploadDeck(content: string, fileName: string, interactive: boolea
 export async function saveDeckToDriveNow(interactive: boolean): Promise<void> {
   cloudSaveStatus.value = 'saving'
   try {
+    const deckId = getActiveDeckId()
+    if (!deckId) throw new DriveError('Chưa có bài nào đang mở.', 'driveapi')
     const content = buildSpecificFileContent(getSlidesStore().slides)
-    const { id } = await uploadDeck(content, deckFileName(), interactive)
-    finishSave(content, id)
+    const fileName = resolveUniqueFileName(deckFileName(), deckId)
+    const { id } = await uploadDeck(content, fileName, interactive, deckId)
+    finishSave(content, id, deckId, fileName)
   }
   catch (e) {
     cloudSaveStatus.value = 'error'
@@ -257,9 +376,14 @@ export async function saveDeckToDriveNow(interactive: boolean): Promise<void> {
 let saveTimer: number | null = null
 
 async function runScheduledSave(): Promise<void> {
+  // Chỉ lưu BÀI ĐANG MỞ — nội dung lấy từ useSlidesStore như cũ (slidesStore
+  // luôn là bài đang mở).
+  const deckId = getActiveDeckId()
+  if (!deckId) return
   const content = buildSpecificFileContent(getSlidesStore().slides)
   // encrypt() dùng salt ngẫu nhiên nên 2 lần mã hóa cùng JSON cho chuỗi khác
   // nhau — phải giải mã rồi mới so sánh nội dung thật.
+  const lastSyncedContent = lastSyncedContentByDeck.get(deckId)
   if (lastSyncedContent) {
     try {
       if (decrypt(content) === decrypt(lastSyncedContent)) return
@@ -269,8 +393,9 @@ async function runScheduledSave(): Promise<void> {
     }
   }
   try {
-    const { id } = await uploadDeck(content, deckFileName(), false)
-    finishSave(content, id)
+    const fileName = resolveUniqueFileName(deckFileName(), deckId)
+    const { id } = await uploadDeck(content, fileName, false, deckId)
+    finishSave(content, id, deckId, fileName)
   }
   catch {
     // Lưu im lặng thất bại: chỉ đổi trạng thái, không throw, không toast,
@@ -280,9 +405,11 @@ async function runScheduledSave(): Promise<void> {
 }
 
 // Hẹn lưu tự động sau 5 giây kể từ lần thay đổi cuối (debounce). Không làm
-// gì nếu chưa bật lưu đám mây.
-export function scheduleCloudSave(): void {
+// gì nếu chưa bật lưu đám mây. deckId (nếu truyền) khác bài đang mở thì bỏ
+// qua — chỉ lưu bài đang mở.
+export function scheduleCloudSave(deckId?: string): void {
   if (!isCloudSaveEnabled()) return
+  if (deckId && deckId !== getActiveDeckId()) return
   if (saveTimer !== null) window.clearTimeout(saveTimer)
   saveTimer = window.setTimeout(() => {
     saveTimer = null
@@ -341,10 +468,11 @@ export async function downloadCloudDeck(fileId: string, interactive = false): Pr
   }
 }
 
-// Thời gian sửa lần cuối của file đám mây đã lưu (để so sánh với bản local).
-// Trả null nếu chưa có file đã lưu hoặc lỗi (không throw).
-export async function getCloudFileMeta(): Promise<{ modifiedTime: string } | null> {
-  const fileId = lsGet(LS_CLOUD_FILE_ID)
+// Thời gian sửa lần cuối của file đám mây đã lưu của 1 bài (mặc định bài
+// đang mở), để so sánh với bản local. Trả null nếu chưa có file đã lưu hoặc
+// lỗi (không throw).
+export async function getCloudFileMeta(deckId?: string): Promise<{ modifiedTime: string } | null> {
+  const fileId = getCloudFileId(deckId)
   if (!fileId) return null
   try {
     const data = await driveApiJson(`files/${encodeURIComponent(fileId)}?fields=${encodeURIComponent('modifiedTime')}`, { interactive: false }) as { modifiedTime?: string }

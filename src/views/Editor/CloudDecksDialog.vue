@@ -20,41 +20,20 @@
     <div class="footer">
       <Button class="btn" @click="close()">Đóng</Button>
     </div>
-
-    <Modal
-      :visible="confirmVisible"
-      :width="400"
-      closeButton
-      @update:visible="(visible) => confirmVisible = visible"
-    >
-      <div class="confirm">
-        <div class="confirm-title">Mở bản này?</div>
-        <div class="confirm-text">Bài hiện tại sẽ được thay bằng bản trên Drive.</div>
-        <div class="confirm-actions">
-          <Button @click="confirmVisible = false">Hủy</Button>
-          <Button type="primary" @click="confirmOpen()">Mở bản này</Button>
-        </div>
-      </div>
-    </Modal>
   </div>
 </template>
 
 <script lang="ts" setup>
 import { onMounted, ref } from 'vue'
-import { storeToRefs } from 'pinia'
-import { useSlidesStore } from '@/store'
 import useImport from '@/hooks/useImport'
 import { listCloudDecks, downloadCloudDeck } from '@/services/driveCloudSave'
 import message from '@/utils/message'
 import Button from '@/components/Button.vue'
-import Modal from '@/components/Modal.vue'
 
 const emit = defineEmits<{
   (event: 'close'): void
 }>()
 
-const slidesStore = useSlidesStore()
-const { slides, title } = storeToRefs(slidesStore)
 const { importSpecificFile } = useImport()
 
 interface CloudDeck {
@@ -66,8 +45,6 @@ interface CloudDeck {
 const decks = ref<CloudDeck[]>([])
 const loading = ref(true)
 const openingId = ref('')
-const confirmVisible = ref(false)
-const pendingDeck = ref<CloudDeck | null>(null)
 
 const close = () => {
   emit('close')
@@ -86,14 +63,6 @@ const formatDate = (iso: string) => {
   return `${dd}/${mo} ${hh}:${mi}`
 }
 
-// Deck hiện tại có nội dung = hơn 1 slide, hoặc có tiêu đề, hoặc slide đầu có phần tử.
-const hasCurrentContent = () => {
-  if (slides.value.length > 1) return true
-  if (title.value.trim()) return true
-  const first = slides.value[0]
-  return !!first && first.elements.length > 0
-}
-
 const loadDecks = async () => {
   loading.value = true
   try {
@@ -108,39 +77,23 @@ const loadDecks = async () => {
   }
 }
 
-const doOpen = async (deck: CloudDeck) => {
+// Mở bản trên Drive: tải blob rồi nạp — importSpecificFile luôn mở tab mới,
+// không hỏi đè, không thay bài đang mở.
+const openDeck = async (deck: CloudDeck) => {
+  if (openingId.value) return
   openingId.value = deck.id
   try {
     const blob = await downloadCloudDeck(deck.id, true)
     const file = new File([blob], deck.name)
     importSpecificFile([file], true)
     close()
-    message.success('Đã mở bản từ Drive')
+    message.success('Đã mở bản từ Drive (tab mới)')
   }
   catch (e) {
     message.error(e instanceof Error ? e.message : 'Mở bản từ Drive thất bại')
   }
   finally {
     openingId.value = ''
-  }
-}
-
-const openDeck = (deck: CloudDeck) => {
-  if (openingId.value) return
-  if (hasCurrentContent()) {
-    pendingDeck.value = deck
-    confirmVisible.value = true
-    return
-  }
-  doOpen(deck)
-}
-
-const confirmOpen = () => {
-  confirmVisible.value = false
-  if (pendingDeck.value) {
-    const deck = pendingDeck.value
-    pendingDeck.value = null
-    doOpen(deck)
   }
 }
 
@@ -215,24 +168,6 @@ onMounted(loadDecks)
 
   .btn {
     width: 100px;
-  }
-}
-.confirm {
-  .confirm-title {
-    font-size: 16px;
-    font-weight: 700;
-    margin-bottom: 10px;
-  }
-  .confirm-text {
-    font-size: 13px;
-    color: #666;
-    line-height: 1.6;
-    margin-bottom: 16px;
-  }
-  .confirm-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 }
 </style>

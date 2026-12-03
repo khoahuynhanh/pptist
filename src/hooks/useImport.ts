@@ -4,24 +4,24 @@ import { parse, type Shape, type BaseElement, type Chart, type ChartItem, type E
 import { nanoid } from 'nanoid'
 import tinycolor from 'tinycolor2'
 import { SVGPathData } from 'svg-pathdata'
-import { useSlidesStore } from '@/store'
+import { useSlidesStore, useDecksStore } from '@/store'
 import { decrypt } from '@/utils/crypto'
 import { migrateLegacyMaster, remapSlidesToLayouts } from '@/utils/master'
 import { isFloatEqual } from '@/utils/common'
 import { type ShapePoolItem, SHAPE_LIST, SHAPE_PATH_FORMULAS } from '@/configs/shapes'
-import useAddSlidesOrElements from '@/hooks/useAddSlidesOrElements'
-import useSlideHandler from '@/hooks/useSlideHandler'
 import useHistorySnapshot from './useHistorySnapshot'
 import message from '@/utils/message'
 import { toPoints } from '@/utils/svgPathParser'
 import { loadGoogleFonts } from '@/utils/font'
 import { parseTableText, serializeTableText } from '@/utils/prosemirror/table'
 import { collectUsedFonts, estimateTextHeightPt, extractTextParagraphs, mapTableCellBorders } from '@/utils/pptxImport'
+import { recoverSvgOnlyImages } from '@/utils/pptxSvg'
 import { parseMarkdown, buildSlidesFromMarkdown } from '@/utils/markdown'
 import mammoth from 'mammoth'
 import { parseWord, buildSlidesFromWord } from '@/utils/word'
 import type {
   Slide,
+  SlideTheme,
   TableCellStyle,
   TableCell,
   ChartType,
@@ -456,49 +456,46 @@ const getParagraphMetrics = (html: string, ratio: number) => {
 
 export default () => {
   const slidesStore = useSlidesStore()
+  const decksStore = useDecksStore()
   const { theme, viewportRatio, viewportSize } = storeToRefs(slidesStore)
 
   const { addHistorySnapshot } = useHistorySnapshot()
-  const { addSlidesFromData } = useAddSlidesOrElements()
-  const { isEmptySlide } = useSlideHandler()
 
   const exporting = ref(false)
 
-  // 导入JSON文件
+  // Tên file bỏ đuôi, vd "Nhap 01.pptx" -> "Nhap 01" (làm tiêu đề tab mới).
+  const fileTitle = (name: string) => name.replace(/\.[^.]+$/, '') || name
+
+  // 导入JSON文件：luôn mở tab mới, không đè deck đang mở.
+  // Tham số `cover` giữ lại cho tương thích caller cũ nhưng không còn đè nữa.
   const importJSON = (files: FileList | File[], cover = false) => {
+    void cover
     const file = files[0]
 
     const reader = new FileReader()
     reader.addEventListener('load', () => {
       try {
         const parsed = JSON.parse(reader.result as string)
-        const { title, slides, theme, width, height } = parsed
+        const { title, slides, theme: fileTheme, width, height } = parsed
         const aspectRatio = getAspectRatio(width, height)
         // File cũ (chỉ có `master`, hoặc `masters` phẳng + `defaultMasterId`)
         // thì migrate sang dạng master cha-con; slide cũ có `masterId` thì
         // remap sang `layoutId`. File mới đã đúng dạng thì giữ nguyên.
-        // Nhánh nối thêm (addSlidesFromData) giữ nguyên masters hiện tại nên
-        // slide nối thêm có layoutId lạ sẽ tự về layout mặc định trong addSlide.
         const migrated = migrateLegacyMaster(parsed)
         const importedSlides = remapSlidesToLayouts(slides, migrated.masterIdToLayoutId, migrated.defaultLayoutId)
 
-        if (cover) {
-          slidesStore.updateSlideIndex(0)
-          slidesStore.setMasters(migrated.masters, migrated.defaultLayoutId)
-          slidesStore.setSlides(importedSlides, (theme || {}))
-          if (title) slidesStore.setTitle(title)
-          if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
-          if (width && width !== viewportSize) slidesStore.setViewportSize(width)
-          addHistorySnapshot()
-        }
-        else if (isEmptySlide.value) {
-          slidesStore.setMasters(migrated.masters, migrated.defaultLayoutId)
-          slidesStore.setSlides(importedSlides, (theme || {}))
-          if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
-          if (width && width !== viewportSize) slidesStore.setViewportSize(width)
-          addHistorySnapshot()
-        }
-        else addSlidesFromData(importedSlides)
+        const deckTheme: SlideTheme = { ...theme.value, ...(fileTheme || {}) }
+        decksStore.createDeck({
+          title: title || fileTitle(file.name),
+          slides: importedSlides,
+          theme: deckTheme,
+          masters: migrated.masters,
+          defaultLayoutId: migrated.defaultLayoutId,
+          viewportRatio: aspectRatio,
+          ...(width ? { viewportSize: width } : {}),
+        })
+        slidesStore.updateSlideIndex(0)
+        addHistorySnapshot()
       }
       catch {
         message.error('Không thể đọc / phân tích đúng tệp này')
@@ -507,36 +504,34 @@ export default () => {
     reader.readAsText(file)
   }
 
-  // 导入pptist文件
+  // 导入pptist文件：luôn mở tab mới, không đè deck đang mở.
+  // Tham số `cover` giữ lại cho tương thích caller cũ nhưng không còn đè nữa.
+  // Title lấy từ nội dung file đã giải mã nếu có, không thì tên file.
   const importSpecificFile = (files: FileList | File[], cover = false) => {
+    void cover
     const file = files[0]
 
     const reader = new FileReader()
     reader.addEventListener('load', () => {
       try {
         const parsed = JSON.parse(decrypt(reader.result as string))
-        const { title, slides, theme, width, height } = parsed
+        const { title, slides, theme: fileTheme, width, height } = parsed
         const aspectRatio = getAspectRatio(width, height)
         const migrated = migrateLegacyMaster(parsed)
         const importedSlides = remapSlidesToLayouts(slides, migrated.masterIdToLayoutId, migrated.defaultLayoutId)
 
-        if (cover) {
-          slidesStore.updateSlideIndex(0)
-          slidesStore.setMasters(migrated.masters, migrated.defaultLayoutId)
-          slidesStore.setSlides(importedSlides, (theme || {}))
-          if (title) slidesStore.setTitle(title)
-          if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
-          if (width && width !== viewportSize) slidesStore.setViewportSize(width)
-          addHistorySnapshot()
-        }
-        else if (isEmptySlide.value) {
-          slidesStore.setMasters(migrated.masters, migrated.defaultLayoutId)
-          slidesStore.setSlides(importedSlides, (theme || {}))
-          if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
-          if (width && width !== viewportSize) slidesStore.setViewportSize(width)
-          addHistorySnapshot()
-        }
-        else addSlidesFromData(importedSlides)
+        const deckTheme: SlideTheme = { ...theme.value, ...(fileTheme || {}) }
+        decksStore.createDeck({
+          title: title || fileTitle(file.name),
+          slides: importedSlides,
+          theme: deckTheme,
+          masters: migrated.masters,
+          defaultLayoutId: migrated.defaultLayoutId,
+          viewportRatio: aspectRatio,
+          ...(width ? { viewportSize: width } : {}),
+        })
+        slidesStore.updateSlideIndex(0)
+        addHistorySnapshot()
       }
       catch {
         message.error('Không thể đọc / phân tích đúng tệp này')
@@ -545,7 +540,8 @@ export default () => {
     reader.readAsText(file)
   }
 
-  // 导入Markdown文本：每段内容追加到演示文稿末尾，不覆盖已有页面
+  // 导入Markdown文本：luôn mở tab mới, không nối vào deck đang mở nữa.
+  // Title tab lấy từ tiêu đề đầu tiên trong Markdown.
   const importMarkdown = (text: string) => {
     const mdSlides = parseMarkdown(text)
     if (!mdSlides.length) {
@@ -562,13 +558,18 @@ export default () => {
       backgroundColor: theme.value.backgroundColor,
     })
 
-    slidesStore.updateSlideIndex(slidesStore.slides.length - 1)
-    addSlidesFromData(slides)
-    message.success(`Đã nhập ${slides.length} slide từ Markdown`)
+    decksStore.createDeck({
+      title: mdSlides[0]?.title?.trim() || 'Markdown đã nhập',
+      slides,
+    })
+    slidesStore.updateSlideIndex(0)
+    addHistorySnapshot()
+    message.success(`Đã nhập ${slides.length} slide từ Markdown (tab mới)`)
     return slides.length
   }
 
-  // 导入Word文件 (.docx)：按一级标题分页面，追加到演示文稿末尾，不覆盖已有页面
+  // 导入Word文件 (.docx)：按一级标题分页面，luôn mở tab mới.
+  // Title tab lấy từ tên file bỏ đuôi .docx.
   const importWord = async (files: FileList | File[]) => {
     const file = files[0]
     if (!file) return 0
@@ -593,8 +594,12 @@ export default () => {
         backgroundColor: theme.value.backgroundColor,
       })
 
-      slidesStore.updateSlideIndex(slidesStore.slides.length - 1)
-      addSlidesFromData(slides)
+      decksStore.createDeck({
+        title: fileTitle(file.name),
+        slides,
+      })
+      slidesStore.updateSlideIndex(0)
+      addHistorySnapshot()
 
       const notes: string[] = []
       if (stats.tableCount) notes.push(`đã gộp ${stats.tableCount} bảng thành chữ`)
@@ -602,7 +607,7 @@ export default () => {
       if (stats.droppedImageCount) notes.push(`đã bỏ ${stats.droppedImageCount} ảnh lỗi`)
       if (messages.length) notes.push('định dạng phức tạp đã được đơn giản hóa theo theme')
       const suffix = notes.length ? ` (${notes.join('; ')})` : ''
-      message.success(`Đã nhập ${slides.length} slide từ Word${suffix}`)
+      message.success(`Đã nhập ${slides.length} slide từ Word${suffix} (tab mới)`)
       return slides.length
     }
     catch {
@@ -905,13 +910,15 @@ export default () => {
     return { x: minX, y: minY, globalRotation }
   }
 
-  // 导入PPTX文件
+  // 导入PPTX文件：luôn mở tab mới, không đè / nối vào deck đang mở nữa.
+  // Tham số `cover` giữ lại cho tương thích caller cũ nhưng không còn đè nữa;
+  // `fixedViewport` giữ nguyên: co/giãn phần tử nhập theo bề rộng 1000.
   const importPPTXFile = (files: FileList | File[], options?: { cover?: boolean; fixedViewport?: boolean }) => {
     const defaultOptions = {
       cover: false,
       fixedViewport: false, 
     }
-    const { cover, fixedViewport } = { ...defaultOptions, ...options }
+    const { fixedViewport } = { ...defaultOptions, ...options }
 
     const file = files[0]
     if (!file) return
@@ -946,30 +953,37 @@ export default () => {
       const usedFonts = [...new Set([...(json.usedFonts || []), ...collectUsedFonts(json.slides)])]
       if (usedFonts.length) loadGoogleFonts(usedFonts)
 
+      // Logo SVG-only trên master/layout (chỉ có asvg:svgBlip, không có
+      // r:embed raster) bị pptxtojson bỏ qua: quét lại trực tiếp từ file zip
+      // và gộp vào đúng slide (xem src/utils/pptxSvg.ts). Ảnh SVG được
+      // rasterize sang PNG ngay lúc nhập để hiển thị/xuất chắc chắn.
+      const recoveredSvg = await recoverSvgOnlyImages(e.target!.result as ArrayBuffer, json.slides)
+
       let ratio = 96 / 72
       const width = json.size.width
       const height = json.size.height
 
       const aspectRatio = getAspectRatio(width, height)
 
-      // Nối thêm vào deck đang mở thì KHÔNG đổi viewport toàn cục theo file
-      // nhập nữa: giữ viewport hiện tại, co/giãn phần tử nhập theo bề rộng
-      // đó. Chỉ khi thay toàn bộ deck (cover / slide đang trống) mới đặt
-      // viewport theo kích thước file nhập.
-      const replacing = cover || isEmptySlide.value
+      // Nhập vào tab mới nên viewport luôn lấy theo kích thước file nhập:
+      // fixedViewport thì co/giãn phần tử theo bề rộng 1000, còn lại đổi
+      // pt -> px (96/72). Không đụng viewport của deck đang mở nữa.
       if (fixedViewport) ratio = 1000 / width
-      else if (replacing) slidesStore.setViewportSize(width * ratio)
-      else ratio = viewportSize.value / width
 
-      slidesStore.setTheme({ themeColors: json.themeColors })
+      // Màu theme của file nhập: trước đây ghi đè theme toàn cục, giờ chỉ
+      // dùng cục bộ khi dựng phần tử (audio/chart) rồi đưa vào theme của
+      // deck mới qua createDeck bên dưới.
+      const importedThemeColors = json.themeColors?.length ? json.themeColors : theme.value.themeColors
 
       // Đếm phần tử bị bỏ qua im lặng trước đây để báo cho user ở cuối.
       let droppedShapes = 0
       let droppedCharts = 0
-      let blankLayoutId: string | null = null
+      // Slide mang sẵn phần tử layout thì sau khi tạo deck mới sẽ gán layout
+      // trống của deck mới (không gán ngay vì layout thuộc về deck cũ).
+      const blankLayoutSlideIds: string[] = []
 
       const slides: Slide[] = []
-      for (const item of json.slides) {
+      for (const [slideIndex, item] of json.slides.entries()) {
         const { type, value } = item.fill
         let background: SlideBackground
         if (type === 'image') {
@@ -1195,7 +1209,7 @@ export default () => {
                 top: el.top,
                 rotate: 0,
                 fixedRatio: false,
-                color: theme.value.themeColors[0],
+                color: importedThemeColors[0],
                 loop: false,
                 autoplay: false,
               })
@@ -1559,7 +1573,7 @@ export default () => {
                 left: el.left,
                 top: el.top,
                 rotate: 0,
-                themeColors: chart.colors.length ? chart.colors : theme.value.themeColors,
+                themeColors: chart.colors.length ? chart.colors : importedThemeColors,
                 textColor: theme.value.fontColor,
                 data: {
                   labels,
@@ -1624,27 +1638,35 @@ export default () => {
         // thường trên slide để giữ đúng thiết kế gốc — nhưng slide đó phải
         // dùng layout TRỐNG của deck hiện tại, nếu không master/layout mặc
         // định của deck sẽ vẽ thêm 1 lớp header/footer nữa chồng lên.
-        const hasLayoutElements = (item.layoutElements?.length || 0) > 0
-        parseElements([...item.elements, ...item.layoutElements])
-        if (hasLayoutElements) {
-          if (!blankLayoutId) blankLayoutId = slidesStore.ensureBlankLayout()
-          slide.layoutId = blankLayoutId
-        }
+        // Ảnh SVG-only khôi phục từ master/layout gộp chung đợt này để
+        // logic layout trống vẫn đúng, không vẽ trùng header.
+        const extraSvg = recoveredSvg.bySlide.get(slideIndex) || { layout: [], own: [] }
+        const hasLayoutElements = (item.layoutElements?.length || 0) > 0 || extraSvg.layout.length > 0
+        parseElements([...item.elements, ...item.layoutElements, ...extraSvg.layout, ...extraSvg.own])
+        if (hasLayoutElements) blankLayoutSlideIds.push(slide.id)
         slides.push(slide)
       }
 
-      if (cover) {
-        slidesStore.updateSlideIndex(0)
-        slidesStore.setSlides(slides)
-        if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
-        addHistorySnapshot()
+      decksStore.createDeck({
+        title: fileTitle(file.name),
+        slides,
+        theme: { ...theme.value, themeColors: importedThemeColors },
+        viewportSize: width * ratio,
+        viewportRatio: aspectRatio,
+      })
+      // Phần tử layout (header/footer/logo...) được nhập thành phần tử
+      // thường trên slide để giữ đúng thiết kế gốc — nhưng slide đó phải
+      // dùng layout TRỐNG của deck mới, nếu không master/layout mặc định
+      // của deck mới sẽ vẽ thêm 1 lớp header/footer nữa chồng lên.
+      if (blankLayoutSlideIds.length) {
+        const blankLayoutId = slidesStore.ensureBlankLayout()
+        for (const slide of slidesStore.slides) {
+          if (blankLayoutSlideIds.includes(slide.id)) slide.layoutId = blankLayoutId
+        }
       }
-      else if (isEmptySlide.value) {
-        slidesStore.setSlides(slides)
-        if (aspectRatio !== viewportRatio.value) slidesStore.setViewportRatio(aspectRatio)
-        addHistorySnapshot()
-      }
-      else addSlidesFromData(slides)
+      slidesStore.updateSlideIndex(0)
+      addHistorySnapshot()
+      message.success('Đã nhập PPTX (tab mới)')
 
       if (droppedShapes || droppedCharts) {
         const parts: string[] = []

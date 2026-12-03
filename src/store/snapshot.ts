@@ -1,4 +1,4 @@
-import { defineStore } from 'pinia'
+import { defineStore, getActivePinia } from 'pinia'
 import type { IndexableTypeArray } from 'dexie'
 import { db, type Snapshot } from '@/utils/database'
 import { migrateLegacyMaster } from '@/utils/master'
@@ -6,101 +6,161 @@ import { migrateLegacyMaster } from '@/utils/master'
 import { useSlidesStore } from './slides'
 import { useMainStore } from './main'
 
+// Lịch sử hoàn tác tách theo từng bài (tab): cursor/length giữ riêng theo
+// deckId. DB snapshot vốn đã theo phiên (bị xóa khi đóng app) nên hoàn tác
+// theo tab cũng chỉ giữ TRONG PHIÊN — giới hạn gốc, không phải do tách tab.
 export interface ScreenState {
-  snapshotCursor: number
-  snapshotLength: number
+  snapshotCursors: Record<string, number>
+  snapshotLengths: Record<string, number>
+}
+
+// Bài đang mở (đọc lười qua Pinia để tránh import vòng tròn với store/decks:
+// snapshot.ts không import decks.ts, decks.ts import snapshot store).
+const getActiveDeckId = (): string => {
+  const pinia = getActivePinia()
+  return (pinia?.state.value.decks?.activeDeckId as string) || ''
+}
+
+// Bài đầu tiên trong danh sách tab (bài được migrate từ draft 'current').
+const getFirstDeckId = (): string => {
+  const pinia = getActivePinia()
+  const decks = pinia?.state.value.decks?.decks as { id: string }[] | undefined
+  return decks?.[0]?.id || ''
+}
+
+// Snapshot cũ không có deckId thì coi như của bài đầu tiên sau migrate
+// (bài được nhận từ draft 'current' lúc nâng cấp).
+const snapshotOwnerDeckId = (snapshot: Snapshot): string => {
+  return snapshot.deckId || getFirstDeckId() || getActiveDeckId()
+}
+
+export interface SnapshotData {
+  index: number
+  slides: Snapshot['slides']
+  theme: Snapshot['theme']
+  master: Snapshot['master']
+  masters: Snapshot['masters']
+  defaultLayoutId: Snapshot['defaultLayoutId']
+}
+
+const buildSnapshotDataFromSlidesStore = (): SnapshotData => {
+  const slidesStore = useSlidesStore()
+  return {
+    index: slidesStore.slideIndex,
+    slides: JSON.parse(JSON.stringify(slidesStore.slides)),
+    theme: JSON.parse(JSON.stringify(slidesStore.theme)),
+    master: JSON.parse(JSON.stringify(slidesStore.masterElements)),
+    masters: JSON.parse(JSON.stringify(slidesStore.masters)),
+    defaultLayoutId: slidesStore.defaultLayoutId,
+  }
 }
 
 export const useSnapshotStore = defineStore('snapshot', {
   state: (): ScreenState => ({
-    snapshotCursor: -1, // 历史快照指针
-    snapshotLength: 0, // 历史快照长度
+    snapshotCursors: {}, // 历史快照指针，theo từng bài
+    snapshotLengths: {}, // 历史快照长度，theo từng bài
   }),
 
   getters: {
     canUndo(state) {
-      return state.snapshotCursor > 0
+      const deckId = getActiveDeckId()
+      return (state.snapshotCursors[deckId] ?? -1) > 0
     },
     canRedo(state) {
-      return state.snapshotCursor < state.snapshotLength - 1
+      const deckId = getActiveDeckId()
+      return (state.snapshotCursors[deckId] ?? -1) < (state.snapshotLengths[deckId] ?? 0) - 1
     },
   },
 
   actions: {
     setSnapshotCursor(cursor: number) {
-      this.snapshotCursor = cursor
+      const deckId = getActiveDeckId()
+      if (deckId) this.snapshotCursors[deckId] = cursor
     },
     setSnapshotLength(length: number) {
-      this.snapshotLength = length
+      const deckId = getActiveDeckId()
+      if (deckId) this.snapshotLengths[deckId] = length
+    },
+
+    // Nạp lại cursor/length cho 1 bài từ Dexie (cursor = snapshot cuối của
+    // bài đó). Bài chưa có snapshot nào thì tạo snapshot đầu — từ dữ liệu
+    // truyền vào (switchDeck chụp từ record của bài mới), hoặc từ state
+    // hiện tại của slidesStore khi không truyền (khởi động app: slidesStore
+    // lúc này đã là bài đang mở).
+    async activateDeck(deckId: string, firstSnapshot?: SnapshotData) {
+      if (!deckId) return
+      const own = (await db.snapshots.orderBy('id').toArray())
+        .filter(snapshot => snapshotOwnerDeckId(snapshot) === deckId)
+      if (own.length) {
+        this.snapshotCursors[deckId] = own.length - 1
+        this.snapshotLengths[deckId] = own.length
+        return
+      }
+      const data = firstSnapshot ?? buildSnapshotDataFromSlidesStore()
+      await db.snapshots.add({ ...data, deckId })
+      this.snapshotCursors[deckId] = 0
+      this.snapshotLengths[deckId] = 1
     },
 
     async initSnapshotDatabase() {
-      const slidesStore = useSlidesStore()
-  
-      const newFirstSnapshot = {
-        index: slidesStore.slideIndex,
-        slides: JSON.parse(JSON.stringify(slidesStore.slides)),
-        theme: JSON.parse(JSON.stringify(slidesStore.theme)),
-        master: JSON.parse(JSON.stringify(slidesStore.masterElements)),
-        masters: JSON.parse(JSON.stringify(slidesStore.masters)),
-        defaultLayoutId: slidesStore.defaultLayoutId,
-      }
-      await db.snapshots.add(newFirstSnapshot)
-      this.setSnapshotCursor(0)
-      this.setSnapshotLength(1)
+      await this.activateDeck(getActiveDeckId())
     },
-  
-    async addSnapshot(previousSlideIndex?: number) {
-      const slidesStore = useSlidesStore()
-      // 在调用时保存内容，避免等待上一笔写入期间文稿已经被后续操作修改。
-      const snapshot = {
-        index: slidesStore.slideIndex,
-        slides: JSON.parse(JSON.stringify(slidesStore.slides)),
-        theme: JSON.parse(JSON.stringify(slidesStore.theme)),
-        master: JSON.parse(JSON.stringify(slidesStore.masterElements)),
-        masters: JSON.parse(JSON.stringify(slidesStore.masters)),
-        defaultLayoutId: slidesStore.defaultLayoutId,
-      }
+
+    // Ghi 1 snapshot cho 1 bài cụ thể (không nhất thiết là bài đang mở):
+    // dùng khi chuyển tab — chụp nội dung bài cũ TRƯỚC khi nạp bài mới,
+    // ghi nền bằng cursor riêng của bài cũ nên không đụng activateDeck
+    // của bài mới đang chạy song song.
+    async addSnapshotData(deckId: string, data: SnapshotData, previousSlideIndex?: number) {
+      if (!deckId) return
+      const cursor = this.snapshotCursors[deckId] ?? -1
 
       // 新建等防抖快照与排序快照按调用顺序写入，保留两个操作之间的状态。
       await db.transaction('rw', db.snapshots, async () => {
-        // 获取当前indexeddb中全部快照的ID
-        const allKeys = await db.snapshots.orderBy('id').keys()
-        const previousSnapshotKey = allKeys[this.snapshotCursor]
+        // Chỉ làm việc với snapshot của bài này (lọc bằng JS, không thêm index).
+        const own = (await db.snapshots.orderBy('id').toArray())
+          .filter(snapshot => snapshotOwnerDeckId(snapshot) === deckId)
+        const ownKeys = own.map(snapshot => snapshot.id)
+        const previousSnapshotKey = ownKeys[cursor]
 
         let needDeleteKeys: IndexableTypeArray = []
 
         // 记录需要删除的快照ID
         // 若当前快照指针不处在最后一位，那么再添加快照时，应该将当前指针位置后面的快照全部删除，对应的实际情况是：
         // 用户撤回多次后，再进行操作（添加快照），此时原先被撤销的快照都应该被删除
-        if (this.snapshotCursor >= 0 && this.snapshotCursor < allKeys.length - 1) {
-          needDeleteKeys = allKeys.slice(this.snapshotCursor + 1)
+        if (cursor >= 0 && cursor < ownKeys.length - 1) {
+          needDeleteKeys = ownKeys.slice(cursor + 1)
         }
 
         // 添加新快照
-        await db.snapshots.add(snapshot)
+        await db.snapshots.add({ ...data, deckId })
 
         // 计算当前快照长度，用于设置快照指针的位置（此时指针应该处在最后一位，即：快照长度 - 1）
-        let snapshotLength = allKeys.length - needDeleteKeys.length + 1
+        let snapshotLength = ownKeys.length - needDeleteKeys.length + 1
 
         // 快照数量超过长度限制时，应该将头部多余的快照删除
         const snapshotLengthLimit = 100
         if (snapshotLength > snapshotLengthLimit) {
-          needDeleteKeys.push(allKeys[0])
+          needDeleteKeys.push(ownKeys[0])
           snapshotLength--
         }
 
         // 快照数大于1时，需要保证撤回操作后维持页面焦点不变：也就是将倒数第二个快照对应的索引设置为当前页的索引
         // https://github.com/pipipi-pikachu/PPTist/issues/27
         if (previousSnapshotKey !== undefined) {
-          await db.snapshots.update(previousSnapshotKey as number, { index: previousSlideIndex ?? snapshot.index })
+          await db.snapshots.update(previousSnapshotKey as number, { index: previousSlideIndex ?? data.index })
         }
 
         await db.snapshots.bulkDelete(needDeleteKeys as number[])
 
-        this.setSnapshotCursor(snapshotLength - 1)
-        this.setSnapshotLength(snapshotLength)
+        this.snapshotCursors[deckId] = snapshotLength - 1
+        this.snapshotLengths[deckId] = snapshotLength
       })
+    },
+
+    async addSnapshot(previousSlideIndex?: number) {
+      // 在调用时保存内容，避免等待上一笔写入期间文稿已经被后续操作修改。
+      const data = buildSnapshotDataFromSlidesStore()
+      await this.addSnapshotData(getActiveDeckId(), data, previousSlideIndex)
     },
 
     // Khôi phục masters từ snapshot vào store: snapshot mới có `masters`
@@ -132,44 +192,53 @@ export const useSnapshotStore = defineStore('snapshot', {
     },
 
     async unDo() {
-      if (this.snapshotCursor <= 0) return
+      const deckId = getActiveDeckId()
+      const cursor = this.snapshotCursors[deckId] ?? -1
+      if (cursor <= 0) return
 
       const slidesStore = useSlidesStore()
       const mainStore = useMainStore()
-  
-      const snapshotCursor = this.snapshotCursor - 1
-      const snapshots: Snapshot[] = await db.snapshots.orderBy('id').toArray()
+
+      const snapshotCursor = cursor - 1
+      const snapshots: Snapshot[] = (await db.snapshots.orderBy('id').toArray())
+        .filter(snapshot => snapshotOwnerDeckId(snapshot) === deckId)
       const snapshot = snapshots[snapshotCursor]
+      if (!snapshot) return
       const { index, slides } = snapshot
-  
+
       const slideIndex = index > slides.length - 1 ? slides.length - 1 : index
-  
+
       this.restoreMastersFromSnapshot(snapshot)
       if (snapshot.theme) slidesStore.setTheme(snapshot.theme)
       slidesStore.setSlides(slides)
       slidesStore.updateSlideIndex(slideIndex)
-      this.setSnapshotCursor(snapshotCursor)
+      this.snapshotCursors[deckId] = snapshotCursor
       mainStore.setActiveElementIdList([])
     },
-  
+
     async reDo() {
-      if (this.snapshotCursor >= this.snapshotLength - 1) return
+      const deckId = getActiveDeckId()
+      const cursor = this.snapshotCursors[deckId] ?? -1
+      const length = this.snapshotLengths[deckId] ?? 0
+      if (cursor >= length - 1) return
 
       const slidesStore = useSlidesStore()
       const mainStore = useMainStore()
-  
-      const snapshotCursor = this.snapshotCursor + 1
-      const snapshots: Snapshot[] = await db.snapshots.orderBy('id').toArray()
+
+      const snapshotCursor = cursor + 1
+      const snapshots: Snapshot[] = (await db.snapshots.orderBy('id').toArray())
+        .filter(snapshot => snapshotOwnerDeckId(snapshot) === deckId)
       const snapshot = snapshots[snapshotCursor]
+      if (!snapshot) return
       const { index, slides } = snapshot
-  
+
       const slideIndex = index > slides.length - 1 ? slides.length - 1 : index
-  
+
       this.restoreMastersFromSnapshot(snapshot)
       if (snapshot.theme) slidesStore.setTheme(snapshot.theme)
       slidesStore.setSlides(slides)
       slidesStore.updateSlideIndex(slideIndex)
-      this.setSnapshotCursor(snapshotCursor)
+      this.snapshotCursors[deckId] = snapshotCursor
       mainStore.setActiveElementIdList([])
     },
   },

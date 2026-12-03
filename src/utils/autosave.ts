@@ -1,5 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { getActivePinia } from 'pinia'
 import { ref } from 'vue'
+import { nanoid } from 'nanoid'
 import type { Master, PPTElement, Slide, SlideTheme } from '@/types/slides'
 import { migrateLegacyMaster, remapSlidesToLayouts } from '@/utils/master'
 
@@ -9,8 +11,12 @@ import { migrateLegacyMaster, remapSlidesToLayouts } from '@/utils/master'
 // (hàm đó xóa mọi DB tên chứa 'PPTist' mà tách '_' không đủ 3 phần).
 export const AUTOSAVE_DB_NAME = 'PPTAutosaveDB'
 
+// Mỗi bài (tab) có 1 draft riêng, key = deck id. Draft cũ (trước nâng cấp
+// nhiều tab) có id 'current' — được migrate 1 lần thành deck mới bằng
+// migrateLegacyCurrentDraft(), xem dưới.
 export interface AutosaveDraft {
-  id: 'current'
+  id: string
+  deckId: string
   slides: Slide[]
   title: string
   updatedAt: number
@@ -26,7 +32,7 @@ export interface AutosaveDraft {
   defaultMasterId?: string
 }
 
-const DRAFT_ID = 'current' as const
+const LEGACY_DRAFT_ID = 'current' as const
 const SAVE_DEBOUNCE_MS = 1000
 
 const autosaveDb = new Dexie(AUTOSAVE_DB_NAME) as Dexie & {
@@ -37,15 +43,79 @@ autosaveDb.version(1).stores({
   draft: 'id',
 })
 
-// Thời điểm lưu thành công gần nhất (ms), để header hiển thị "Đã lưu HH:MM".
+// --- Manifest các tab đang mở (localStorage, đồng bộ với danh sách deck) ---
+export const TABS_MANIFEST_KEY = 'pptist_open_tabs_v1'
+
+export interface TabsManifest {
+  deckIds: string[]
+  activeDeckId: string
+}
+
+export function saveTabsManifest(deckIds: string[], activeDeckId: string): void {
+  try {
+    window.localStorage.setItem(TABS_MANIFEST_KEY, JSON.stringify({ deckIds, activeDeckId }))
+  }
+  catch {
+    // Bộ nhớ trình duyệt không ghi được thì bỏ qua.
+  }
+}
+
+export function loadTabsManifest(): TabsManifest | null {
+  try {
+    const raw = window.localStorage.getItem(TABS_MANIFEST_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as TabsManifest
+    if (!parsed || !Array.isArray(parsed.deckIds)) return null
+    return {
+      deckIds: parsed.deckIds.filter((id): id is string => typeof id === 'string'),
+      activeDeckId: typeof parsed.activeDeckId === 'string' ? parsed.activeDeckId : '',
+    }
+  }
+  catch {
+    return null
+  }
+}
+
+// Thời điểm lưu thành công gần nhất (ms) của BÀI ĐANG MỞ, để header hiển thị
+// "Đã lưu HH:MM". Bài đang mở đổi thì decks.switchDeck cập nhật lại ref này
+// từ record mới; ghi draft xong cho bài đang mở cũng cập nhật tại đây.
 export const lastSavedAt = ref<number | null>(null)
 
-let saveTimer: ReturnType<typeof setTimeout> | null = null
-let pending: { slides: Slide[]; title: string; theme?: SlideTheme; master?: PPTElement[]; masters?: Master[]; defaultLayoutId?: string } | null = null
+// Id bài đang mở (đọc lười qua Pinia để tránh import vòng tròn với store/decks).
+// Trả null khi decks store chưa đăng ký (trước khi app khởi tạo xong).
+const getActiveDeckId = (): string | null => {
+  const pinia = getActivePinia()
+  const decks = pinia?.state.value.decks as { activeDeckId?: string } | undefined
+  if (!decks) return null
+  return decks.activeDeckId || ''
+}
 
-const writeDraft = async (slides: Slide[], title: string, updatedAt = Date.now(), master?: PPTElement[], masters?: Master[], defaultLayoutId?: string, theme?: SlideTheme) => {
+// Bên nhận "ghi draft xong" — decks store đăng ký 1 lần lúc mở app
+// (App.vue) để đánh dấu bài đó đã lưu + hết dirty. Tách qua callback thay
+// vì import decks store trực tiếp để tránh import vòng tròn autosave <-> decks.
+export type DraftSavedListener = (deckId: string, updatedAt: number) => void
+let draftSavedListener: DraftSavedListener | null = null
+export function setDraftSavedListener(fn: DraftSavedListener | null): void {
+  draftSavedListener = fn
+}
+
+// Chờ ghi (debounce) và timer theo từng bài — 2 bài sửa liên tiếp không ghi
+// đè timer nhau.
+interface PendingData {
+  slides: Slide[]
+  title: string
+  theme?: SlideTheme
+  master?: PPTElement[]
+  masters?: Master[]
+  defaultLayoutId?: string
+}
+const pendingByDeck = new Map<string, PendingData>()
+const timersByDeck = new Map<string, ReturnType<typeof setTimeout>>()
+
+const writeDraft = async (deckId: string, slides: Slide[], title: string, updatedAt = Date.now(), master?: PPTElement[], masters?: Master[], defaultLayoutId?: string, theme?: SlideTheme) => {
   const draft: AutosaveDraft = {
-    id: DRAFT_ID,
+    id: deckId,
+    deckId,
     slides: JSON.parse(JSON.stringify(slides)),
     title,
     updatedAt,
@@ -55,19 +125,23 @@ const writeDraft = async (slides: Slide[], title: string, updatedAt = Date.now()
     defaultLayoutId: defaultLayoutId || '',
   }
   await autosaveDb.draft.put(draft)
-  lastSavedAt.value = draft.updatedAt
+  const activeId = getActiveDeckId()
+  if (activeId === null || activeId === deckId) lastSavedAt.value = draft.updatedAt
+  draftSavedListener?.(deckId, draft.updatedAt)
 }
 
 // Ghi ngay, không debounce — dùng để ghi lại draft sau khi deleteDiscardedDB()
-// đã dọn DB. Giữ nguyên updatedAt gốc để giờ hiển thị không bị đổi.
-export const saveDraftNow = async (slides: Slide[], title: string, updatedAt?: number, master?: PPTElement[], masters?: Master[], defaultLayoutId?: string, theme?: SlideTheme) => {
-  if (saveTimer) {
-    clearTimeout(saveTimer)
-    saveTimer = null
+// đã dọn DB, và để flush trước khi chuyển/đóng tab. Giữ nguyên updatedAt gốc
+// để giờ hiển thị không bị đổi.
+export const saveDraftNow = async (deckId: string, slides: Slide[], title: string, updatedAt?: number, master?: PPTElement[], masters?: Master[], defaultLayoutId?: string, theme?: SlideTheme) => {
+  const timer = timersByDeck.get(deckId)
+  if (timer) {
+    clearTimeout(timer)
+    timersByDeck.delete(deckId)
   }
-  pending = null
+  pendingByDeck.delete(deckId)
   try {
-    await writeDraft(slides, title, updatedAt, master, masters, defaultLayoutId, theme)
+    await writeDraft(deckId, slides, title, updatedAt, master, masters, defaultLayoutId, theme)
   }
   catch (err) {
     console.error('[Tự lưu] Không ghi được bản nháp:', err)
@@ -75,36 +149,67 @@ export const saveDraftNow = async (slides: Slide[], title: string, updatedAt?: n
 }
 
 // Tự lưu có debounce ~1s: gom các thay đổi liên tiếp thành một lần ghi.
-export const saveDraft = (slides: Slide[], title: string, master?: PPTElement[], masters?: Master[], defaultLayoutId?: string, theme?: SlideTheme) => {
-  pending = { slides, title, theme, master, masters, defaultLayoutId }
-  if (saveTimer) clearTimeout(saveTimer)
-  saveTimer = setTimeout(async () => {
-    saveTimer = null
-    const data = pending
-    pending = null
+export const saveDraft = (deckId: string, slides: Slide[], title: string, master?: PPTElement[], masters?: Master[], defaultLayoutId?: string, theme?: SlideTheme) => {
+  pendingByDeck.set(deckId, { slides, title, theme, master, masters, defaultLayoutId })
+  const oldTimer = timersByDeck.get(deckId)
+  if (oldTimer) clearTimeout(oldTimer)
+  const timer = setTimeout(async () => {
+    timersByDeck.delete(deckId)
+    const data = pendingByDeck.get(deckId)
+    pendingByDeck.delete(deckId)
     if (!data) return
     try {
-      await writeDraft(data.slides, data.title, undefined, data.master, data.masters, data.defaultLayoutId, data.theme)
+      await writeDraft(deckId, data.slides, data.title, undefined, data.master, data.masters, data.defaultLayoutId, data.theme)
     }
     catch (err) {
       console.error('[Tự lưu] Không ghi được bản nháp:', err)
     }
   }, SAVE_DEBOUNCE_MS)
+  timersByDeck.set(deckId, timer)
 }
 
-export const loadDraft = async (): Promise<AutosaveDraft | undefined> => {
+// Còn lần saveDraft debounce chưa ghi xong cho bài này không.
+export function hasPendingDraft(deckId: string): boolean {
+  return pendingByDeck.has(deckId) || timersByDeck.has(deckId)
+}
+
+// Ghi ngay lần debounce đang chờ của bài này (nếu có); không có gì chờ thì
+// trả về ngay. Dùng trước khi chuyển/đóng tab.
+export async function flushDraft(deckId: string): Promise<void> {
+  const timer = timersByDeck.get(deckId)
+  if (timer) {
+    clearTimeout(timer)
+    timersByDeck.delete(deckId)
+  }
+  const data = pendingByDeck.get(deckId)
+  if (!data) return
+  pendingByDeck.delete(deckId)
   try {
-    const draft = await autosaveDb.draft.get(DRAFT_ID)
+    await writeDraft(deckId, data.slides, data.title, undefined, data.master, data.masters, data.defaultLayoutId, data.theme)
+  }
+  catch (err) {
+    console.error('[Tự lưu] Không ghi được bản nháp:', err)
+  }
+}
+
+// Draft cũ (chỉ có `master`, hoặc `masters` phẳng + `defaultMasterId`)
+// thì migrate sang dạng cha-con; slide cũ có `masterId` thì remap sang
+// `layoutId`. Draft đã đúng dạng cha-con thì migrate giữ nguyên.
+const migrateDraft = (draft: AutosaveDraft): AutosaveDraft => {
+  const migrated = migrateLegacyMaster(draft)
+  draft.masters = migrated.masters
+  draft.defaultLayoutId = migrated.defaultLayoutId
+  draft.slides = remapSlidesToLayouts(draft.slides, migrated.masterIdToLayoutId, migrated.defaultLayoutId)
+  return draft
+}
+
+export const loadDraft = async (deckId: string): Promise<AutosaveDraft | undefined> => {
+  try {
+    const draft = await autosaveDb.draft.get(deckId)
     if (!draft || !Array.isArray(draft.slides) || !draft.slides.length) return undefined
-    lastSavedAt.value = draft.updatedAt
-    // Draft cũ (chỉ có `master`, hoặc `masters` phẳng + `defaultMasterId`)
-    // thì migrate sang dạng cha-con; slide cũ có `masterId` thì remap sang
-    // `layoutId`. Draft đã đúng dạng cha-con thì migrate giữ nguyên.
-    const migrated = migrateLegacyMaster(draft)
-    draft.masters = migrated.masters
-    draft.defaultLayoutId = migrated.defaultLayoutId
-    draft.slides = remapSlidesToLayouts(draft.slides, migrated.masterIdToLayoutId, migrated.defaultLayoutId)
-    return draft
+    const activeId = getActiveDeckId()
+    if (activeId === null || activeId === deckId) lastSavedAt.value = draft.updatedAt
+    return migrateDraft(draft)
   }
   catch (err) {
     console.error('[Tự lưu] Không đọc được bản nháp:', err)
@@ -112,16 +217,67 @@ export const loadDraft = async (): Promise<AutosaveDraft | undefined> => {
   }
 }
 
-export const clearDraft = async () => {
-  // Hủy lần lưu đang chờ (nếu có) để bản cũ không bị ghi lại sau khi xóa.
-  if (saveTimer) {
-    clearTimeout(saveTimer)
-    saveTimer = null
-  }
-  pending = null
-  lastSavedAt.value = null
+// Đọc hết draft của mọi bài (trừ draft legacy 'current' — xử lý riêng bằng
+// migrateLegacyCurrentDraft). Dùng lúc khởi động để khôi phục nhiều tab.
+export const loadAllDrafts = async (): Promise<AutosaveDraft[]> => {
   try {
-    await autosaveDb.draft.delete(DRAFT_ID)
+    const rows = await autosaveDb.draft.toArray()
+    const drafts: AutosaveDraft[] = []
+    for (const row of rows) {
+      if (!row || row.id === LEGACY_DRAFT_ID) continue
+      if (!Array.isArray(row.slides) || !row.slides.length) continue
+      drafts.push(migrateDraft(row))
+    }
+    return drafts
+  }
+  catch (err) {
+    console.error('[Tự lưu] Không đọc được các bản nháp:', err)
+    return []
+  }
+}
+
+// Migrate 1 lần duy nhất sau nâng cấp: draft cũ id 'current' thành 1 deck
+// mới (id nanoid, giữ nguyên title/nội dung), rồi xóa key 'current'.
+// Trả undefined khi không có draft cũ. Không làm mất bài hiện tại của user.
+export const migrateLegacyCurrentDraft = async (): Promise<AutosaveDraft | undefined> => {
+  try {
+    const legacy = await autosaveDb.draft.get(LEGACY_DRAFT_ID)
+    if (!legacy) return undefined
+    if (!Array.isArray(legacy.slides) || !legacy.slides.length) {
+      await autosaveDb.draft.delete(LEGACY_DRAFT_ID)
+      return undefined
+    }
+    const newId = nanoid(10)
+    const migrated: AutosaveDraft = {
+      ...migrateDraft({ ...legacy, id: newId, deckId: newId }),
+      id: newId,
+      deckId: newId,
+    }
+    await autosaveDb.draft.put(migrated)
+    await autosaveDb.draft.delete(LEGACY_DRAFT_ID)
+    return migrated
+  }
+  catch (err) {
+    console.error('[Tự lưu] Không migrate được bản nháp cũ:', err)
+    return undefined
+  }
+}
+
+export const clearDraft = async (deckId?: string) => {
+  // Không truyền deckId thì xóa draft của bài đang mở (tương thích caller cũ).
+  const id = deckId || getActiveDeckId() || ''
+  if (!id) return
+  // Hủy lần lưu đang chờ (nếu có) để bản cũ không bị ghi lại sau khi xóa.
+  const timer = timersByDeck.get(id)
+  if (timer) {
+    clearTimeout(timer)
+    timersByDeck.delete(id)
+  }
+  pendingByDeck.delete(id)
+  const activeId = getActiveDeckId()
+  if (activeId === null || activeId === id) lastSavedAt.value = null
+  try {
+    await autosaveDb.draft.delete(id)
   }
   catch (err) {
     console.error('[Tự lưu] Không xóa được bản nháp:', err)
