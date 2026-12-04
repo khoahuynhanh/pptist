@@ -211,6 +211,75 @@ export interface FontColorApplyResult {
   colorChanged: number
 }
 
+export interface DeckColorUsage {
+  color: string // màu chuẩn hoá dạng rgb(...)
+  count: number // số lần xuất hiện (một phần tử có thể đóng góp nhiều lần)
+}
+
+// Liệt kê mọi màu đang dùng trong bài (để chọn "Màu cũ"), xếp theo số lần dùng giảm dần.
+// Bao phủ đúng các trường mà applyToElement có thể đổi; riêng màu chữ từng đoạn trong ô bảng
+// (ProseMirror mark) không liệt kê ở đây — vẫn đổi được nếu chọn tay bằng ColorPicker.
+const listDeckColorsFromSlides = (slides: Slide[]): DeckColorUsage[] => {
+  const map = new Map<string, number>()
+  const add = (color: string | undefined) => {
+    if (!color) return
+    const n = normColor(color)
+    map.set(n, (map.get(n) ?? 0) + 1)
+  }
+  const addHtmlColors = (html: string) => {
+    const re = /(^|["';{\s])color:\s*([^;]+);/g
+    let m: RegExpExecArray | null
+    while ((m = re.exec(html)) !== null) add(m[2])
+  }
+  for (const slide of slides) {
+    for (const el of slide.elements) {
+      if (el.type === 'text') {
+        add(el.defaultColor)
+        addHtmlColors(el.content)
+        add(el.fill)
+        if (el.outline?.color) add(el.outline.color)
+      }
+      else if (el.type === 'shape') {
+        add(el.fill)
+        if (el.gradient) {
+          for (const gc of el.gradient.colors) add(gc.color)
+        }
+        if (el.text) {
+          add(el.text.defaultColor)
+          addHtmlColors(el.text.content)
+        }
+        if (el.outline?.color) add(el.outline.color)
+      }
+      else if (el.type === 'line' || el.type === 'audio' || el.type === 'latex') {
+        add(el.color)
+      }
+      else if (el.type === 'image') {
+        if (el.outline?.color) add(el.outline.color)
+      }
+      else if (el.type === 'chart') {
+        add(el.fill)
+        for (const c of el.themeColors) add(c)
+        add(el.textColor)
+        add(el.lineColor)
+        if (el.outline?.color) add(el.outline.color)
+      }
+      else if (el.type === 'table') {
+        if (el.theme?.color) add(el.theme.color)
+        if (el.outline?.color) add(el.outline.color)
+        for (const row of el.data) {
+          for (const cell of row) {
+            add(cell.style?.backcolor)
+            add(cell.style?.color)
+          }
+        }
+      }
+    }
+  }
+  return [...map.entries()]
+    .map(([color, count]) => ({ color, count }))
+    .sort((a, b) => b.count - a.count)
+}
+
 export default () => {
   const slidesStore = useSlidesStore()
   const { slides, theme } = storeToRefs(slidesStore)
@@ -297,5 +366,37 @@ export default () => {
     return { fontChanged, colorChanged }
   }
 
-  return { analyzeDeck, countColorUsage, applyFontAndColor }
+  // Liệt kê mọi màu đang dùng trong bài, xếp theo số lần dùng giảm dần
+  const listDeckColors = (): DeckColorUsage[] => {
+    return listDeckColorsFromSlides(slides.value)
+  }
+
+  // Chỉ đổi màu nguồn sang màu mới trên toàn bài (không đổi font), một bước Undo duy nhất
+  const applyColorReplace = (sourceColor: string, newColor: string): FontColorApplyResult | null => {
+    const sourceNorm = normColor(sourceColor)
+    if (sourceNorm === normColor(newColor)) {
+      message.warning('Màu cũ và màu mới giống nhau')
+      return null
+    }
+    const newSlides: Slide[] = JSON.parse(JSON.stringify(slides.value))
+
+    let colorChanged = 0
+    for (const slide of newSlides) {
+      for (const el of slide.elements) {
+        const r = applyToElement(el, null, sourceNorm, newColor)
+        if (r.color) colorChanged++
+      }
+    }
+
+    if (!colorChanged) {
+      message.warning(`Không tìm thấy đối tượng nào có màu ${tinycolor(sourceColor).toHexString()}`)
+      return null
+    }
+
+    slidesStore.setSlides(newSlides)
+    addHistorySnapshot()
+    return { fontChanged: 0, colorChanged }
+  }
+
+  return { analyzeDeck, countColorUsage, listDeckColors, applyFontAndColor, applyColorReplace }
 }

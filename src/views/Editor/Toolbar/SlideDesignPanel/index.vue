@@ -279,6 +279,51 @@
       <Button style="flex: 1;" @click="fontColorDialogVisible = true"><i-icon-park-outline:check /> Đổi font & màu toàn bài</Button>
     </div>
 
+    <Divider />
+
+    <div class="title">Đổi màu đồng loạt</div>
+    <div class="desc">Đổi mọi đối tượng đang dùng một màu sang màu mới, trên toàn bộ bài.</div>
+
+    <div class="row">
+      <div style="width: 40%;">Màu cũ:</div>
+      <Select
+        v-if="colorOptions.length"
+        style="flex: 1; margin-right: 8px;"
+        :value="sourceColor"
+        :options="colorOptions"
+        @update:value="value => pickSourceColor(value as string)"
+      />
+      <div v-else class="no-color">Chưa có màu</div>
+      <Popover trigger="click">
+        <template #content>
+          <ColorPicker
+            :modelValue="sourceColor || '#808080'"
+            @update:modelValue="value => pickSourceColor(value)"
+          />
+        </template>
+        <ColorButton :color="sourceColor || '#cccccc'" />
+      </Popover>
+    </div>
+
+    <div class="row">
+      <div style="width: 40%;">Màu mới:</div>
+      <Popover trigger="click" style="width: 60%;">
+        <template #content>
+          <ColorPicker
+            :modelValue="newColor"
+            @update:modelValue="value => newColor = value"
+          />
+        </template>
+        <ColorButton :color="newColor" />
+      </Popover>
+    </div>
+
+    <div class="info" v-if="sourceColor">{{ replacePreviewText }}</div>
+
+    <div class="row">
+      <Button style="flex: 1;" type="primary" :disabled="!canReplaceColor" @click="applyColorReplaceAll()"><i-icon-park-outline:check /> Đổi đồng loạt</Button>
+    </div>
+
     <div class="row">
       <Button style="flex: 1;" @click="themeStylesExtractVisible = true"><i-icon-park-outline:platte /> Trích chủ đề từ slide</Button>
     </div>
@@ -353,7 +398,8 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import tinycolor from 'tinycolor2'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { 
@@ -370,6 +416,8 @@ import { PRESET_THEMES } from '@/configs/theme'
 import { FONTS } from '@/configs/font'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useSlideTheme from '@/hooks/useSlideTheme'
+import useFontColorReplace from '@/hooks/useFontColorReplace'
+import message from '@/utils/message'
 import { compressImageFile } from '@/utils/imageCompress'
 import { toFixed } from '@/utils/common'
 
@@ -424,6 +472,58 @@ const {
   applyThemeToAllSlides,
   applyFontToAllSlides,
 } = useSlideTheme()
+const { listDeckColors, countColorUsage, applyColorReplace } = useFontColorReplace()
+
+// Đổi màu đồng loạt: màu cũ mặc định là màu dùng nhiều nhất trong bài;
+// màu mới mặc định #2563EB (trừ khi màu cũ đã là #2563EB thì lấy #E11D48)
+const sourceColor = ref('')
+const newColor = ref('#2563EB')
+const colorOptions = computed(() => listDeckColors().map(c => ({
+  label: tinycolor(c.color).toHexString(),
+  value: c.color,
+})))
+
+const pickSourceColor = (value: string) => {
+  sourceColor.value = tinycolor(value).setAlpha(1).toRgbString()
+}
+
+const replaceColorCount = computed(() => sourceColor.value ? countColorUsage(sourceColor.value) : 0)
+const replaceSameColor = computed(() => {
+  if (!sourceColor.value) return false
+  return tinycolor(sourceColor.value).setAlpha(1).toHexString() === tinycolor(newColor.value).setAlpha(1).toHexString()
+})
+const replacePreviewText = computed(() => {
+  if (!sourceColor.value) return ''
+  const hex = tinycolor(sourceColor.value).toHexString()
+  if (replaceColorCount.value === 0) return `Không có đối tượng nào dùng màu ${hex}`
+  return `Màu ${hex} đang dùng ở ${replaceColorCount.value} phần tử`
+})
+const canReplaceColor = computed(() => !!sourceColor.value && replaceColorCount.value > 0 && !replaceSameColor.value)
+
+const applyColorReplaceAll = () => {
+  const result = applyColorReplace(sourceColor.value, newColor.value)
+  if (!result) return
+  message.success(`Đã đổi màu cho ${result.colorChanged} đối tượng`)
+}
+
+onMounted(() => {
+  const colors = listDeckColors()
+  sourceColor.value = colors[0]?.color ?? ''
+  if (sourceColor.value && tinycolor(sourceColor.value).setAlpha(1).toHexString() === '#2563EB') {
+    newColor.value = '#E11D48'
+  }
+})
+
+// Đổi bài / sửa màu xong mà màu cũ không còn trong bài thì chọn lại màu dùng nhiều nhất
+watch(colorOptions, options => {
+  if (!options.length) {
+    sourceColor.value = ''
+    return
+  }
+  if (!options.some(o => o.value === sourceColor.value)) {
+    sourceColor.value = options[0].value
+  }
+})
 
 // Thứ đang hiển thị ở dòng Master/Layout: ở chế độ thường là layout của slide
 // hiện tại (slide chưa chọn layout thì dùng layout mặc định); ở chế độ sửa
@@ -608,6 +708,24 @@ const updateViewportRatio = (value: string | number) => {
 }
 .background-image-wrapper {
   margin-bottom: 10px;
+}
+.desc {
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: #888;
+  line-height: 1.5;
+}
+.info {
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: #666;
+  line-height: 1.5;
+}
+.no-color {
+  flex: 1;
+  margin-right: 8px;
+  font-size: 13px;
+  color: #999;
 }
 .background-image {
   height: 0;
