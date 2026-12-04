@@ -16,6 +16,7 @@ import { loadGoogleFonts } from '@/utils/font'
 import { parseTableText, serializeTableText } from '@/utils/prosemirror/table'
 import { collectUsedFonts, estimateTextHeightPt, extractTextParagraphs, mapTableCellBorders, pruneHiddenTextElements } from '@/utils/pptxImport'
 import { recoverSvgOnlyImages } from '@/utils/pptxSvg'
+import { normalizePptxNamespaces } from '@/utils/pptxNamespace'
 import { compressImageDataUrl } from '@/utils/imageCompress'
 import { parseMarkdown, buildSlidesFromMarkdown } from '@/utils/markdown'
 import mammoth from 'mammoth'
@@ -933,9 +934,16 @@ export default () => {
     
     const reader = new FileReader()
     reader.onload = async e => {
+      // File do python-pptx tạo (vd: Genki xuất) ghi XML bằng tiền tố tự
+      // sinh ns0:/ns1:/ns2: thay vì chuẩn p:/r:/a: — pptxtojson tra theo
+      // đúng tên chuẩn nên sập ngay lúc đọc presentation.xml, không mở
+      // được slide nào. Chuẩn hóa tiền tố trước rồi mới parse; file chuẩn
+      // thì trả đúng buffer gốc, không đổi byte nào.
+      const fileBuffer = await normalizePptxNamespaces(e.target!.result as ArrayBuffer)
+
       let json: Awaited<ReturnType<typeof parse>>
       try {
-        json = await parse(e.target!.result as ArrayBuffer, {
+        json = await parse(fileBuffer, {
           imageMode: 'base64',
           videoMode: 'blob',
           audioMode: 'blob',
@@ -958,7 +966,7 @@ export default () => {
       // r:embed raster) bị pptxtojson bỏ qua: quét lại trực tiếp từ file zip
       // và gộp vào đúng slide (xem src/utils/pptxSvg.ts). Ảnh SVG được
       // rasterize sang PNG ngay lúc nhập để hiển thị/xuất chắc chắn.
-      const recoveredSvg = await recoverSvgOnlyImages(e.target!.result as ArrayBuffer, json.slides)
+      const recoveredSvg = await recoverSvgOnlyImages(fileBuffer, json.slides)
 
       // Nén ảnh nhập từ PPTX kiểu Facebook (chốt 2026-12-03): file Nhap 9,8MB
       // với 12 ảnh full-slide làm bài nặng, lag khi chuyển slide/lưu Drive.
