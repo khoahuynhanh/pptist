@@ -48,6 +48,7 @@
         />
         <ProsemirrorEditor
           class="text"
+          ref="prosemirrorEditorRef"
           :elementId="elementInfo.id"
           :defaultColor="elementInfo.defaultColor"
           :defaultFontName="elementInfo.defaultFontName"
@@ -60,8 +61,14 @@
         />
 
         <!-- 当字号过大且行高较小时，会出现文字高度溢出的情况，导致拖拽区域无法被选中，因此添加了以下节点避免该情况 -->
-        <div class="drag-handler top"></div>
-        <div class="drag-handler bottom"></div>
+        <!-- Hai dải này phủ 10px trên + 10px dưới hộp chữ nên double-click
+             vào hộp chữ ngắn (chữ nhỏ, hộp chỉ cao ~18-20px) gần như luôn
+             rơi trúng dải phủ thay vì rơi vào ProseMirror: hộp chỉ được
+             chọn (viền đứt nét + tay nắm) mà không vào sửa chữ. Vì vậy
+             dblclick trên dải phủ phải chuyển thành focus + chọn từ tại
+             điểm click (xem handleDragHandlerDblClick). -->
+        <div class="drag-handler top" @dblclick="$event => handleDragHandlerDblClick($event)"></div>
+        <div class="drag-handler bottom" @dblclick="$event => handleDragHandlerDblClick($event)"></div>
       </div>
     </div>
   </div>
@@ -95,6 +102,19 @@ const { slideIndex } = storeToRefs(slidesStore)
 const { addHistorySnapshot } = useHistorySnapshot()
 
 const elementRef = useTemplateRef<HTMLElement>('elementRef')
+const prosemirrorEditorRef = useTemplateRef<InstanceType<typeof ProsemirrorEditor>>('prosemirrorEditorRef')
+
+// Double-click lên drag-handler (dải phủ 10px trên/dưới hộp chữ, sinh ra
+// để làm tay kéo khi chữ tràn khung): sự kiện không tới được ProseMirror
+// nên hộp chữ ngắn không vào được sửa chữ — chỉ được chọn như click đơn.
+// Chuyển dblclick thành focus + chọn từ tại điểm click; mousedown vẫn đi
+// đường cũ nên kéo-thả hộp chữ không đổi. Hộp đã khóa thì giữ nguyên
+// (không sửa được).
+const handleDragHandlerDblClick = (e: MouseEvent) => {
+  if (props.elementInfo.lock) return
+  e.stopPropagation()
+  prosemirrorEditorRef.value?.focusAtPoint(e.clientX, e.clientY)
+}
 
 // true khi user đang gõ trong hộp chữ (để không kẹp tràn lúc đang sửa)
 const editing = ref(false)

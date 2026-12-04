@@ -15,6 +15,36 @@ export const autoSelectAll = (view: EditorView) => {
   if (empty) selectAll(view.state, view.dispatch)
 }
 
+// Lấy khoảng "từ" chứa vị trí index trong chuỗi text, mô phỏng cách trình
+// duyệt chọn từ khi double-click trên contenteditable:
+// - chữ Latin/số/gạch dưới liên tiếp gộp thành 1 từ (VD "KPI")
+// - chữ CJK (Hiragana/Katakana/Kanji/Hangul) liên tiếp gộp thành 1 từ
+//   (VD "目標達成" trong "KPI目標達成" — tiếng Nhật không có khoảng trắng
+//   nên không thể tách từ bằng khoảng trắng như tiếng Anh)
+// - khoảng trắng/dấu câu/ký tự khác -> null (chỉ đặt con trỏ, không chọn)
+const CJK_RE = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF]/
+const WORD_RE = /[\p{L}\p{N}_]/u
+
+export const getWordRangeAt = (text: string, index: number): { from: number, to: number } | null => {
+  if (!text || index < 0 || index >= text.length) return null
+  const ch = text[index]
+  if (CJK_RE.test(ch)) {
+    let from = index
+    while (from > 0 && CJK_RE.test(text[from - 1])) from--
+    let to = index + 1
+    while (to < text.length && CJK_RE.test(text[to])) to++
+    return { from, to }
+  }
+  if (WORD_RE.test(ch)) {
+    let from = index
+    while (from > 0 && WORD_RE.test(text[from - 1]) && !CJK_RE.test(text[from - 1])) from--
+    let to = index + 1
+    while (to < text.length && WORD_RE.test(text[to]) && !CJK_RE.test(text[to])) to++
+    return { from, to }
+  }
+  return null
+}
+
 export const addMark = (editorView: EditorView, mark: Mark, selection?: { from: number; to: number; }) => {
   if (selection) {
     editorView.dispatch(editorView.state.tr.addMark(selection.from, selection.to, mark))

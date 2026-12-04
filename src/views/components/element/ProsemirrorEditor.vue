@@ -17,7 +17,7 @@ import { TextSelection } from 'prosemirror-state'
 import { toggleMark, wrapIn, lift } from 'prosemirror-commands'
 import type { Mark } from 'prosemirror-model'
 import { initProsemirrorEditor, createDocument } from '@/utils/prosemirror'
-import { isActiveOfParentNodeType, findNodesWithSameMark, getTextAttrs, autoSelectAll, addMark, markActive, getFontsize } from '@/utils/prosemirror/utils'
+import { isActiveOfParentNodeType, findNodesWithSameMark, getTextAttrs, autoSelectAll, addMark, markActive, getFontsize, getWordRangeAt } from '@/utils/prosemirror/utils'
 import emitter, { EmitterEvents, type RichTextAction, type RichTextCommand } from '@/utils/emitter'
 import { alignmentCommand } from '@/utils/prosemirror/commands/setTextAlign'
 import { indentCommand, textIndentCommand } from '@/utils/prosemirror/commands/setTextIndent'
@@ -139,7 +139,36 @@ watch(() => props.editable, () => {
 
 // 暴露 focus 方法
 const focus = () => editorView.focus()
-defineExpose({ focus })
+
+// Double-click lên vùng phủ ngoài editor (VD drag-handler 10px trên/dưới
+// hộp chữ trong TextElement) không tới được ProseMirror nên hộp chữ ngắn
+// không vào được chế độ sửa: focus + đặt vùng chọn đúng từ tại điểm click,
+// mô phỏng hành vi double-click mặc định của trình duyệt trên
+// contenteditable (chọn từ thì bôi từ, bấm trúng dấu câu/khoảng trắng thì
+// chỉ đặt con trỏ). Dùng posAtCoords để đổi tọa độ chuột thành vị trí
+// trong doc; bấm hơi lệch khỏi chữ thì lấy vị trí gần nhất.
+const focusAtPoint = (clientX: number, clientY: number) => {
+  if (!editorView) return
+  editorView.focus()
+  const coords = editorView.posAtCoords({ left: clientX, top: clientY })
+  if (!coords) return
+  const { pos } = coords
+  const $pos = editorView.state.doc.resolve(pos)
+  const block = $pos.parent
+  if (!block.isTextblock) {
+    editorView.dispatch(editorView.state.tr.setSelection(TextSelection.create(editorView.state.doc, pos, pos)))
+    return
+  }
+  const blockStart = $pos.start($pos.depth)
+  const text = block.textContent
+  const offset = Math.max(0, Math.min(pos - blockStart, text.length))
+  const word = getWordRangeAt(text, offset)
+  const from = word ? blockStart + word.from : pos
+  const to = word ? blockStart + word.to : pos
+  editorView.dispatch(editorView.state.tr.setSelection(TextSelection.create(editorView.state.doc, from, to)))
+}
+
+defineExpose({ focus, focusAtPoint })
 
 // 执行富文本命令（可以是一个或多个）
 // 部分命令在执行前先判断当前选区是否为空，如果选区为空先进行全选操作
