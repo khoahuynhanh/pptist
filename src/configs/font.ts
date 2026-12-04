@@ -1,6 +1,7 @@
 export const FONTS = [
   { label: 'Phông mặc định', value: '' },
   { label: 'Meiryo', value: 'Meiryo' },
+  { label: 'Noto Sans JP', value: 'Noto Sans JP' },
   { label: 'Source Han Sans', value: 'SourceHanSans' },
   { label: 'Source Han Serif', value: 'SourceHanSerif' },
   { label: 'WenDing PL KaiTi', value: 'WenDingPLKaiTi' },

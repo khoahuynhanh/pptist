@@ -55,8 +55,14 @@ export const loadGoogleFonts = (usedFonts: string[]) => {
     if (font.value) presetFontNames.add(font.value.toLowerCase())
   })
 
+  // Font có trong danh sách preset nhưng KHÔNG có woff2 bundle trong repo mà
+  // nạp qua Google Fonts CDN (Noto Sans JP nạp bằng link trong index.html):
+  // lúc nhập file vẫn cho qua loadGoogleFonts để nạp lại khi cần, thay vì bỏ
+  // qua như font preset đã có sẵn trong bundle.
+  const CDN_GOOGLE_FONTS = new Set(['noto sans jp'])
+
   const fontNames = Array.from(new Set(
-    usedFonts.map(font => font.replace(/^['"]|['"]$/g, '').trim()).filter(font => font && !presetFontNames.has(font.toLowerCase()) && !isSystemFont(font))
+    usedFonts.map(font => font.replace(/^['"]|['"]$/g, '').trim()).filter(font => font && (!presetFontNames.has(font.toLowerCase()) || CDN_GOOGLE_FONTS.has(font.toLowerCase())) && !isSystemFont(font))
   ))
 
   fontNames.forEach(async fontName => {
