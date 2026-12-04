@@ -44,6 +44,7 @@ import {
 } from '@/utils/autosave'
 import { migrateLegacyMaster, remapSlidesToLayouts } from '@/utils/master'
 import { loadGlobalMasters, syncMastersToLibrary } from '@/utils/globalMasters'
+import { preloadNotoSansJP } from '@/utils/font'
 import { isPC } from '@/utils/common'
 import message from '@/utils/message'
 import { buildSpecificFileJson, hashPlaintext } from '@/utils/specificFile'
@@ -214,6 +215,10 @@ onMounted(async () => {
 
     // Nạp Thư viện Slide Master chung từ IndexedDB (bền qua F5/đóng-mở app).
     void loadGlobalMasters()
+
+    // Nạp trước các subset Noto Sans JP hay dùng (chạy nền, không chặn):
+    // tới lúc user bấm chọn font thì file đã sẵn, không phải chờ tải.
+    preloadNotoSansJP()
 
     // Tự lưu: đọc manifest tab + hết draft (DB tự lưu tên 'PPTAutosaveDB'
     // không chứa chuỗi 'PPTist' nên deleteDiscardedDB() không xóa nó).

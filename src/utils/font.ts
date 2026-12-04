@@ -32,6 +32,59 @@ export const isSystemFont = (font: string) => {
 
 const requestedCustomFonts = new Set<string>()
 
+// Font có trong danh sách preset nhưng KHÔNG có woff2 bundle trong repo mà
+// nạp qua Google Fonts CDN (Noto Sans JP nạp bằng link trong index.html):
+// lúc nhập file vẫn cho qua loadGoogleFonts để nạp lại khi cần, thay vì bỏ
+// qua như font preset đã có sẵn trong bundle.
+const CDN_GOOGLE_FONTS = new Set(['noto sans jp'])
+
+// Các weight Noto Sans JP mà app dùng (khớp link css2 trong index.html).
+const CDN_FONT_WEIGHTS = [400, 500, 700, 900]
+
+// Chuỗi mẫu để preload/kiểm tra font Nhật: phủ hiragana, katakana, kanji
+// thường dùng, số và latin. document.fonts.load/check chỉ tải/kiểm các
+// subset giao với các ký tự này — đo thật: mẫu này cần 36 file (9/weight),
+// 888KB cho cả 4 weight, thay vì toàn bộ 124 block/weight của font.
+export const JAPANESE_FONT_SAMPLE = 'あいうえおかきくけこさしすせそたちつてとアイウエオカキクケコサシスセソタチツテト日本語テスト漢字仮名山川田中小大0123456789BESbswy'
+
+// Kiểm tra font đã tải xong chưa. document.fonts.check(font) không truyền
+// text thì chỉ kiểm bằng chuỗi latin "BESbswy" — với font Nhật, subset
+// latin không bao giờ được tải khi chữ toàn tiếng Nhật nên check mãi false
+// (toast "chờ tải xong" hiện hoài dù chữ Nhật đã render đúng font). Font
+// CJK thì kiểm bằng mẫu chữ Nhật; font khác giữ kiểm mặc định như cũ.
+export const isFontLoaded = (font: string) => {
+  if (typeof document === 'undefined' || !document.fonts?.check) return true
+  const cleanFont = font.replace(/^['"]|['"]$/g, '').trim()
+  if (!cleanFont) return true
+  try {
+    return CDN_GOOGLE_FONTS.has(cleanFont.toLowerCase())
+      ? document.fonts.check(`16px "${cleanFont}"`, JAPANESE_FONT_SAMPLE)
+      : document.fonts.check(`16px "${cleanFont}"`)
+  }
+  catch { return true }
+}
+
+// Nạp các subset hay dùng của 1 font CDN (chỉ subset giao với mẫu chữ,
+// trình duyệt cache lại nên lần mở sau không tải nữa). Trả về promise để
+// chỗ cần có thể await; lỗi tải thì bỏ qua, font vẫn dùng được qua swap.
+export const preloadCdnFont = async (family: string) => {
+  if (typeof document === 'undefined' || !document.fonts?.load) return
+  const cleanFamily = family.replace(/^['"]|['"]$/g, '').trim()
+  if (!cleanFamily) return
+  await Promise.all(CDN_FONT_WEIGHTS.map(weight =>
+    document.fonts.load(`${weight} 16px "${cleanFamily}"`, JAPANESE_FONT_SAMPLE).catch(() => undefined),
+  ))
+}
+
+// Nạp trước Noto Sans JP ngay khi mở app (gọi 1 lần/phiên, fire-and-forget):
+// tới lúc user bấm chọn font thì các subset đã sẵn, không phải chờ phút.
+let notoPreloadStarted = false
+export const preloadNotoSansJP = () => {
+  if (notoPreloadStarted) return
+  notoPreloadStarted = true
+  void preloadCdnFont('Noto Sans JP')
+}
+
 export const loadGoogleFonts = (usedFonts: string[]) => {
   const GOOGLE_FONTS_API = 'https://fonts.googleapis.com/css2'
   const fontWeightMap: Record<string, number> = {
@@ -55,12 +108,6 @@ export const loadGoogleFonts = (usedFonts: string[]) => {
     if (font.value) presetFontNames.add(font.value.toLowerCase())
   })
 
-  // Font có trong danh sách preset nhưng KHÔNG có woff2 bundle trong repo mà
-  // nạp qua Google Fonts CDN (Noto Sans JP nạp bằng link trong index.html):
-  // lúc nhập file vẫn cho qua loadGoogleFonts để nạp lại khi cần, thay vì bỏ
-  // qua như font preset đã có sẵn trong bundle.
-  const CDN_GOOGLE_FONTS = new Set(['noto sans jp'])
-
   const fontNames = Array.from(new Set(
     usedFonts.map(font => font.replace(/^['"]|['"]$/g, '').trim()).filter(font => font && (!presetFontNames.has(font.toLowerCase()) || CDN_GOOGLE_FONTS.has(font.toLowerCase())) && !isSystemFont(font))
   ))
@@ -70,6 +117,16 @@ export const loadGoogleFonts = (usedFonts: string[]) => {
     if (requestedCustomFonts.has(fontKey)) return
 
     requestedCustomFonts.add(fontKey)
+
+    // Font CDN đã có link trong index.html (Noto Sans JP): KHÔNG fetch CSS
+    // rồi FontFace.load() toàn bộ ~124 block (vài phút trên mạng chậm) mà
+    // chỉ load() các subset giao với mẫu chữ — mặt chữ đã đăng ký sẵn qua
+    // link nên load() là đủ, trình duyệt tự tải đúng subset cần dùng.
+    if (CDN_GOOGLE_FONTS.has(fontKey)) {
+      try { await preloadCdnFont(fontName) }
+      catch { /* Ignore */ }
+      return
+    }
 
     try {
       const getFontFaceBlocks = async (family: string, weight?: number, italic = false) => {

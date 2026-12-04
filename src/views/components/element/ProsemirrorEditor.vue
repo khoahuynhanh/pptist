@@ -26,6 +26,7 @@ import { setListStyle } from '@/utils/prosemirror/commands/setListStyle'
 import { replaceText } from '@/utils/prosemirror/commands/replaceText'
 import type { TextFormatPainterKeys } from '@/types/edit'
 import message from '@/utils/message'
+import { isFontLoaded } from '@/utils/font'
 import { KEYS } from '@/configs/hotkey'
 
 const props = withDefaults(defineProps<{
@@ -154,7 +155,7 @@ const execCommand = ({ target, action }: RichTextCommand) => {
       autoSelectAll(editorView)
       addMark(editorView, mark)
 
-      if (item.value && !document.fonts.check(`16px ${item.value}`)) {
+      if (item.value && !isFontLoaded(item.value)) {
         message.warning('Phông chữ cần chờ tải xong mới áp dụng được, vui lòng đợi chút')
       }
     }
