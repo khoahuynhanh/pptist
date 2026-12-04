@@ -36,13 +36,18 @@ export default () => {
     ctx!.saveSnapshot()
   }
 
-  // Ghi ngay snapshot đang chờ (nếu có) rồi trả về promise của lần ghi.
-  const flushHistorySnapshots = () => {
-    if (!ctx!.pending) return
-    // Hủy timer đang chờ rồi ghi ngay 1 snapshot cho trạng thái hiện tại.
-    ctx!.saveSnapshot.cancel()
-    ctx!.pending = false
-    return snapshotStore.addSnapshot()
+  // Ghi ngay snapshot đang chờ (nếu có) rồi chờ mọi lần ghi đang chạy xong.
+  // Trước đây flush chỉ chờ khi debounce còn pending — còn khi debounce đã
+  // chạy nhưng Dexie chưa ghi xong thì undo đọc cursor cũ, khôi phục sai
+  // snapshot (nhảy slide, sót thay đổi).
+  const flushHistorySnapshots = async () => {
+    if (ctx!.pending) {
+      // Hủy timer đang chờ rồi ghi ngay 1 snapshot cho trạng thái hiện tại.
+      ctx!.saveSnapshot.cancel()
+      ctx!.pending = false
+      await snapshotStore.addSnapshot()
+    }
+    await snapshotStore.awaitSnapshotWrites()
   }
 
   // 重做 — ghi lại snapshot đang chờ trước khi làm lại.

@@ -114,7 +114,12 @@ const handleKeydown = (editorView: EditorView, e: KeyboardEvent) => {
 const textContent = computed(() => props.value)
 watch(textContent, () => {
   if (!editorView) return
-  if (editorView.hasFocus()) return
+  // Chỉ bỏ qua khi DOM đã bằng nội dung mới (echo lần gõ của chính mình).
+  // Trước đây editor đang focus thì bỏ qua MỌI lần thay doc — sau Undo,
+  // editor đang focus giữ nguyên DOM cũ (vẫn đậm/đỏ) rồi lúc blur còn emit
+  // lại nội dung cũ, làm sống lại thay đổi vừa hoàn tác. Nội dung khác DOM
+  // thì thay doc kể cả khi đang focus (Undo/setSlides từ bên ngoài).
+  if (editorView.dom.innerHTML.replace(/ style=""/g, '') === textContent.value.replace(/ style=""/g, '')) return
 
   const { doc, selection } = editorView.state
   // Giữ lại vùng chọn qua lần thay toàn bộ doc: replaceRangeWith map mọi vị
@@ -390,7 +395,13 @@ const execCommand = ({ target, action }: RichTextCommand) => {
   }
 
   editorView.focus()
+  // Đồng bộ về store NGAY sau lệnh (flush handleInput) thay vì chờ debounce
+  // 300ms: khi lệnh áp cho nhiều hộp (panel chọn nhiều), mỗi editor đồng bộ
+  // lệch nhau đúng 1 nhịp debounce thì snapshot chung cũng tách làm 2 (mỗi
+  // hộp 1 bước hoàn tác). Flush ngay thì mọi hộp cùng về store trong 1 tick,
+  // debounce snapshot chung gộp thành đúng 1 snapshot.
   handleInput()
+  handleInput.flush()
   handleClick()
 }
 

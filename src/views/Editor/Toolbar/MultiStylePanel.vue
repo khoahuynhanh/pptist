@@ -263,7 +263,7 @@ import emitter, { EmitterEvents } from '@/utils/emitter'
 import { FONTS } from '@/configs/font'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import { updateTableCellTextAttrs } from '@/utils/prosemirror/table'
-import { extractTextStyles, commonValue, textContentOf, defaultFontOf } from '@/utils/multiSelect'
+import { effectiveTextStyles, commonValue, textContentOf, defaultFontOf } from '@/utils/multiSelect'
 
 import SVGLine from './common/SVGLine.vue'
 import ColorButton from '@/components/ColorButton.vue'
@@ -343,36 +343,33 @@ const commonOpacity = computed(() => {
   return commonValue(els.map(el => el.opacity ?? 1))
 })
 
-// Cỡ chữ chung: trích từ HTML nội dung; phần tử nào không trích được (bảng,
-// hoặc hộp không có mark cỡ chữ) thì coi như không rõ -> hiện trống
+// Cỡ chữ chung: trích cỡ HIỆU DỤNG từ HTML nội dung (mark gần nhất, không
+// có mark thì 16px mặc định như panel chọn 1); phần tử nào không trích được
+// (bảng, hoặc hộp rỗng) thì coi như không rõ -> hiện trống
 const commonFontSize = computed(() => {
   const els = activeElementList.value.filter(el => hasTextContent(el) || el.type === 'table')
   if (!els.length) return undefined
   const all = new Set<string>()
   for (const el of els) {
     if (el.type === 'table') return undefined
-    const { sizes } = extractTextStyles(textContentOf(el))
+    const { sizes } = effectiveTextStyles(textContentOf(el), defaultFontOf(el))
     if (!sizes.size) return undefined
     sizes.forEach(s => all.add(s))
   }
   return all.size === 1 ? [...all][0] : undefined
 })
 
-// Tên font chung: trích từ HTML nội dung, hộp không có mark font thì dùng
-// font mặc định của hộp; hộp nào có cả 2 font khác nhau thì coi như không rõ
+// Tên font chung: trích font HIỆU DỤNG (mark thắng default); hộp nào có 2
+// font khác nhau thì coi như không rõ -> hiện trống
 const commonFontName = computed(() => {
   const els = activeElementList.value.filter(el => hasTextContent(el) || el.type === 'table')
   if (!els.length) return undefined
   const all = new Set<string>()
   for (const el of els) {
     if (el.type === 'table') return undefined
-    const { families } = extractTextStyles(textContentOf(el))
-    const def = defaultFontOf(el)
-    const candidates = new Set(families)
-    if (def) candidates.add(def)
-    if (!candidates.size) return undefined
-    if (candidates.size > 1) return undefined
-    candidates.forEach(f => all.add(f))
+    const { families } = effectiveTextStyles(textContentOf(el), defaultFontOf(el))
+    if (!families.size) return undefined
+    families.forEach(f => all.add(f))
   }
   return all.size === 1 ? [...all][0] : undefined
 })

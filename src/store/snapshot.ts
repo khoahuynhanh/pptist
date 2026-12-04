@@ -21,6 +21,20 @@ const getActiveDeckId = (): string => {
   return (pinia?.state.value.decks?.activeDeckId as string) || ''
 }
 
+// Ghi snapshot nối tiếp nhau qua một chuỗi duy nhất: addSnapshot() ghi
+// Dexie bất đồng bộ. Nếu 2 lần ghi chạy chồng nhau, lần sau đọc cursor cũ
+// (đọc NGOÀI transaction) rồi xóa nhầm snapshot vừa ghi; và undo chạy trong
+// lúc ghi dở sẽ đọc cursor cũ, khôi phục sai snapshot (nhảy slide, sót thay
+// đổi — VD đổi màu đồng loạt 1 setSlides + 1 snapshot vẫn phải hoàn tác 3
+// lần). Mọi lần ghi (addSnapshot/addSnapshotData) xếp hàng qua chuỗi này;
+// undo/redo chờ chuỗi xong mới đọc cursor (awaitSnapshotWrites).
+let snapshotWriteChain: Promise<void> = Promise.resolve()
+const queueSnapshotWrite = <T>(run: () => Promise<T>): Promise<T> => {
+  const chained = snapshotWriteChain.then(run)
+  snapshotWriteChain = chained.then(() => undefined, () => undefined)
+  return chained
+}
+
 export interface SnapshotData {
   index: number
   slides: Snapshot['slides']
@@ -99,6 +113,10 @@ export const useSnapshotStore = defineStore('snapshot', {
     // ghi nền bằng cursor riêng của bài cũ nên không đụng activateDeck
     // của bài mới đang chạy song song.
     async addSnapshotData(deckId: string, data: SnapshotData, previousSlideIndex?: number) {
+      // Chạy nối tiếp sau lần ghi trước (nếu có): cursor đọc ở đầu hàm lúc
+      // này đã là mới nhất vì lần ghi trước đã commit xong, nên không xóa
+      // nhầm snapshot vừa ghi.
+      return queueSnapshotWrite(async () => {
       if (!deckId) return
       const cursor = this.snapshotCursors[deckId] ?? -1
 
@@ -147,6 +165,14 @@ export const useSnapshotStore = defineStore('snapshot', {
         this.snapshotCursors[deckId] = snapshotLength - 1
         this.snapshotLengths[deckId] = snapshotLength
       })
+      })
+    },
+
+    // Chờ mọi lần ghi snapshot đang chạy xong (undo/redo gọi trước khi đọc
+    // cursor, qua flushHistorySnapshots): nếu không, undo đọc cursor cũ và
+    // khôi phục sai snapshot.
+    async awaitSnapshotWrites() {
+      await snapshotWriteChain
     },
 
     async addSnapshot(previousSlideIndex?: number) {
