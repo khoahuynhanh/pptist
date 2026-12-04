@@ -56,6 +56,23 @@
         <div class="master-tree-add-btn" @click="createMaster"><i-icon-park-outline:plus class="icon" /> Master mới</div>
         <div class="master-tree-add-btn" @click="createLayout"><i-icon-park-outline:plus class="icon" /> Layout mới</div>
       </div>
+      <div class="master-library">
+        <div class="master-library-head">Thư viện chung <span class="master-library-count" v-if="libraryMasters.length">({{ libraryMasters.length }})</span></div>
+        <div class="master-library-body">
+          <div class="master-library-empty" v-if="!libraryMasters.length">Chưa có master nào — master bạn tạo hoặc nhập vào sẽ tự lưu vào đây để dùng cho mọi bài.</div>
+          <div class="master-library-row" v-for="item in libraryMasters" :key="item.id">
+            <div class="master-library-info">
+              <div class="master-library-name">{{ item.name }}</div>
+              <div class="master-library-meta">{{ item.layouts.length }} bố cục · {{ formatLibraryDate(item.updatedAt) }}</div>
+              <div class="master-library-src" v-if="item.sourceDeck">Từ bài: {{ item.sourceDeck }}</div>
+            </div>
+            <div class="master-library-actions">
+              <div class="master-library-btn" @click="applyLibraryItem(item)">Dùng cho bài này</div>
+              <div class="master-library-btn danger" @click="removeLibraryItem(item)">Xóa khỏi thư viện</div>
+            </div>
+          </div>
+        </div>
+      </div>
     </template>
     <template v-else>
     <div class="add-slide">
@@ -141,6 +158,7 @@ import type { Master, Slide, SlideTheme } from '@/types/slides'
 import type { DraggableEvent } from '@/types/draggable'
 import { fillDigit } from '@/utils/common'
 import { isElementInViewport } from '@/utils/element'
+import { libraryMasters, removeLibraryMaster, type LibraryMaster } from '@/utils/globalMasters'
 import type { ContextmenuItem } from '@/components/Contextmenu/types'
 import message from '@/utils/message'
 import useSlideHandler from '@/hooks/useSlideHandler'
@@ -476,6 +494,33 @@ const deleteLayoutItem = (master: Master, layout: LayoutItem) => {
     slidesStore.setEditingMaster(master.id)
   }
   addHistorySnapshot()
+}
+
+// ---- Thư viện Slide Master chung (dùng cho mọi bài, bền qua F5) ----
+
+const formatLibraryDate = (timestamp: number): string => {
+  try {
+    return new Date(timestamp).toLocaleDateString('vi-VN')
+  }
+  catch {
+    return ''
+  }
+}
+
+// Thêm 1 master trong thư viện vào bài đang mở (sao chép sâu, id mới),
+// chuyển sang sửa bản sao ngay. Bản sao thuộc về bài này, không dính
+// với bản trong thư viện.
+const applyLibraryItem = (item: LibraryMaster) => {
+  const newId = slidesStore.applyLibraryMaster(item)
+  if (!newId) return
+  mainStore.setActiveElementIdList([])
+  slidesStore.setEditingMaster(newId)
+  addHistorySnapshot()
+}
+
+// Xóa 1 mục khỏi thư viện chung (chỉ xóa thư viện, bài đã sao chép giữ nguyên).
+const removeLibraryItem = async (item: LibraryMaster) => {
+  await removeLibraryMaster(item.id)
 }
 
 // Đổi tên master/layout: bấm đúp vào tên để nhập trực tiếp (giống pattern đổi tên mục ở cột thumbnail)
@@ -1019,6 +1064,85 @@ const applyLayoutToSelectedSlides = (layoutId: string) => {
   .icon {
     margin-right: 3px;
     font-size: 12px;
+  }
+}
+.master-library {
+  flex-shrink: 0;
+  border-top: 1px solid $borderColor;
+  max-height: 45%;
+  display: flex;
+  flex-direction: column;
+}
+.master-library-head {
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.master-library-count {
+  margin-left: 4px;
+  font-weight: 400;
+  color: $textColorSecondary;
+}
+.master-library-body {
+  overflow: auto;
+  padding: 0 8px 8px;
+}
+.master-library-empty {
+  padding: 6px 4px;
+  font-size: 12px;
+  color: $textColorSecondary;
+  line-height: 1.5;
+}
+.master-library-row {
+  padding: 8px;
+  border-radius: $borderRadius;
+
+  &:hover {
+    background-color: $lightGray;
+  }
+}
+.master-library-info {
+  min-width: 0;
+}
+.master-library-name {
+  font-size: 13px;
+  font-weight: 700;
+  @include ellipsis-oneline();
+}
+.master-library-meta,
+.master-library-src {
+  font-size: 11px;
+  color: $textColorSecondary;
+  @include ellipsis-oneline();
+}
+.master-library-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.master-library-btn {
+  flex: 1;
+  height: 28px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 12px;
+  border: 1px solid $borderColor;
+  border-radius: $borderRadius;
+  background-color: #fff;
+  cursor: pointer;
+
+  &:hover {
+    border-color: $themeColor;
+    color: $themeColor;
+  }
+  &.danger:hover {
+    border-color: #e02424;
+    color: #e02424;
   }
 }
 </style>

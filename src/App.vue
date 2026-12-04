@@ -43,6 +43,7 @@ import {
   type AutosaveDraft,
 } from '@/utils/autosave'
 import { migrateLegacyMaster, remapSlidesToLayouts } from '@/utils/master'
+import { loadGlobalMasters, syncMastersToLibrary } from '@/utils/globalMasters'
 import { isPC } from '@/utils/common'
 import message from '@/utils/message'
 import { buildSpecificFileJson, hashPlaintext } from '@/utils/specificFile'
@@ -211,6 +212,9 @@ onMounted(async () => {
     // (đăng ký 1 lần, trước mọi lần lưu).
     setDraftSavedListener((deckId, updatedAt) => decksStore.markDeckSaved(deckId, updatedAt))
 
+    // Nạp Thư viện Slide Master chung từ IndexedDB (bền qua F5/đóng-mở app).
+    void loadGlobalMasters()
+
     // Tự lưu: đọc manifest tab + hết draft (DB tự lưu tên 'PPTAutosaveDB'
     // không chứa chuỗi 'PPTist' nên deleteDiscardedDB() không xóa nó).
     // Có manifest thì khôi phục đúng các tab đã mở (kể cả thứ tự + tab
@@ -242,6 +246,13 @@ onMounted(async () => {
 
     if (records.length) {
       decksStore.restoreDecks(records, manifest?.activeDeckId || records[0].id)
+      // Thu thập master của mọi bài đã khôi phục vào Thư viện Master chung
+      // (bài đang mở sync lại qua switchDeck → setMasters; các bài còn lại
+      // sync ở đây để thư viện đủ ngay từ đầu). Draft cũ không đè được bản
+      // thư viện mới hơn nó (mốc lastSavedAt).
+      for (const record of records) {
+        if (record.masters?.length) void syncMastersToLibrary(record.masters, record.title, record.lastSavedAt ?? undefined)
+      }
       // Ghi lại manifest đã lọc (draft trong manifest đã mất thì bỏ khỏi
       // danh sách để lần mở sau không khôi phục tab rỗng).
       saveTabsManifest(records.map(record => record.id), decksStore.activeDeckId)

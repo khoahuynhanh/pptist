@@ -3,6 +3,13 @@ import { nanoid } from 'nanoid'
 import { omit } from 'lodash'
 import type { Layout, Master, Slide, SlideTheme, PPTElement, PPTAnimation, SlideTemplate } from '@/types/slides'
 import { migrateLegacyMaster } from '@/utils/master'
+import {
+  cloneMasterWithNewIds,
+  scheduleMasterSync,
+  syncMasterToLibrary,
+  syncMastersToLibrary,
+  type LibraryMaster,
+} from '@/utils/globalMasters'
 import { detachMovedLineConnections, hasLineConnectionChanges, resolveLineConnections } from '@/utils/element'
 
 interface RemovePropData {
@@ -308,6 +315,7 @@ export const useSlidesStore = defineStore('slides', {
         this.defaultLayoutId = layoutId
         this.editingMasterId = masterId
         this.editingLayoutId = null
+        void syncMasterToLibrary(this.masters[0], this.title)
         return
       }
       const index = this.masters.findIndex(master => master.id === target.id)
@@ -317,9 +325,13 @@ export const useSlidesStore = defineStore('slides', {
         if (layoutIndex === -1) return
         const layouts = target.layouts.map((layout, i) => i === layoutIndex ? { ...layout, elements } : layout)
         this.masters.splice(index, 1, { ...target, layouts })
+        // Sửa phần tử master (gõ/kéo...) → cập nhật bản trong thư viện chung
+        // (debounce: gom các lần sửa liên tiếp thành 1 lần ghi).
+        scheduleMasterSync(this.masters[index], this.title)
         return
       }
       this.masters.splice(index, 1, { ...target, elements })
+      scheduleMasterSync(this.masters[index], this.title)
     },
 
     // Tương thích ngược với code cũ: ghi phần tử vào thứ đang sửa.
@@ -354,6 +366,10 @@ export const useSlidesStore = defineStore('slides', {
         // Layout đang sửa còn nhưng thuộc master khác (sau migrate) thì đồng bộ master cha.
         this.editingMasterId = editingLayoutFound.master.id
       }
+      // Thu thập vào Thư viện Master chung: nạp bài / chuyển tab / nhập
+      // file / hoàn tác đều đi qua đây nên mọi master có trong app đều vào
+      // thư viện (ghi ngay, không chờ autosave của bài).
+      void syncMastersToLibrary(this.masters, this.title)
     },
 
     // Tạo master cha trống (kèm 1 layout "Bố cục 1" trống), chuyển sang sửa
@@ -361,9 +377,11 @@ export const useSlidesStore = defineStore('slides', {
     addMaster(): string {
       const id = nanoid(10)
       const layoutId = nanoid(10)
-      this.masters.push({ id, name: nextMasterName(this.masters), elements: [], layouts: [{ id: layoutId, name: 'Bố cục 1', elements: [] }] })
+      const created: Master = { id, name: nextMasterName(this.masters), elements: [], layouts: [{ id: layoutId, name: 'Bố cục 1', elements: [] }] }
+      this.masters.push(created)
       this.editingMasterId = id
       this.editingLayoutId = null
+      void syncMasterToLibrary(created, this.title)
       return id
     },
 
@@ -376,6 +394,7 @@ export const useSlidesStore = defineStore('slides', {
       master.layouts.push({ id: layoutId, name: nextLayoutName(master.layouts), elements: [] })
       this.editingMasterId = masterId
       this.editingLayoutId = layoutId
+      void syncMasterToLibrary(master, this.title)
       return layoutId
     },
 
@@ -417,9 +436,11 @@ export const useSlidesStore = defineStore('slides', {
         ...JSON.parse(JSON.stringify(layout)),
         id: nanoid(10),
       }))
-      this.masters.push({ id: newId, name, elements: cloneElements(source.elements), layouts: newLayouts })
+      const created: Master = { id: newId, name, elements: cloneElements(source.elements), layouts: newLayouts }
+      this.masters.push(created)
       this.editingMasterId = newId
       this.editingLayoutId = null
+      void syncMasterToLibrary(created, this.title)
       return newId
     },
 
@@ -434,6 +455,7 @@ export const useSlidesStore = defineStore('slides', {
       master.layouts.push({ ...JSON.parse(JSON.stringify(source)), id: newId, name })
       this.editingMasterId = masterId
       this.editingLayoutId = newId
+      void syncMasterToLibrary(master, this.title)
       return newId
     },
 
@@ -442,7 +464,10 @@ export const useSlidesStore = defineStore('slides', {
       const trimmed = (name || '').trim()
       if (!trimmed) return
       const master = this.masters.find(master => master.id === id)
-      if (master) master.name = trimmed
+      if (master) {
+        master.name = trimmed
+        void syncMasterToLibrary(master, this.title)
+      }
     },
 
     // Đổi tên layout con; tên rỗng (sau trim) thì bỏ qua.
@@ -495,7 +520,28 @@ export const useSlidesStore = defineStore('slides', {
       master.layouts.splice(index, 1)
       if (wasDefault) this.defaultLayoutId = master.layouts[0].id
       if (wasEditing) this.editingLayoutId = master.layouts[0].id
+      void syncMasterToLibrary(master, this.title)
       return true
+    },
+
+    // Thêm 1 master từ Thư viện Master chung vào bài đang mở: sao chép sâu
+    // với id MỚI cho master và từng layout (tránh đụng id với master sẵn có),
+    // tên giữ nguyên trừ khi trùng tên trong bài thì thêm hậu tố " (bản sao)".
+    // Bản sao thuộc về bài này: sửa nó không đổi bản trong thư viện, sửa
+    // thư viện cũng không đổi bản sao. Chuyển sang sửa bản sao ngay.
+    // Trả về id mới, '' nếu mục thư viện không hợp lệ. KHÔNG đổi layout mặc định.
+    applyLibraryMaster(item: LibraryMaster): string {
+      if (!item || !item.id || !Array.isArray(item.layouts)) return ''
+      const cloned = cloneMasterWithNewIds(item)
+      let name = cloned.name
+      if (this.masters.some(master => master.name === name)) {
+        name = uniqueCopyName(name, this.masters.map(master => master.name))
+      }
+      const created: Master = { ...cloned, name }
+      this.masters.push(created)
+      this.editingMasterId = created.id
+      this.editingLayoutId = null
+      return created.id
     },
 
     // Đặt layout mặc định (tìm trong mọi master); layout không tồn tại thì bỏ qua.

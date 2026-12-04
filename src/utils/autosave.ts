@@ -3,6 +3,7 @@ import { getActivePinia } from 'pinia'
 import { ref } from 'vue'
 import { nanoid } from 'nanoid'
 import type { Master, PPTElement, Slide, SlideTheme } from '@/types/slides'
+import type { LibraryMaster } from '@/utils/globalMasters'
 import { migrateLegacyMaster, remapSlidesToLayouts } from '@/utils/master'
 
 // Tự lưu dùng DB ổn định riêng, KHÔNG dùng DB theo phiên trong utils/database.ts
@@ -56,12 +57,21 @@ const estimateSrcChars = (slides: Slide[]): number => {
   return total
 }
 
-const autosaveDb = new Dexie(AUTOSAVE_DB_NAME) as Dexie & {
+export const autosaveDb = new Dexie(AUTOSAVE_DB_NAME) as Dexie & {
   draft: EntityTable<AutosaveDraft, 'id'>
+  globalMasters: EntityTable<LibraryMaster, 'id'>
 }
 
 autosaveDb.version(1).stores({
   draft: 'id',
+})
+
+// Version 2: thêm store `globalMasters` cho Thư viện Slide Master chung
+// (xem utils/globalMasters.ts). Dexie tự nâng cấp DB cũ lên version 2,
+// dữ liệu draft cũ giữ nguyên.
+autosaveDb.version(2).stores({
+  draft: 'id',
+  globalMasters: 'id',
 })
 
 // --- Manifest các tab đang mở (localStorage, đồng bộ với danh sách deck) ---
