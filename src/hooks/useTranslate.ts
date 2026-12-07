@@ -19,9 +19,10 @@
 // - Giữ nguyên layout 100%: chỉ thay text node trong HTML (thẻ/style giữ
 //   nguyên), không đổi vị trí/kích thước/khung. Sau đó tự co chữ nếu tràn
 //   (xem translateAutofit.ts) — chỉ đổi cỡ chữ/line-height của đúng ô bị tràn.
-// - Chữ đã dịch dùng font Meiryo (cả 2 chiều): gán font-family inline trong
+// - Chữ đã dịch dùng font theo ngôn ngữ đích: dịch sang tiếng Nhật dùng
+//   Meiryo, dịch sang tiếng Việt dùng Roboto. Gán font-family inline trong
 //   HTML + defaultFontName của phần tử (ô bảng: style.fontname); đo co chữ
-//   cũng đo bằng Meiryo.
+//   cũng đo bằng font đích.
 // - Ảnh, biểu đồ, công thức, video, audio không dịch.
 
 import { ref } from 'vue'
@@ -29,6 +30,7 @@ import { geminiTranslateTexts, getGeminiApiKey, mapGeminiTextError } from '@/ser
 import { useSlidesStore, useSnapshotStore } from '@/store'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import { splitHtmlText, setFontFamily, type HtmlTextParts } from '@/utils/translateHtml'
+import { loadGoogleFonts } from '@/utils/font'
 import { fitTextBox, fitTableContent } from '@/utils/translateAutofit'
 import message from '@/utils/message'
 import type { Slide, PPTTextElement, PPTShapeElement, PPTTableElement, TableCell } from '@/types/slides'
@@ -44,10 +46,14 @@ const DIRECTION_LANGS: Record<TranslateDirection, { from: string; to: string; la
 // không làm hỏng cả bài).
 const BATCH_SIZE = 40
 
-// Font cho chữ đã dịch (cả 2 chiều Việt ⇄ Nhật): Meiryo hiển thị tốt cả
-// chữ Nhật lẫn chữ Việt có dấu. Áp cả font-family inline trong HTML lẫn
-// defaultFontName của phần tử (đo co chữ cũng đo bằng font này).
-const TRANSLATED_FONT = 'Meiryo'
+// Font cho chữ đã dịch, theo ngôn ngữ đích: tiếng Nhật dùng Meiryo,
+// tiếng Việt dùng Roboto (đủ dấu tiếng Việt). Áp cả font-family inline
+// trong HTML lẫn defaultFontName của phần tử (đo co chữ cũng đo bằng
+// font này).
+const TRANSLATED_FONT: Record<TranslateDirection, string> = {
+  'vi-ja': 'Meiryo',
+  'ja-vi': 'Roboto',
+}
 
 interface TextElementItem {
   kind: 'text'
@@ -162,6 +168,7 @@ export default () => {
 
   const runTranslation = async (direction: TranslateDirection) => {
     const { from, to } = DIRECTION_LANGS[direction]
+    const translatedFont = TRANSLATED_FONT[direction]
     const slidesStore = useSlidesStore()
     const snapshotStore = useSnapshotStore()
     const slides = slidesStore.slides
@@ -179,6 +186,10 @@ export default () => {
       // Ghi lại snapshot đang chờ (nếu có) trước khi dịch để một Ctrl+Z
       // sau này gỡ đúng toàn bộ bản dịch, không lẫn với lần sửa trước.
       await flushHistorySnapshots()
+
+      // Nạp font đích trước khi dịch (Roboto tải từ Google Fonts; Meiryo
+      // là font hệ thống nên tự bỏ qua) để chữ dịch xong hiển thị đúng font.
+      loadGoogleFonts([translatedFont])
 
       const chrome = collectChromeElements(slides, slideHeight)
       let translatedSlides = 0
@@ -244,7 +255,7 @@ export default () => {
             slideChanged = true
             // Chữ đã dịch dùng font Meiryo; đo co chữ cũng bằng font này
             // (Meiryo rộng hơn font cũ nên đo bằng font cũ sẽ lệch).
-            const translatedHtml = setFontFamily(newHtml, TRANSLATED_FONT)
+            const translatedHtml = setFontFamily(newHtml, translatedFont)
             let content = translatedHtml
             let lineHeight: number | undefined
             if (!el.vertical) {
@@ -252,7 +263,7 @@ export default () => {
                 translatedHtml,
                 {
                   width: el.width, height: el.height, inset: el.inset,
-                  fontFamily: TRANSLATED_FONT, lineHeight: el.lineHeight,
+                  fontFamily: translatedFont, lineHeight: el.lineHeight,
                   wordSpace: el.wordSpace,
                 },
                 el.top, slideHeight, !!el.fixedHeight,
@@ -264,7 +275,7 @@ export default () => {
             }
             slidesStore.updateElement({
               id: el.id,
-              props: { content, defaultFontName: TRANSLATED_FONT, ...(lineHeight !== undefined ? { lineHeight } : {}) },
+              props: { content, defaultFontName: translatedFont, ...(lineHeight !== undefined ? { lineHeight } : {}) },
               slideId: slide.id,
             })
           }
@@ -273,12 +284,12 @@ export default () => {
             const newHtml = item.parts.serialize()
             if (newHtml === item.originalHtml || !el.text) continue
             slideChanged = true
-            const translatedHtml = setFontFamily(newHtml, TRANSLATED_FONT)
+            const translatedHtml = setFontFamily(newHtml, translatedFont)
             const fit = fitTextBox(
               translatedHtml,
               {
                 width: el.width, height: el.height, inset: el.text.inset,
-                fontFamily: TRANSLATED_FONT, lineHeight: el.text.lineHeight,
+                fontFamily: translatedFont, lineHeight: el.text.lineHeight,
               },
               el.top, slideHeight, true,
             )
@@ -290,7 +301,7 @@ export default () => {
                 text: {
                   ...el.text,
                   content: fit.content,
-                  defaultFontName: TRANSLATED_FONT,
+                  defaultFontName: translatedFont,
                   ...(fit.lineHeight !== undefined ? { lineHeight: fit.lineHeight } : {}),
                 },
               },
@@ -304,11 +315,11 @@ export default () => {
             item.cells.forEach((cellEntry) => {
               const newText = cellEntry.parts.serialize()
               if (newText !== cellEntry.originalText) {
-                newData[cellEntry.row][cellEntry.col].text = setFontFamily(newText, TRANSLATED_FONT)
+                newData[cellEntry.row][cellEntry.col].text = setFontFamily(newText, translatedFont)
                 // fontname để đo co chữ + hiển thị ô bảng dùng Meiryo
                 newData[cellEntry.row][cellEntry.col].style = {
                   ...newData[cellEntry.row][cellEntry.col].style,
-                  fontname: TRANSLATED_FONT,
+                  fontname: translatedFont,
                 }
                 tableChanged = true
               }

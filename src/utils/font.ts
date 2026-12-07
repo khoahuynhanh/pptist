@@ -102,14 +102,12 @@ export const loadGoogleFonts = (usedFonts: string[]) => {
     black: 900,
     heavy: 900,
   }
-  const presetFontNames = new Set<string>()
-  FONTS.forEach(font => {
-    if (font.label) presetFontNames.add(font.label.toLowerCase())
-    if (font.value) presetFontNames.add(font.value.toLowerCase())
-  })
-
+  // Font trong danh sách sẵn (Roboto, Inter...) KHÔNG còn file woff2 kèm
+  // trong repo nên không loại chúng ra nữa: font nào chưa cài trong máy
+  // thì tải từ Google Fonts; font hệ thống (Meiryo, Arial...) thì
+  // isSystemFont() loại ra vì máy đã có sẵn.
   const fontNames = Array.from(new Set(
-    usedFonts.map(font => font.replace(/^['"]|['"]$/g, '').trim()).filter(font => font && (!presetFontNames.has(font.toLowerCase()) || CDN_GOOGLE_FONTS.has(font.toLowerCase())) && !isSystemFont(font))
+    usedFonts.map(font => font.replace(/^['"]|['"]$/g, '').trim()).filter(font => font && !isSystemFont(font))
   ))
 
   fontNames.forEach(async fontName => {
