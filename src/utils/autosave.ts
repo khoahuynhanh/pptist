@@ -225,6 +225,17 @@ export async function flushDraft(deckId: string): Promise<void> {
   }
 }
 
+// Còn lần saveDraft debounce chưa ghi xong cho bất kỳ bài nào không.
+export function hasAnyPendingDraft(): boolean {
+  return pendingByDeck.size > 0 || timersByDeck.size > 0
+}
+
+// Ghi ngay mọi lần debounce đang chờ của mọi bài (nếu có). Dùng khi rời trang.
+export async function flushAllDrafts(): Promise<void> {
+  const ids = [...pendingByDeck.keys()]
+  await Promise.all(ids.map(id => flushDraft(id)))
+}
+
 // Draft cũ (chỉ có `master`, hoặc `masters` phẳng + `defaultMasterId`)
 // thì migrate sang dạng cha-con; slide cũ có `masterId` thì remap sang
 // `layoutId`. Draft đã đúng dạng cha-con thì migrate giữ nguyên.

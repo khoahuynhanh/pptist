@@ -48,10 +48,12 @@
     :closeOnClickMask="false"
     :closeOnEsc="false"
     closeButton
-    :wrapStyle="{ opacity: showAIPPTDialog === 'running' ? 0 : 1 }"
     @closed="closeAIPPTDialog()"
     @update:visible="(visible) => { if (!visible) closeAIPPTDialog() }"
   >
+    <!-- Không ẩn dialog khi đang chạy (bỏ wrapStyle opacity 0): để dialog
+         luôn hiện trong lúc tạo để nút đóng bấm được; đóng giữa chừng vẫn
+         an toàn vì tiến trình chạy nền và tự đóng khi xong. -->
     <AIPPTDialog />
   </Modal>
 </template>

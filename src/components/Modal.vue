@@ -114,7 +114,9 @@ const onClickMask = () => {
   top: 16px;
   right: 16px;
   cursor: pointer;
-  z-index: 10;
+  // Phải cao hơn FullscreenSpin (z-index 100) nhúng trong nội dung dialog,
+  // vd AIPPT khi đang chạy, để nút đóng luôn bấm được.
+  z-index: 200;
 }
 
 .modal-fade-enter-active {

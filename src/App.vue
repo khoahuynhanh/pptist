@@ -32,6 +32,7 @@ import type { DeckRecord } from '@/store/decks'
 import { LOCALSTORAGE_KEY_DISCARDED_DB } from '@/configs/storage'
 import { deleteDiscardedDB } from '@/utils/database'
 import {
+  flushAllDrafts,
   lastSavedAt,
   loadAllDrafts,
   loadTabsManifest,
@@ -196,10 +197,6 @@ const syncCloudOnStartup = async (draft: AutosaveDraft | undefined) => {
   }
 }
 
-if (import.meta.env.MODE !== 'development') {
-  window.onbeforeunload = () => false
-}
-
 onMounted(async () => {
   if (isAudienceMode) {
     slidesStore.setSlides([{
@@ -314,7 +311,19 @@ onMounted(async () => {
 })
 
 // 应用注销时向 localStorage 中记录下本次 indexedDB 的数据库ID，用于之后清除数据库
-window.addEventListener('beforeunload', () => {
+window.addEventListener('beforeunload', (event) => {
+  // Còn thay đổi chưa lưu thì ghi ngay lần autosave đang chờ, rồi hiện cảnh
+  // báo rời trang đúng chuẩn để trình duyệt giữ trang lại cho lần ghi kịp
+  // xong (IndexedDB là bất đồng bộ — chỉ gọi flush thôi chưa đủ vì trang
+  // có thể bị dỡ trước khi ghi xong). Không còn gì chưa lưu thì đóng/tải
+  // lại bình thường, không hiện cảnh báo.
+  const activeId = decksStore.activeDeckId
+  if (activeId && (decksStore.isDeckDirty(activeId) || decksStore.hasPendingSave(activeId))) {
+    void flushAllDrafts()
+    event.preventDefault()
+    event.returnValue = ''
+  }
+
   const discardedDB = localStorage.getItem(LOCALSTORAGE_KEY_DISCARDED_DB)
   const discardedDBList: string[] = discardedDB ? JSON.parse(discardedDB) : []
 
