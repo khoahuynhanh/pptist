@@ -358,7 +358,7 @@ export default (
   const { viewportRatio, viewportSize } = storeToRefs(slidesStore)
   const { ctrlOrShiftKeyActive } = storeToRefs(useKeyboardStore())
 
-  const { addHistorySnapshot } = useHistorySnapshot()
+  const { addHistorySnapshot, flushHistorySnapshots } = useHistorySnapshot()
 
   // 缩放元素
   const scaleElement = (e: MouseEvent | TouchEvent, element: Exclude<PPTElement, PPTLineElement>, command: OperateResizeHandlers) => {
@@ -367,6 +367,12 @@ export default (
 
     let isMouseDown = true
     mainStore.setScalingState(true)
+
+    // Snapshot toàn bộ danh sách để khôi phục khi bấm tay cầm mà không kéo
+    // (mousemove xen giữa mousedown/mouseup vẫn có thể đã đổi elementList
+    // cục bộ — path/viewBox của shape, rowHeights của bảng... — nên chỉ
+    // khôi phục left/top/width/height là không đủ; giống useDragElement).
+    const originElementList: PPTElement[] = JSON.parse(JSON.stringify(elementList.value))
 
     const elOriginLeft = element.left
     const elOriginTop = element.top
@@ -795,12 +801,23 @@ export default (
       const currentPageX = e instanceof MouseEvent ? e.pageX : e.changedTouches[0].pageX
       const currentPageY = e instanceof MouseEvent ? e.pageY : e.changedTouches[0].pageY
       
-      if (startPageX === currentPageX && startPageY === currentPageY) return
-      
+      if (startPageX === currentPageX && startPageY === currentPageY) {
+        // Bấm tay cầm mà không kéo: khôi phục đúng trạng thái lúc bắt đầu
+        // (mousemove xen giữa vẫn có thể đã đổi elementList cục bộ), tắt
+        // cờ scaling rồi mới thoát — trước đây return sớm mà không tắt cờ.
+        elementList.value = originElementList
+        mainStore.setScalingState(false)
+        return
+      }
+
       slidesStore.updateSlide({ elements: elementList.value })
       mainStore.setScalingState(false)
-      
+
       addHistorySnapshot()
+      // Ghi snapshot NGAY lúc thả chuột (không chờ debounce 300ms): mỗi lần
+      // kéo là đúng 1 mục lịch sử — kéo lần nữa trong 300ms cũng không gộp
+      // chung, 1 lần Ctrl+Z khôi phục đúng 1 lần kéo.
+      void flushHistorySnapshots()
     }
 
     if (isTouchEvent) {
@@ -830,15 +847,19 @@ export default (
     // selectAll/框选 đã loại locked khỏi vùng chọn)
     const isScalable = (el: PPTElement) => activeElementIdList.value.includes(el.id) && !el.lock
 
-    // Tỉ lệ co tối thiểu để không phần tử nào nhỏ hơn MIN_SIZE của loại nó
+    // Tỉ lệ co tối thiểu để không phần tử nào nhỏ hơn MIN_SIZE của loại nó.
+    // CHỈ phần tử đang ở mức >= MIN_SIZE mới góp sàn: phần tử vốn đã nhỏ
+    // hơn MIN_SIZE (chữ footer ~16px, số trang ~15px trong vùng Ctrl+A)
+    // mà cũng góp sàn minSize/size (> 1) thì một cú click chưa kịp kéo
+    // (dx = dy = 0) đã bị kẹp phóng to cả vùng chọn lên ~2,67 lần.
     let minWidthScale = 0
     let minHeightScale = 0
     for (const el of originElementList) {
       if (!isScalable(el)) continue
       const minSize = MIN_SIZE[el.type] || 20
       const { width, height } = getScalableSize(el)
-      if (width > 0) minWidthScale = Math.max(minWidthScale, minSize / width)
-      if (height > 0) minHeightScale = Math.max(minHeightScale, minSize / height)
+      if (width > 0 && width >= minSize) minWidthScale = Math.max(minWidthScale, minSize / width)
+      if (height > 0 && height >= minSize) minHeightScale = Math.max(minHeightScale, minSize / height)
     }
 
     const uniform = isCornerResizeHandler(command) && !ctrlOrShiftKeyActive.value
@@ -867,10 +888,21 @@ export default (
       document.onmouseup = null
       mainStore.setScalingState(false)
 
-      if (startPageX === e.pageX && startPageY === e.pageY) return
+      // Bấm tay cầm mà không kéo: khôi phục đúng trạng thái lúc bắt đầu
+      // (mousemove xen giữa mousedown/mouseup vẫn có thể đã đổi elementList
+      // cục bộ — VD kẹp MIN_SIZE phóng to vùng chọn), không ghi store,
+      // không chụp snapshot.
+      if (startPageX === e.pageX && startPageY === e.pageY) {
+        elementList.value = originElementList
+        return
+      }
 
       slidesStore.updateSlide({ elements: elementList.value })
       addHistorySnapshot()
+      // Ghi snapshot NGAY lúc thả chuột (không chờ debounce 300ms): mỗi lần
+      // kéo là đúng 1 mục lịch sử — kéo lần nữa trong 300ms cũng không gộp
+      // chung, 1 lần Ctrl+Z khôi phục đúng 1 lần kéo.
+      void flushHistorySnapshots()
     }
   }
 
