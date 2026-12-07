@@ -15,6 +15,12 @@ import message from '@/utils/message'
 //   đã thu nhỏ theo cùng một tỉ lệ (giữ nguyên thứ bậc cỡ chữ trong đoạn).
 // - Chỉ thu nhỏ, không bao giờ phóng to lại: sửa ngắn lại thì cỡ chữ giữ
 //   nguyên như đã co.
+//
+// TẮT HẲN từ 2026-12-07 theo yêu cầu của user: app không được tự đổi cỡ chữ
+// của user nữa (autofit cứ co lại cỡ chữ user đã tăng, kể cả khi chuyển
+// slide). Công tắc AUTOFIT_ENABLED = false nên autofitTextContent luôn trả
+// về "không co"; đặt lại true để bật lại tính năng.
+export const AUTOFIT_ENABLED = false
 
 export const AUTOFIT_MIN_SCALE = 0.6
 export const AUTOFIT_DEFAULT_FONT_SIZE = 16
@@ -166,6 +172,10 @@ export const autofitTextContent = (content: string, container: HTMLElement): Aut
     toFontSize: fromFontSize,
     minScaleReached: false,
   }
+
+  // Tự co chữ đang TẮT (AUTOFIT_ENABLED = false): không bao giờ co, kể cả
+  // khi tràn khung — chữ giữ đúng cỡ user đặt, tràn thì cứ tràn.
+  if (!AUTOFIT_ENABLED) return notFitted
 
   if (!content.trim() || container.clientHeight <= 0) return notFitted
   if (!isOverflowing(container)) return notFitted
