@@ -251,7 +251,7 @@ const scaleMultiElementItem = (
   const newLeft = currentMinX + (origin.left - minX) * sx
   const newTop = currentMinY + (origin.top - minY) * sy
   const newWidth = origin.width * sx
-  const newHeight = origin.height * sy
+  const newHeight = getScalableSize(origin).height * sy
   // Chỉ kéo góc co đều mới co cỡ chữ (giống PowerPoint); kéo cạnh 1 trục chỉ reflow
   const fontScale = uniform ? sx : 0
 
@@ -342,7 +342,9 @@ const scaleMultiElementItem = (
   }
 
   // --- Ảnh / biểu đồ / video / audio / latex: chỉ co khung hình học ---
-  return { ...current, left: newLeft, top: newTop, width: newWidth, height: newHeight }
+  // (line đã xử lý ở trên nên nhánh này chỉ còn các loại có height)
+  const rest = current as Exclude<PPTElement, PPTLineElement>
+  return { ...rest, left: newLeft, top: newTop, width: newWidth, height: newHeight }
 }
 
 export default (
