@@ -13,6 +13,7 @@ import { type AST, toAST } from '@/utils/htmlParser'
 import { type SvgPoints, toPoints } from '@/utils/svgPathParser'
 import { buildSpecificFileContent } from '@/utils/specificFile'
 import { getPatternImageSize, getShapePatternVisibleCrop } from '@/utils/shapePatternCrop'
+import { cleanFontFace } from '@/utils/font'
 import { svg2Base64 } from '@/utils/svg2Base64'
 import message from '@/utils/message'
 import { parseTableText, serializeTableText } from '@/utils/prosemirror/table'
@@ -308,7 +309,10 @@ export default () => {
           if (styleObj['text-align']) options.align = styleObj['text-align'] as pptxgen.HAlign
           if (styleObj['font-weight']) options.bold = styleObj['font-weight'] === 'bold'
           if (styleObj['font-style']) options.italic = styleObj['font-style'] === 'italic'
-          if (styleObj['font-family']) options.fontFace = styleObj['font-family']
+          if (styleObj['font-family']) {
+            const face = cleanFontFace(styleObj['font-family'])
+            if (face) options.fontFace = face
+          }
           if (styleObj['href']) options.hyperlink = { url: styleObj['href'] }
 
           if (bulletFlag && styleObj['list-type'] === 'ol') {
@@ -592,7 +596,10 @@ export default () => {
             options.fill = { color: c.color, transparency: (1 - c.alpha * opacity) * 100 }
           }
           if (el.defaultColor) options.color = formatColor(el.defaultColor).color
-          if (el.defaultFontName) options.fontFace = el.defaultFontName
+          if (el.defaultFontName) {
+            const face = cleanFontFace(el.defaultFontName)
+            if (face) options.fontFace = face
+          }
           if (el.shadow) options.shadow = getShadowOption(el.shadow)
           if (el.outline?.width) options.line = getOutlineOption(el.outline)
           if (el.opacity !== undefined) options.transparency = (1 - el.opacity) * 100
@@ -771,7 +778,10 @@ export default () => {
             }
             if (el.rotate) options.rotate = el.rotate
             if (el.text.defaultColor) options.color = formatColor(el.text.defaultColor).color
-            if (el.text.defaultFontName) options.fontFace = el.text.defaultFontName
+            if (el.text.defaultFontName) {
+              const face = cleanFontFace(el.text.defaultFontName)
+              if (face) options.fontFace = face
+            }
 
             pptxSlide.addText(textProps, options)
           }
@@ -989,7 +999,7 @@ export default () => {
                 underline: { style: 'none' },
                 align: cell.style?.align || 'left',
                 valign: cell.style?.vAlign || 'top',
-                fontFace: cell.style?.fontname || '微软雅黑',
+                fontFace: cleanFontFace(cell.style?.fontname) || '微软雅黑',
                 fontSize: (cell.style?.fontsize ? parseInt(cell.style?.fontsize) : 14) / ratioPx2Pt.value,
               }
               let fillColor: FormatColor | null = null

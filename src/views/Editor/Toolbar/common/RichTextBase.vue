@@ -40,6 +40,11 @@
           <div class="size-chevron" v-tooltip="'Chọn cỡ chữ'"><i-icon-park-outline:down /></div>
         </Popover>
       </div>
+      <Button
+        class="local-font-btn"
+        v-tooltip="'Thêm font trong máy tính (Chrome/Edge sẽ hỏi quyền 1 lần)'"
+        @click="addLocalFonts"
+      ><i-icon-park-outline:computer /></Button>
     </SelectGroup>
 
     <ButtonGroup class="row" passive>
@@ -297,6 +302,7 @@ import api from '@/services'
 import { useMainStore } from '@/store'
 import emitter, { EmitterEvents } from '@/utils/emitter'
 import { FONTS } from '@/configs/font'
+import { loadLocalFonts } from '@/utils/font'
 import useTextFormatPainter from '@/hooks/useTextFormatPainter'
 import message from '@/utils/message'
 import { htmlToText } from '@/utils/common'
@@ -337,6 +343,22 @@ const commitSizeText = () => {
   if (!size) { sizeText.value = richTextAttrs.value.fontsize; return }
   sizeText.value = size
   handleFontSizeChange(size)
+}
+
+// Đọc font đã cài trên máy (Chrome/Edge): bấm xong trình duyệt hỏi quyền,
+// đồng ý là toàn bộ font trong máy chui vào ô chọn phông phía trên.
+const addLocalFonts = async () => {
+  const result = await loadLocalFonts()
+  if ('added' in result) {
+    if (result.added) message.success(`Đã thêm ${result.added} font trong máy tính vào ô chọn phông`)
+    else message.success('Font trong máy đã có đủ trong danh sách rồi')
+  }
+  else if (result.error === 'unsupported') {
+    message.warning('Trình duyệt này không đọc được font trong máy (cần Chrome/Edge). Danh sách đã có sẵn các font Windows thông dụng.')
+  }
+  else {
+    message.warning('Bạn chưa cho phép đọc font trong máy. Bấm lại nút này rồi chọn Cho phép ở hộp thoại trình duyệt.')
+  }
 }
 
 const emitRichTextCommand = (command: string, value?: string) => {
@@ -524,6 +546,12 @@ const execAI = async (command: string) => {
     color: #bfbfbf;
     cursor: pointer;
   }
+}
+// Nút thêm font trong máy: ô vuông 32px, nằm cuối hàng phông & cỡ chữ.
+.local-font-btn {
+  flex: none;
+  width: 32px;
+  padding: 0;
 }
 .size-presets {
   max-height: 260px;
