@@ -26,3 +26,20 @@ export function splitHtmlText(html: string): HtmlTextParts {
     serialize: () => doc.body.innerHTML,
   }
 }
+
+// Đặt font cho toàn bộ chữ trong HTML: gán font-family lên phần tử cha
+// trực tiếp của mỗi text node (span/p...). ProseMirror đọc lại thành mark
+// fontname nên lần sửa sau vẫn giữ font; font-family inline cũng thắng
+// defaultFontName của phần tử khi hiển thị.
+export function setFontFamily(html: string, fontName: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
+  let node: Text | null
+  const parents = new Set<Element>()
+  while ((node = walker.nextNode() as Text | null)) {
+    if ((node.textContent || '').replace(/\u00a0/g, ' ').trim() === '') continue
+    if (node.parentElement) parents.add(node.parentElement)
+  }
+  parents.forEach((el) => { (el as HTMLElement).style.fontFamily = fontName })
+  return doc.body.innerHTML
+}
