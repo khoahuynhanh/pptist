@@ -12,6 +12,15 @@
       :style="{ transform: `rotate(${elementInfo.rotate}deg)` }"
     >
       <div class="element-content" :style="{ backgroundImage: elementInfo.poster ? `url(${elementInfo.poster})` : '' }">
+        <video
+          v-if="elementInfo.src"
+          class="video"
+          muted
+          playsinline
+          preload="metadata"
+          :src="elementInfo.src"
+          :poster="elementInfo.poster"
+        ></video>
         <i-icon-park-outline:play-one class="icon" />
       </div>
     </div>
@@ -37,6 +46,7 @@ defineProps<{
 .element-content {
   width: 100%;
   height: 100%;
+  position: relative;
   background-color: #000;
   background-position: center;
   background-size: contain;
@@ -45,7 +55,18 @@ defineProps<{
   justify-content: center;
   align-items: center;
 }
+.video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background-color: #000;
+  pointer-events: none;
+}
 .icon {
+  position: relative;
+  z-index: 1;
   font-size: 140px;
   color: #aaa;
 }

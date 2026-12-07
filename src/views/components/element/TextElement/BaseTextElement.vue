@@ -14,6 +14,7 @@
     >
       <div 
         class="element-content"
+        ref="contentRef"
         :style="{
           width: elementInfo.vertical && !elementInfo.fixedHeight ? 'auto' : elementInfo.width + 'px',
           height: !elementInfo.vertical && !elementInfo.fixedHeight ? 'auto' : elementInfo.height + 'px',
@@ -29,6 +30,10 @@
           display: elementInfo.fixedHeight ? 'flex' : undefined,
           flexDirection: elementInfo.fixedHeight ? 'column' : undefined,
           justifyContent: fixedContentJustify,
+          // Kẹp chữ ở mép khung khi hộp cố định chiều cao, y đúng luật canvas
+          // (canvas: overflow hidden khi fixedHeight và không đang sửa;
+          // thumbnail không bao giờ sửa nên chỉ cần theo fixedHeight).
+          overflow: elementInfo.fixedHeight ? 'hidden' : undefined,
           '--paragraphSpace': `${elementInfo.paragraphSpace === undefined ? 5 : elementInfo.paragraphSpace}px`,
         }"
       >
@@ -40,7 +45,7 @@
         <div 
           class="text ProseMirror-static" 
           :class="{ 'thumbnail': target === 'thumbnail' }"
-          v-html="elementInfo.content"
+          v-html="displayContent"
         ></div>
       </div>
     </div>
@@ -48,9 +53,10 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, type CSSProperties } from 'vue'
+import { computed, nextTick, onMounted, ref, watch, useTemplateRef, type CSSProperties } from 'vue'
 import type { PPTTextElement } from '@/types/slides'
 import ElementOutline from '@/views/components/element/ElementOutline.vue'
+import { autofitTextContent } from '@/utils/textAutofit'
 
 import useElementShadow from '@/views/components/element/hooks/useElementShadow'
 
@@ -71,6 +77,37 @@ const fixedContentJustify = computed<CSSProperties['justifyContent']>(() => {
     bottom: 'flex-end',
   }
   return vAlignMap[props.elementInfo.vAlign || 'top']
+})
+
+const contentRef = useTemplateRef<HTMLElement>('contentRef')
+
+// Nội dung hiển thị (đã co chữ nếu tràn) — chỉ render cục bộ trong
+// thumbnail, không ghi về store.
+const displayContent = ref(props.elementInfo.content)
+
+// Tự co chữ khi tràn khung, giống luật canvas (TextElement chạy runAutofit
+// lúc nạp slide): thumbnail không chạy autofit nên chữ to hơn canvas và
+// tràn ra ngoài. Chỉ áp cho hộp cố định chiều cao, không áp cho chữ dọc
+// (canvas cũng bỏ qua chữ dọc).
+const runAutofit = () => {
+  if (!props.elementInfo.fixedHeight || props.elementInfo.vertical) return
+  if (!contentRef.value) return
+
+  const result = autofitTextContent(props.elementInfo.content, contentRef.value)
+  displayContent.value = result.content
+}
+
+onMounted(() => {
+  nextTick(() => {
+    requestAnimationFrame(() => runAutofit())
+  })
+})
+
+watch(() => props.elementInfo.content, (content) => {
+  displayContent.value = content
+  nextTick(() => {
+    requestAnimationFrame(() => runAutofit())
+  })
 })
 </script>
 

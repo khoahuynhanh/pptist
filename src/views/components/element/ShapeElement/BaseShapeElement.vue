@@ -71,7 +71,8 @@
           </g>
         </svg>
 
-        <div class="shape-text" 
+        <div class="shape-text"
+          ref="shapeTextRef"
           :class="text.align"
           :style="{
             lineHeight: text.lineHeight,
@@ -80,7 +81,7 @@
             '--paragraphSpace': `${text.paragraphSpace === undefined ? 5 : text.paragraphSpace}px`,
           }"
         >
-          <div class="ProseMirror-static" v-html="text.content"></div>
+          <div class="ProseMirror-static text" v-html="displayContent"></div>
         </div>
       </div>
     </div>
@@ -96,6 +97,7 @@ import useElementOutline from '@/views/components/element/hooks/useElementOutlin
 import useElementShadow from '@/views/components/element/hooks/useElementShadow'
 import useElementFlip from '@/views/components/element/hooks/useElementFlip'
 import useElementFill from '@/views/components/element/hooks/useElementFill'
+import { autofitTextContent } from '@/utils/textAutofit'
 
 import GradientDefs from './GradientDefs.vue'
 import PatternDefs from './PatternDefs.vue'
@@ -134,6 +136,33 @@ const text = computed<ShapeText>(() => {
 })
 
 const inset = computed(() => text.value.inset || [10, 10, 10, 10])
+
+const shapeTextRef = useTemplateRef<HTMLElement>('shapeTextRef')
+
+// Nội dung chữ trong shape hiển thị (đã co chữ nếu tràn) — chỉ render
+// cục bộ trong thumbnail, không ghi về store. Giống luật canvas
+// (ShapeElement chạy runAutofit lúc nạp slide).
+const displayContent = ref(text.value.content)
+
+const runAutofit = () => {
+  if (!shapeTextRef.value) return
+
+  const result = autofitTextContent(text.value.content, shapeTextRef.value)
+  displayContent.value = result.content
+}
+
+onMounted(() => {
+  nextTick(() => {
+    requestAnimationFrame(() => runAutofit())
+  })
+})
+
+watch(() => text.value.content, (content) => {
+  displayContent.value = content
+  nextTick(() => {
+    requestAnimationFrame(() => runAutofit())
+  })
+})
 </script>
 
 <style lang="scss" scoped>
@@ -161,6 +190,9 @@ const inset = computed(() => text.value.inset || [10, 10, 10, 10])
   flex-direction: column;
   line-height: 1.5;
   word-break: break-word;
+  // Kẹp chữ ở mép shape, y đúng luật canvas (canvas: overflow hidden khi
+  // không sửa); thumbnail không bao giờ sửa nên luôn kẹp.
+  overflow: hidden;
   @include absolute-0();
 
   &.top {
