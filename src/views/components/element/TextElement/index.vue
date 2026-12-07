@@ -55,7 +55,7 @@
           :editable="!elementInfo.lock"
           :value="elementInfo.content"
           @update="({ value, ignore }) => updateContent(value, ignore)"
-          @focus="editing = true"
+          @focus="handleFocus"
           @blur="() => { editing = false; runAutofit() }"
           @mousedown="$event => handleSelectElement($event, false)"
         />
@@ -118,6 +118,11 @@ const handleDragHandlerDblClick = (e: MouseEvent) => {
 
 // true khi user đang gõ trong hộp chữ (để không kẹp tràn lúc đang sửa)
 const editing = ref(false)
+
+// Chữ thuần lúc bắt đầu sửa trong phiên này — để blur-autofit chỉ chạy
+// khi user gõ thêm chữ thật; chỉ đổi cỡ/font/màu hay kéo co đều thì chữ
+// thuần không đổi nên không co lại cỡ chữ user đã chọn.
+const focusPureText = ref<string | null>(null)
 
 const shadow = computed(() => props.elementInfo.shadow)
 const { shadowStyle } = useElementShadow(shadow)
@@ -247,9 +252,27 @@ const getLiveContent = (): string => {
   return props.elementInfo.content
 }
 
+// Chữ thuần (bỏ hết thẻ) để so sánh nội dung có đổi chữ thật hay không;
+// chuẩn hoá khoảng trắng để serialize HTML khác nhau không tính là đổi.
+const getPureText = (content: string): string => content.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+
+const handleFocus = () => {
+  editing.value = true
+  focusPureText.value = getPureText(getLiveContent())
+}
+
 const runAutofit = (fromLoad = false): boolean => {
   if (!props.elementInfo.fixedHeight || props.elementInfo.vertical || props.elementInfo.lock) return false
   if (!elementRef.value) return false
+  // Đường blur: chỉ co khi user gõ thêm chữ thật trong phiên sửa này.
+  // Chỉ đổi cỡ/font/màu hay kéo co đều (chữ thuần không đổi) thì bỏ qua,
+  // và ghi nhớ luôn nội dung hiện tại là đã vừa ý để lần nạp slide sau
+  // cũng không co lại cỡ chữ user đã chọn (lệnh panel focus lại editor
+  // sau khi áp dụng nên lần blur sau đó sẽ ghi nhớ cỡ mới).
+  if (!fromLoad && focusPureText.value !== null && getPureText(getLiveContent()) === focusPureText.value) {
+    markAutofittedOnLoad(props.elementInfo.id, props.elementInfo.content)
+    return false
+  }
   if (!shouldAutofitOnLoad(props.elementInfo.id, props.elementInfo.content)) return false
 
   const result = autofitTextContent(getLiveContent(), elementRef.value)

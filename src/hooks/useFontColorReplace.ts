@@ -4,6 +4,7 @@ import { EditorState } from 'prosemirror-state'
 import { useSlidesStore } from '@/store'
 import type { PPTElement, Slide, SlideTheme, TableCell } from '@/types/slides'
 import message from '@/utils/message'
+import { markAutofittedOnLoad } from '@/utils/textAutofit'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useSlideTheme from '@/hooks/useSlideTheme'
 import { parseTableText, serializeTableText, tableSchema, updateTableCellTextAttrs } from '@/utils/prosemirror/table'
@@ -573,9 +574,13 @@ export default () => {
     const targetSlides = allSlides ? newSlides : newSlides.slice(slideIndex.value, slideIndex.value + 1)
 
     let changed = 0
+    const changedElements: PPTElement[] = []
     for (const slide of targetSlides) {
       for (const el of slide.elements) {
-        if (applyFontSizeToElement(el, oldSize, newSize)) changed++
+        if (applyFontSizeToElement(el, oldSize, newSize)) {
+          changed++
+          changedElements.push(el)
+        }
       }
     }
 
@@ -585,6 +590,13 @@ export default () => {
     }
 
     slidesStore.setSlides(newSlides)
+    // Ghi nhớ cỡ mới là đã vừa ý để lần nạp slide sau autofit không co lại
+    // (guard băm cả font-size trong HTML nên cỡ mới sẽ bị coi là "nội dung
+    // mới"). Chỉ chữ/shape có autofit; bảng không có autofit nên không cần.
+    for (const el of changedElements) {
+      if (el.type === 'text') markAutofittedOnLoad(el.id, el.content)
+      else if (el.type === 'shape' && el.text) markAutofittedOnLoad(el.id, el.text.content)
+    }
     addHistorySnapshot()
     void flushHistorySnapshots()
     return { changed }

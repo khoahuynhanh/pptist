@@ -106,6 +106,7 @@
             :editable="!elementInfo.lock"
             :value="text.content"
             @update="({ value, ignore }) => updateText(value, ignore)"
+            @focus="handleFocus"
             @blur="() => { runAutofit(); checkEmptyText() }"
             @mousedown="$event => isAdjusting ? handleMouseDown($event) : handleSelectElement($event, false)"
           />
@@ -244,9 +245,31 @@ const getLiveContent = (): string => {
   return text.value.content
 }
 
+// Chữ thuần lúc bắt đầu sửa trong phiên này — để blur-autofit chỉ chạy
+// khi user gõ thêm chữ thật; chỉ đổi cỡ/font/màu hay kéo co đều thì chữ
+// thuần không đổi nên không co lại cỡ chữ user đã chọn.
+const focusPureText = ref<string | null>(null)
+
+// Chữ thuần (bỏ hết thẻ) để so sánh nội dung có đổi chữ thật hay không;
+// chuẩn hoá khoảng trắng để serialize HTML khác nhau không tính là đổi.
+const getPureText = (content: string): string => content.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+
+const handleFocus = () => {
+  focusPureText.value = getPureText(getLiveContent())
+}
+
 const runAutofit = (fromLoad = false): boolean => {
   if (props.elementInfo.lock) return false
   if (!shapeTextRef.value) return false
+  // Đường blur: chỉ co khi user gõ thêm chữ thật trong phiên sửa này.
+  // Chỉ đổi cỡ/font/màu hay kéo co đều (chữ thuần không đổi) thì bỏ qua,
+  // và ghi nhớ luôn nội dung hiện tại là đã vừa ý để lần nạp slide sau
+  // cũng không co lại cỡ chữ user đã chọn (lệnh panel focus lại editor
+  // sau khi áp dụng nên lần blur sau đó sẽ ghi nhớ cỡ mới).
+  if (!fromLoad && focusPureText.value !== null && getPureText(getLiveContent()) === focusPureText.value) {
+    markAutofittedOnLoad(props.elementInfo.id, text.value.content)
+    return false
+  }
   if (!shouldAutofitOnLoad(props.elementInfo.id, text.value.content)) return false
 
   const result = autofitTextContent(getLiveContent(), shapeTextRef.value)
