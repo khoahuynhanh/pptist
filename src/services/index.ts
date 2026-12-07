@@ -211,6 +211,55 @@ export const geminiTranslateTexts = async (
   }
 }
 
+// Phân tích ảnh bằng Gemini vision: gửi prompt text + ảnh (base64) rồi trả
+// về text (thường là JSON layout cho tính năng Ảnh → Layout). Model mặc định
+// đã chứng minh đọc được ảnh (multimodal).
+export const geminiAnalyzeImage = async (
+  imageBase64: string,
+  mimeType: string,
+  prompt: string,
+  apiKey: string,
+  opts: { systemInstruction?: string; temperature?: number } = {},
+): Promise<string> => {
+  // Timeout 90s: tránh trường hợp request treo khiến màn hình quay mãi không báo lỗi.
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 90000)
+  let res: Response
+  try {
+    res = await fetch(`${GEMINI_API_BASE}/${GEMINI_DEFAULT_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(opts.systemInstruction ? { systemInstruction: { parts: [{ text: opts.systemInstruction }] } } : {}),
+        contents: [{ parts: [
+          { text: prompt },
+          { inlineData: { mimeType, data: imageBase64 } },
+        ] }],
+        generationConfig: { temperature: opts.temperature ?? 0.2 },
+      }),
+      signal: controller.signal,
+    })
+  }
+  catch (err: any) {
+    if (err?.name === 'AbortError') throw new Error('Gemini phản hồi quá lâu (hơn 90 giây), vui lòng thử lại')
+    throw err
+  }
+  finally {
+    clearTimeout(timer)
+  }
+
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    const msg = data?.error?.message || `Gemini API lỗi HTTP ${res.status}`
+    throw new Error(msg)
+  }
+
+  const parts = data?.candidates?.[0]?.content?.parts || []
+  const text = parts.map((p: any) => p.text || '').join('')
+  if (!text.trim()) throw new Error('Gemini không trả về nội dung, vui lòng thử lại')
+  return text
+}
+
 // Dịch lỗi text của Gemini sang tiếng Việt dễ hiểu.
 export const mapGeminiTextError = (err: any): string => {
   const msg = (err?.message || '').toString()

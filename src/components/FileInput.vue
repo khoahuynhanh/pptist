@@ -7,6 +7,7 @@
       name="upload" 
       ref="inputRef" 
       :accept="accept" 
+      :multiple="multiple"
       @change="$event => handleChange($event)"
       @click.stop
     >
@@ -18,8 +19,10 @@ import { useTemplateRef } from 'vue'
 
 withDefaults(defineProps<{
   accept?: string
+  multiple?: boolean
 }>(), {
   accept: 'image/*',
+  multiple: false,
 })
 
 const emit = defineEmits<{

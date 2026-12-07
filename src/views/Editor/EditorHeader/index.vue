@@ -46,6 +46,11 @@
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="translateDeck('vi-ja')"><i-icon-park-outline:translate class="icon" /> Việt → Nhật</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="translateDeck('ja-vi')"><i-icon-park-outline:translate class="icon" /> Nhật → Việt</PopoverMenuItem>
+          <PopoverMenuItem class="popover-menu-item">
+            <FileInput accept="image/*" :multiple="true" @change="files => imageToLayoutFiles(files)">
+              <i-icon-park-outline:picture class="icon" /> Ảnh → Layout
+            </FileInput>
+          </PopoverMenuItem>
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="resetSlides(); mainMenuVisible = false"><i-icon-park-outline:refresh class="icon" /> Đặt lại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="openMasterEdit(); mainMenuVisible = false"><i-icon-park-outline:copy class="icon" /> Slide Master</PopoverMenuItem>
@@ -90,6 +95,21 @@
         @update:visible="(visible) => { if (!visible) onKeyDialogClosed() }"
       >
         <TranslateDialog @saved="onKeySaved" @cancel="onKeyDialogClosed" />
+      </Modal>
+
+      <Modal
+        :visible="showImageKeyDialog"
+        :width="560"
+        closeButton
+        @update:visible="(visible) => { if (!visible) onImageKeyDialogClosed() }"
+      >
+        <TranslateDialog
+          title="Ảnh → Layout"
+          subtitle="Cần key Gemini để đọc hình và dựng layout (dùng chung key với AIPPT). Nhập key một lần, các lần sau không hỏi lại."
+          saveLabel="Lưu key & tiếp tục"
+          @saved="onImageKeySaved"
+          @cancel="onImageKeyDialogClosed"
+        />
       </Modal>
 
       <div class="title">
@@ -142,6 +162,7 @@
 
     <FullscreenSpin :loading="exporting" tip="Đang nhập..." />
     <FullscreenSpin :loading="translating" :tip="progressText" />
+    <FullscreenSpin :loading="building" :tip="imageToLayoutProgressText" />
   </div>
 </template>
 
@@ -164,6 +185,7 @@ import useImport from '@/hooks/useImport'
 import useSlideHandler from '@/hooks/useSlideHandler'
 import useConvertImagesToGray from '@/hooks/useConvertImagesToGray'
 import useTranslate, { type TranslateDirection } from '@/hooks/useTranslate'
+import useImageToLayout from '@/hooks/useImageToLayout'
 import type { DialogForExportTypes } from '@/types/export'
 
 import HotkeyDoc from './HotkeyDoc.vue'
@@ -196,12 +218,27 @@ const {
   onKeySaved,
   onKeyDialogClosed,
 } = useTranslate()
+const {
+  building,
+  progressText: imageToLayoutProgressText,
+  showKeyDialog: showImageKeyDialog,
+  requestImageToLayout,
+  onKeySaved: onImageKeySaved,
+  onKeyDialogClosed: onImageKeyDialogClosed,
+} = useImageToLayout()
 
 // Dịch cả bài một click: có key thì dịch ngay, chưa có key thì mở hộp
 // thoại nhập key một lần rồi dịch tiếp (xem hooks/useTranslate).
 const translateDeck = (direction: TranslateDirection) => {
   mainMenuVisible.value = false
   requestTranslate(direction)
+}
+
+// Ảnh → Layout: chọn nhiều hình, Gemini đọc rồi dựng slide mới với các
+// phần tử sửa được (xem hooks/useImageToLayout).
+const imageToLayoutFiles = (files: FileList) => {
+  mainMenuVisible.value = false
+  requestImageToLayout(files)
 }
 
 const mainMenuVisible = ref(false)
