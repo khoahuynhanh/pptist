@@ -1,10 +1,23 @@
-// Ảnh → Layout: phân tích ảnh slide bằng Gemini vision rồi dựng lại thành
-// slide với các phần tử SỬA ĐƯỢC (ô chữ, hình khối, ảnh cắt từ gốc) —
-// tuyệt đối KHÔNG dán nguyên hình làm nền.
+// Ảnh → Layout kiểu Canva Magic Layers: phân tích ảnh slide bằng Gemini
+// vision rồi tách thành các layer SỬA ĐƯỢC (ô chữ, hình khối, ảnh cắt từ
+// gốc) — tuyệt đối KHÔNG dán nguyên hình làm nền.
+//
+// Luồng mới (xem hooks/useImageToLayout): hình được CHÈN TRƯỚC vào slide
+// (nằm vừa khung, đúng vị trí), sau đó Gemini phân tích và app THAY THẾ
+// hình đó ngay tại chỗ bằng các layer. Mọi tọa độ 0-1000 của Gemini được
+// map theo rect THẬT của phần tử hình trên slide (left/top/width/height
+// theo tọa độ slide thật) — không dùng viewportSize hay giả định kích
+// thước slide nữa, nên không thể lệch tỉ lệ 1.5x như bản đầu.
+//
+// Chất lượng hình — tối thiểu 72dpi (xem trên PC):
+// - Hình chèn và crop đều lấy từ FILE GỐC đủ độ phân giải, KHÔNG nén/thu
+//   nhỏ. Bản thu nhỏ tối đa 1280px chỉ gửi Gemini để phân tích, không dùng
+//   để hiển thị hay cắt.
+// - effectiveDpi(px hiển thị) = bề rộng px × 96 / bề rộng hiển thị (px
+//   thiết kế); dưới 72dpi thì caller báo mờ cho user, không tự upscale.
 //
 // File này chứa logic thuần (map JSON → element, hình học, font theo ngôn
-// ngữ) + helper ảnh trên canvas (thu nhỏ / cắt vùng). Luồng chạy nằm ở
-// hooks/useImageToLayout.ts.
+// ngữ, kiểm tra dpi) + helper ảnh trên canvas (thu nhỏ / cắt vùng).
 
 import { nanoid } from 'nanoid'
 import { ShapePathFormulasKeys } from '@/types/slides'
@@ -49,13 +62,42 @@ export type LayoutElement = LayoutTextElement | LayoutShapeElement | LayoutPhoto
 
 export interface LayoutAnalysis {
   background?: string
+  // Vùng slide thật trong ảnh (0-1000 theo toàn ảnh); tọa độ mọi phần tử
+  // tính theo vùng này. Ảnh chỉ có slide thì là toàn khung.
+  slideRegion?: RelBox
   elements?: LayoutElement[]
 }
 
 // Tọa độ tương đối Gemini dùng: 0-1000, gốc trên-trái.
 export interface RelBox { x: number; y: number; w: number; h: number }
 
+// Hộp trên slide theo tọa độ thiết kế thật (px thiết kế).
+export interface SlideRect { left: number; top: number; width: number; height: number }
+
 const MAX_ELEMENTS_PER_SLIDE = 60
+const FULL_FRAME: RelBox = { x: 0, y: 0, w: 1000, h: 1000 }
+
+// --- Độ phân giải tối thiểu (xem trên PC) ---
+// Tọa độ thiết kế của PPTist là 96dpi (slide 1280px = 13.333 inch).
+export const MIN_DPI = 72
+export const DESIGN_PX_PER_INCH = 96
+
+// Độ phân giải hiệu dụng của 1 ảnh/crop khi hiển thị: px / inch hiển thị.
+export const effectiveDpi = (pixelWidth: number, displayDesignPx: number): number =>
+  displayDesignPx > 0 ? (pixelWidth * DESIGN_PX_PER_INCH) / displayDesignPx : 0
+
+export interface SharpnessWarning {
+  label: string
+  dpi: number
+  pixelWidth: number
+  displayWidth: number
+}
+
+// Kiểm tra độ nét của hình đã chèn vừa khung slide (dùng file gốc).
+export const checkPictureSharpness = (imgW: number, imgH: number, picRect: SlideRect): { dpi: number; ok: boolean } => {
+  const dpi = Math.min(effectiveDpi(imgW, picRect.width), effectiveDpi(imgH, picRect.height))
+  return { dpi, ok: dpi >= MIN_DPI }
+}
 
 // Font theo ngôn ngữ đích — đúng quy tắc đã chốt cho tính năng dịch:
 // chữ có kana/kanji dùng Meiryo, còn lại (tiếng Việt/latin) dùng Roboto.
@@ -65,9 +107,17 @@ export const fontForText = (text: string): string => JAPANESE_RE.test(text) ? 'M
 const isValidHex = (value: unknown): value is string =>
   typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value.trim())
 
-// Cỡ chữ theo slide rộng 1280px (tỉ lệ theo chiều rộng slide thực tế).
-const fontSizePx = (size: LayoutTextElement['fontSize'], slideWidth: number): number => {
-  if (typeof size === 'number' && Number.isFinite(size)) return Math.max(10, Math.min(120, Math.round(size)))
+// Cỡ chữ (px thiết kế trên slide):
+// - Số: px đo trên ảnh gửi Gemini (bản thu nhỏ) — quy đổi theo bề rộng
+//   slide (số × slideWidth / smallWidth). Bản đầu dùng thẳng số này làm
+//   px slide nên chữ to gấp ~1.35x (ảnh gốc 1728px -> slide 1280px).
+// - S/M/L: cỡ gốc theo slide 1280px (giữ nguyên như bản đầu). Lưu ý cỡ
+//   này chỉ là ước lượng — ô chữ còn được co vừa khung bằng autofit ở hook.
+export const fontSizePx = (size: LayoutTextElement['fontSize'], slideWidth: number, imgWidthForScale: number): number => {
+  if (typeof size === 'number' && Number.isFinite(size)) {
+    const ref = imgWidthForScale > 0 ? imgWidthForScale : 1000
+    return Math.max(10, Math.min(120, Math.round(size * slideWidth / ref)))
+  }
   const base = ({ S: 18, M: 28, L: 44 } as const)[size || 'M'] ?? 28
   return Math.max(10, Math.round(base * slideWidth / 1280))
 }
@@ -84,19 +134,46 @@ const buildTextContent = (text: string, fontSize: number, color: string, font: s
     .join('')
 }
 
-// Map hộp tương đối (0-1000) sang hộp trên slide: vừa ảnh vào slide giữ
-// nguyên tỉ lệ (letterbox, căn giữa) rồi mới map — ảnh 4:3 trên slide 16:9
-// không bị méo, vùng photo cắt ra cũng khớp đúng tỉ lệ.
-export const mapRelBoxToSlide = (box: RelBox, imgW: number, imgH: number, slideW: number, slideH: number) => {
+// Vừa ảnh vào slide giữ nguyên tỉ lệ (letterbox, căn giữa) — đây là rect
+// thật của phần tử hình sau khi chèn (Magic Layers: hình nằm đúng vị trí
+// trước rồi mới tách lớp).
+export const fitPictureRect = (imgW: number, imgH: number, slideW: number, slideH: number): SlideRect => {
   const scale = Math.min(slideW / imgW, slideH / imgH)
-  const offsetX = (slideW - imgW * scale) / 2
-  const offsetY = (slideH - imgH * scale) / 2
+  const width = imgW * scale
+  const height = imgH * scale
   return {
-    left: offsetX + (box.x / 1000) * imgW * scale,
-    top: offsetY + (box.y / 1000) * imgH * scale,
-    width: (box.w / 1000) * imgW * scale,
-    height: (box.h / 1000) * imgH * scale,
+    left: (slideW - width) / 2,
+    top: (slideH - height) / 2,
+    width,
+    height,
   }
+}
+
+// Hộp tuyệt đối (0-1000 theo toàn ảnh) của 1 phần tử (qua vùng slide).
+export const toAbsoluteBox = (box: RelBox, region: RelBox): RelBox => ({
+  x: region.x + (box.x / 1000) * region.w,
+  y: region.y + (box.y / 1000) * region.h,
+  w: (box.w / 1000) * region.w,
+  h: (box.h / 1000) * region.h,
+})
+
+// Map hộp tương đối (0-1000, tính theo vùng slide trong ảnh) sang hộp trên
+// slide, neo theo rect thật của hình đã chèn — không dùng viewportSize hay
+// giả định kích thước slide.
+export const mapRelBoxToPictureRect = (box: RelBox, region: RelBox, picRect: SlideRect): SlideRect => {
+  const abs = toAbsoluteBox(box, region)
+  return {
+    left: picRect.left + (abs.x / 1000) * picRect.width,
+    top: picRect.top + (abs.y / 1000) * picRect.height,
+    width: (abs.w / 1000) * picRect.width,
+    height: (abs.h / 1000) * picRect.height,
+  }
+}
+
+// Giữ lại cho tương thích: map theo ảnh vừa khung slide (vùng slide = toàn ảnh).
+export const mapRelBoxToSlide = (box: RelBox, imgW: number, imgH: number, slideW: number, slideH: number): SlideRect => {
+  const picRect = fitPictureRect(imgW, imgH, slideW, slideH)
+  return mapRelBoxToPictureRect(box, FULL_FRAME, picRect)
 }
 
 const clampBox = (box: RelBox): RelBox | null => {
@@ -108,13 +185,23 @@ const clampBox = (box: RelBox): RelBox | null => {
   return { x, y, w, h }
 }
 
+// Vùng slide trong ảnh: phải đủ lớn (≥10% khung hình) mới tin, còn lại
+// coi như ảnh chỉ có slide (toàn khung).
+const clampRegion = (value: unknown): RelBox | null => {
+  if (!value || typeof value !== 'object') return null
+  const r = value as { x?: unknown; y?: unknown; w?: unknown; h?: unknown }
+  const box = clampBox({ x: Number(r.x), y: Number(r.y), w: Number(r.w), h: Number(r.h) })
+  if (!box || box.w < 100 || box.h < 100) return null
+  return box
+}
+
 const RECT_PATH = 'M 0 0 L 200 0 L 200 200 L 0 200 Z'
 
 // Chuẩn hóa + kiểm tra JSON Gemini trả về: bỏ phần tử lỗi/thiếu, kẹp tọa
 // độ trong khung, giới hạn số phần tử để 1 JSON lỗi không phá cả slide.
 export const sanitizeAnalysis = (raw: unknown): LayoutAnalysis | null => {
   if (!raw || typeof raw !== 'object') return null
-  const input = raw as { background?: unknown; elements?: unknown }
+  const input = raw as { background?: unknown; slideRegion?: unknown; elements?: unknown }
   const elements: LayoutElement[] = []
   if (Array.isArray(input.elements)) {
     for (const item of input.elements) {
@@ -150,32 +237,55 @@ export const sanitizeAnalysis = (raw: unknown): LayoutAnalysis | null => {
   }
   return {
     background: isValidHex(input.background) ? input.background.trim() : undefined,
+    slideRegion: clampRegion(input.slideRegion) ?? FULL_FRAME,
     elements,
   }
 }
 
-// Dựng 1 slide từ kết quả phân tích. cropImage nhận hộp tương đối của vùng
-// photo và trả về dataURL ảnh đã cắt từ ảnh gốc (giữ đúng tỉ lệ, không méo).
+export interface BuildSlideOptions {
+  // Rect thật của phần tử hình đã chèn trên slide (tọa độ thiết kế).
+  picRect: SlideRect
+  slideSize: { width: number; height: number }
+  // Kích thước ảnh GỐC (px) — dùng kiểm tra dpi của từng crop.
+  imgSize: { width: number; height: number }
+  // Bề rộng ảnh gửi Gemini (px) — mốc quy đổi fontSize dạng số.
+  smallWidth: number
+  // Cắt 1 vùng (hộp tuyệt đối 0-1000 theo toàn ảnh) từ ảnh GỐC.
+  cropImage: (box: RelBox) => Promise<string>
+}
+
+export interface BuiltSlide {
+  elements: PPTElement[]
+  background?: Slide['background']
+  // Các crop dưới 72dpi khi hiển thị (hình gốc nhỏ) — caller báo mờ cho user.
+  lowDpiCrops: SharpnessWarning[]
+}
+
+// Dựng các layer từ kết quả phân tích, thay thế hình đã chèn ngay tại chỗ.
+// cropImage nhận hộp tuyệt đối của vùng photo và trả về dataURL ảnh đã cắt
+// từ ảnh gốc (giữ đúng tỉ lệ, không méo).
 // Thứ tự lớp: shape → photo → text (khối nền nằm dưới chữ như slide thật).
+// Ô chữ đặt fixedHeight để chữ thừa bị kẹp trong khung thay vì tràn ra
+// chồng lên phần tử khác (bản đầu không đặt nên chữ to là vỡ cả slide).
 export const buildSlideFromAnalysis = async (
   analysis: LayoutAnalysis,
-  imgSize: { width: number; height: number },
-  slideSize: { width: number; height: number },
-  cropImage: (box: RelBox) => Promise<string>,
-): Promise<Slide> => {
+  opts: BuildSlideOptions,
+): Promise<BuiltSlide> => {
+  const region = analysis.slideRegion ?? FULL_FRAME
   const elements: PPTElement[] = []
+  const lowDpiCrops: SharpnessWarning[] = []
   const sorted = [...(analysis.elements || [])].sort((a, b) => {
     const order = { shape: 0, photo: 1, text: 2 } as const
     return order[a.type] - order[b.type]
   })
 
   for (const el of sorted) {
-    const rect = mapRelBoxToSlide(el, imgSize.width, imgSize.height, slideSize.width, slideSize.height)
+    const rect = mapRelBoxToPictureRect(el, region, opts.picRect)
     if (rect.width < 2 || rect.height < 2) continue
 
     if (el.type === 'text') {
       const font = fontForText(el.text)
-      const size = fontSizePx(el.fontSize, slideSize.width)
+      const size = fontSizePx(el.fontSize, opts.slideSize.width, opts.smallWidth)
       const textEl: PPTTextElement = {
         type: 'text',
         id: nanoid(10),
@@ -188,6 +298,7 @@ export const buildSlideFromAnalysis = async (
         defaultFontName: font,
         defaultColor: el.color || '#333333',
         lineHeight: 1.4,
+        fixedHeight: true,
       }
       elements.push(textEl)
     }
@@ -224,14 +335,27 @@ export const buildSlideFromAnalysis = async (
       elements.push(shapeEl)
     }
     else {
+      const absBox = toAbsoluteBox(el, region)
       let src = ''
       try {
-        src = await cropImage(el)
+        src = await opts.cropImage(absBox)
       }
       catch {
         continue
       }
       if (!src) continue
+      // Độ nét crop khi hiển thị: px gốc của vùng cắt / inch hiển thị.
+      const cropPxW = (absBox.w / 1000) * opts.imgSize.width
+      const cropPxH = (absBox.h / 1000) * opts.imgSize.height
+      const dpi = Math.min(effectiveDpi(cropPxW, rect.width), effectiveDpi(cropPxH, rect.height))
+      if (dpi < MIN_DPI) {
+        lowDpiCrops.push({
+          label: el.label || 'ảnh cắt',
+          dpi,
+          pixelWidth: Math.round(cropPxW),
+          displayWidth: Math.round(rect.width),
+        })
+      }
       const imgEl: PPTImageElement = {
         type: 'image',
         id: nanoid(10),
@@ -247,26 +371,28 @@ export const buildSlideFromAnalysis = async (
     }
   }
 
-  const slide: Slide = {
-    id: nanoid(10),
-    elements,
-  }
+  const built: BuiltSlide = { elements, lowDpiCrops }
   if (analysis.background && analysis.background.toLowerCase() !== '#ffffff') {
-    slide.background = { type: 'solid', color: analysis.background }
+    built.background = { type: 'solid', color: analysis.background }
   }
-  return slide
+  return built
 }
 
 // --- Helper ảnh trên canvas ---
 
 export interface LoadedImage {
-  // Ảnh gốc (dataURL) để cắt vùng photo.
+  // Ảnh GỐC (dataURL, đủ độ phân giải) — dùng chèn vào slide và cắt vùng
+  // photo. KHÔNG thu nhỏ file upload: chèn hay cắt đều giữ nguyên gốc để
+  // không tụt dưới 72dpi.
   dataUrl: string
   width: number
   height: number
-  // Ảnh thu nhỏ gửi Gemini (base64 JPEG, tối đa 1280px).
+  // Ảnh thu nhỏ gửi Gemini (base64 JPEG, tối đa 1280px) — CHỈ để phân
+  // tích, không dùng hiển thị hay cắt.
   smallBase64: string
   smallMimeType: string
+  smallWidth: number
+  smallHeight: number
 }
 
 const loadImageElement = (src: string): Promise<HTMLImageElement> => new Promise((resolve, reject) => {
@@ -283,8 +409,8 @@ const readFileAsDataURL = (file: File): Promise<string> => new Promise((resolve,
   reader.readAsDataURL(file)
 })
 
-// Đọc file ảnh: giữ bản gốc để cắt + bản thu nhỏ (tối đa 1280px, JPEG 0.85)
-// để gửi Gemini cho nhẹ và nhanh.
+// Đọc file ảnh: giữ bản gốc để chèn + cắt, thêm bản thu nhỏ (tối đa
+// 1280px, JPEG 0.85) CHỈ để gửi Gemini phân tích cho nhẹ và nhanh.
 export const prepareImageFile = async (file: File, maxDim = 1280): Promise<LoadedImage> => {
   const dataUrl = await readFileAsDataURL(file)
   const img = await loadImageElement(dataUrl)
@@ -306,10 +432,14 @@ export const prepareImageFile = async (file: File, maxDim = 1280): Promise<Loade
     height: img.naturalHeight,
     smallBase64,
     smallMimeType: 'image/jpeg',
+    smallWidth: w,
+    smallHeight: h,
   }
 }
 
-// Cắt đúng 1 vùng (tọa độ tương đối 0-1000) từ ảnh gốc, trả về dataURL JPEG.
+// Cắt đúng 1 vùng (tọa độ tuyệt đối 0-1000 theo toàn ảnh) từ ẢNH GỐC đủ độ
+// phân giải, trả về dataURL JPEG. KHÔNG dùng bản thu nhỏ gửi Gemini để
+// cắt — cắt từ bản nhỏ là tự làm mờ ảnh đầu ra.
 // Vùng cắt giữ nguyên tỉ lệ gốc nên ảnh đặt lên slide không bị méo.
 export const cropImageRegion = async (loaded: LoadedImage, box: RelBox): Promise<string> => {
   const img = await loadImageElement(loaded.dataUrl)
