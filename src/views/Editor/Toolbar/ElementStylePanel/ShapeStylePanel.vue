@@ -148,6 +148,14 @@
 
     <ElementFlip />
 
+    <div class="row">
+      <CheckboxButton
+        style="flex: 1;"
+        :checked="isEditingShapePoints"
+        @click="toggleEditShapePoints()"
+      >Sửa điểm</CheckboxButton>
+    </div>
+
     <Divider />
 
     <template v-if="handleShapeElement.text?.content">
@@ -311,7 +319,7 @@ import FileInput from '@/components/FileInput.vue'
 
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
-const { handleElement, handleElementId, shapeFormatPainter } = storeToRefs(mainStore)
+const { handleElement, handleElementId, shapeFormatPainter, editingShapePointsElementId } = storeToRefs(mainStore)
 
 const handleShapeElement = handleElement as Ref<PPTShapeElement>
 
@@ -386,6 +394,14 @@ watch(handleElementId, () => {
 
 const { addHistorySnapshot } = useHistorySnapshot()
 const { toggleShapeFormatPainter } = useShapeFormatPainter()
+
+// Chế độ "Sửa điểm": hiện node neo trên đường viền shape để kéo đổi hình dạng
+// (Esc / bấm sang phần tử khác / bấm lại nút này để thoát)
+const isEditingShapePoints = computed(() => editingShapePointsElementId.value === handleElementId.value)
+const toggleEditShapePoints = () => {
+  if (handleShapeElement.value.lock) return
+  mainStore.setEditingShapePointsElementId(isEditingShapePoints.value ? '' : handleElementId.value)
+}
 
 const updateElement = (props: Partial<PPTShapeElement>) => {
   slidesStore.updateElement({ id: handleElementId.value, props })

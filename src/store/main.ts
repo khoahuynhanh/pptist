@@ -28,6 +28,7 @@ export interface MainState {
   toolbarState: ToolbarStates
   clipingImageElementId: string
   adjustingPatternElementId: string
+  editingShapePointsElementId: string
   isScaling: boolean
   isEditingMaster: boolean
   richTextAttrs: TextAttrs
@@ -73,6 +74,7 @@ export const useMainStore = defineStore('main', {
     toolbarState: ToolbarStates.SLIDE_DESIGN, // 右侧工具栏状态
     clipingImageElementId: '', // 当前正在裁剪的图片ID  
     adjustingPatternElementId: '', // 当前正在调整填充图片的形状ID
+    editingShapePointsElementId: '', // ID shape đang ở chế độ Sửa điểm (kéo node neo), rỗng là tắt
     richTextAttrs: defaultRichTextAttrs, // 富文本状态
     tableTextAttrs: defaultTableTextAttrs, // 表格文字状态
     selectedTableCells: [], // 选中的表格单元格
@@ -193,6 +195,10 @@ export const useMainStore = defineStore('main', {
   
     setAdjustingPatternElementId(elId: string) {
       this.adjustingPatternElementId = elId
+    },
+  
+    setEditingShapePointsElementId(elId: string) {
+      this.editingShapePointsElementId = elId
     },
   
     setRichtextAttrs(attrs: TextAttrs) {

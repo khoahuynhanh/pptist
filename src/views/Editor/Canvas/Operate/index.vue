@@ -18,6 +18,7 @@
       :scaleElement="scaleElement"
       :dragLineElement="dragLineElement"
       :moveShapeKeypoint="moveShapeKeypoint"
+      :editShapePoint="editShapePoint"
     ></component>
   </div>
 </template>
@@ -54,6 +55,7 @@ const props = defineProps<{
   scaleElement: (e: MouseEvent, element: Exclude<PPTElement, PPTLineElement>, command: OperateResizeHandlers) => void
   dragLineElement: (e: MouseEvent, element: PPTLineElement, command: OperateLineHandlers) => void
   moveShapeKeypoint: (e: MouseEvent, element: PPTShapeElement, index: number) => void
+  editShapePoint: (e: MouseEvent, element: PPTShapeElement, nodeIndex: number) => void
 }>()
 
 const { canvasScale } = storeToRefs(useMainStore())

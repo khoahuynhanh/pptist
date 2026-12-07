@@ -7,7 +7,7 @@
       :type="line.type" 
       :style="line.style"
     />
-    <template v-if="handlerVisible">
+    <template v-if="handlerVisible && !isEditingPoints">
       <ResizeHandler
         class="operate-resize-handler" 
         v-for="point in resizeHandlers"
@@ -30,6 +30,26 @@
         @mousedown.stop="$event => moveShapeKeypoint($event, elementInfo, index)"
       ></div>
     </template>
+    <template v-else-if="handlerVisible && isEditingPoints">
+      <svg class="operate-point-lines" :width="scaleWidth" :height="scaleHeight">
+        <line
+          v-for="(line, index) in pointLines"
+          :key="index"
+          :x1="line.x1"
+          :y1="line.y1"
+          :x2="line.x2"
+          :y2="line.y2"
+        />
+      </svg>
+      <div
+        class="operate-point-node"
+        :class="node.kind === 'control' ? 'control' : 'vertex'"
+        v-for="(node, index) in pathNodes"
+        :key="index"
+        :style="{ left: toScreenX(node.x) + 'px', top: toScreenY(node.y) + 'px' }"
+        @mousedown.stop="$event => editShapePoint($event, elementInfo, index)"
+      ><i></i></div>
+    </template>
   </div>
 </template>
 
@@ -46,6 +66,7 @@ import { useMainStore } from '@/store'
 import type { PPTShapeElement } from '@/types/slides'
 import type { OperateResizeHandlers } from '@/types/edit'
 import { SHAPE_PATH_FORMULAS } from '@/configs/shapes'
+import { getPathNodes, normalizePathToEditCommands, type EditCommand, type ShapePathNode } from '@/utils/svgPathParser'
 import useCommonOperate from '../hooks/useCommonOperate'
 
 import RotateHandler from './RotateHandler.vue'
@@ -58,9 +79,10 @@ const props = defineProps<{
   rotateElement: (e: MouseEvent, element: PPTShapeElement) => void
   scaleElement: (e: MouseEvent, element: PPTShapeElement, command: OperateResizeHandlers) => void
   moveShapeKeypoint: (e: MouseEvent, element: PPTShapeElement, index: number) => void
+  editShapePoint: (e: MouseEvent, element: PPTShapeElement, nodeIndex: number) => void
 }>()
 
-const { canvasScale } = storeToRefs(useMainStore())
+const { canvasScale, editingShapePointsElementId } = storeToRefs(useMainStore())
 
 const scaleWidth = computed(() => props.elementInfo.width * canvasScale.value)
 const scaleHeight = computed(() => props.elementInfo.height * canvasScale.value)
@@ -92,6 +114,71 @@ const keypoints = computed(() => {
     }
   })
 })
+
+// --- Chế độ "Sửa điểm": node neo trên đường viền shape ---
+// Chỉ shape đang bật chế độ mới hiện node (1 shape tại 1 thời điểm); trong
+// chế độ này ẩn 8 tay cầm resize + tay xoay + node vàng keypoint.
+const isEditingPoints = computed(() => editingShapePointsElementId.value === props.elementInfo.id)
+
+// Tỉ lệ render: path sống trong hệ viewBox, hình vẽ ra scale theo width/viewBox
+const renderScaleX = computed(() => props.elementInfo.width / (props.elementInfo.viewBox[0] || 1))
+const renderScaleY = computed(() => props.elementInfo.height / (props.elementInfo.viewBox[1] || 1))
+
+// Vị trí node trên màn hình: tọa độ viewBox → px shape → px canvas; flip thì
+// đối xứng qua tâm (hình vẽ ra đã lật bằng rotateX/rotateY, lớp operate thì không)
+const toScreenX = (x: number) => {
+  const sx = x * renderScaleX.value * canvasScale.value
+  return props.elementInfo.flipH ? scaleWidth.value - sx : sx
+}
+const toScreenY = (y: number) => {
+  const sy = y * renderScaleY.value * canvasScale.value
+  return props.elementInfo.flipV ? scaleHeight.value - sy : sy
+}
+
+const pathNodes = computed<ShapePathNode[]>(() => {
+  if (!isEditingPoints.value) return []
+  return getPathNodes(props.elementInfo.path)
+})
+
+// Đường nối điểm điều khiển với đỉnh neo của nó (kiểu PowerPoint)
+const pointLines = computed(() => {
+  if (!isEditingPoints.value) return []
+  let commands: EditCommand[] = []
+  try {
+    commands = normalizePathToEditCommands(props.elementInfo.path)
+  }
+  catch {
+    return []
+  }
+  const lines: { x1: number, y1: number, x2: number, y2: number }[] = []
+  let prevX = 0
+  let prevY = 0
+  let startX = 0
+  let startY = 0
+  commands.forEach(cmd => {
+    if (cmd.type === 'M') {
+      prevX = cmd.x
+      prevY = cmd.y
+      startX = cmd.x
+      startY = cmd.y
+    }
+    else if (cmd.type === 'L') {
+      prevX = cmd.x
+      prevY = cmd.y
+    }
+    else if (cmd.type === 'C') {
+      lines.push({ x1: toScreenX(prevX), y1: toScreenY(prevY), x2: toScreenX(cmd.x1), y2: toScreenY(cmd.y1) })
+      lines.push({ x1: toScreenX(cmd.x2), y1: toScreenY(cmd.y2), x2: toScreenX(cmd.x), y2: toScreenY(cmd.y) })
+      prevX = cmd.x
+      prevY = cmd.y
+    }
+    else if (cmd.type === 'Z') {
+      prevX = startX
+      prevY = startY
+    }
+  })
+  return lines
+})
 </script>
 
 <style lang="scss" scoped>
@@ -105,5 +192,48 @@ const keypoints = computed(() => {
   border: 1px solid $themeColor;
   background-color: #ffe873;
   border-radius: 1px;
+}
+
+.operate-point-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+
+  line {
+    stroke: $themeColor;
+    stroke-width: 1;
+    opacity: 0.6;
+  }
+}
+
+// Node neo: hộp bấm 16px trong suốt, hình vuông 10px hiện bên trong
+.operate-point-node {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 0;
+  top: 0;
+  margin: -8px 0 0 -8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  i {
+    display: block;
+    width: 10px;
+    height: 10px;
+    background-color: #fff;
+    border: 1px solid $themeColor;
+    border-radius: 1px;
+  }
+
+  &.control i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
 }
 </style>

@@ -58,6 +58,7 @@
           :scaleElement="scaleElement"
           :dragLineElement="dragLineElement"
           :moveShapeKeypoint="moveShapeKeypoint"
+          :editShapePoint="editShapePoint"
           v-show="!hiddenElementIdList.includes(element.id)"
         />
         <ElementFloatLayer
@@ -139,6 +140,7 @@ import useSelectAndMoveElement from './hooks/useSelectElement'
 import useDragElement from './hooks/useDragElement'
 import useDragLineElement from './hooks/useDragLineElement'
 import useMoveShapeKeypoint from './hooks/useMoveShapeKeypoint'
+import useEditShapePoints from './hooks/useEditShapePoints'
 import useInsertFromCreateSelection from './hooks/useInsertFromCreateSelection'
 
 import useDeleteElement from '@/hooks/useDeleteElement'
@@ -250,6 +252,7 @@ const { scaleElement, scaleMultiElement } = useScaleElement(elementList, alignme
 const { rotateElement } = useRotateElement(elementList, viewportRef, canvasScale)
 const { rotateGroupElement } = useRotateGroupElement(elementList, viewportRef, canvasScale)
 const { moveShapeKeypoint } = useMoveShapeKeypoint(elementList, canvasScale)
+const { editShapePoint } = useEditShapePoints(elementList, canvasScale)
 
 const { selectAllElements } = useSelectElement()
 const { deleteAllElements } = useDeleteElement()
