@@ -143,6 +143,9 @@
           <div class="arrow-btn"><i-icon-park-outline:down class="arrow" /></div>
         </Popover>
       </div>
+      <div class="menu-item" v-tooltip="'Cài đặt'" @click="settingsDrawerVisible = true">
+        <i-icon-park-outline:setting class="icon" />
+      </div>
       <div class="menu-item" v-tooltip="'AI tạo PPT'" @click="openAIPPTDialog(); mainMenuVisible = false">
         <span class="text ai">AI</span>
       </div>
@@ -158,6 +161,15 @@
     >
       <HotkeyDoc />
       <template v-slot:title>Thao tác nhanh</template>
+    </Drawer>
+
+    <Drawer
+      :width="320"
+      v-model:visible="settingsDrawerVisible"
+      placement="right"
+    >
+      <SettingsPanel />
+      <template v-slot:title>Cài đặt</template>
     </Drawer>
 
     <FullscreenSpin :loading="exporting" tip="Đang nhập..." />
@@ -189,6 +201,7 @@ import useImageToLayout from '@/hooks/useImageToLayout'
 import type { DialogForExportTypes } from '@/types/export'
 
 import HotkeyDoc from './HotkeyDoc.vue'
+import SettingsPanel from '../SettingsPanel.vue'
 import MarkdownImportDialog from '../MarkdownImportDialog.vue'
 import CloudDecksDialog from '../CloudDecksDialog.vue'
 import TranslateDialog from '../TranslateDialog.vue'
@@ -253,6 +266,7 @@ const imageToLayoutFiles = (files: FileList) => {
 
 const mainMenuVisible = ref(false)
 const hotkeyDrawerVisible = ref(false)
+const settingsDrawerVisible = ref(false)
 const markdownImportDialogVisible = ref(false)
 const designQADialogVisible = ref(false)
 const cloudDecksDialogVisible = ref(false)

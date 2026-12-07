@@ -4,6 +4,7 @@ import { useSnapshotStore } from './snapshot'
 import { useDecksStore } from './decks'
 import { useKeyboardStore } from './keyboard'
 import { useScreenStore } from './screen'
+import { useAIPPTSettingsStore } from './aippt'
 
 export {
   useMainStore,
@@ -12,4 +13,5 @@ export {
   useDecksStore,
   useKeyboardStore,
   useScreenStore,
+  useAIPPTSettingsStore,
 }
