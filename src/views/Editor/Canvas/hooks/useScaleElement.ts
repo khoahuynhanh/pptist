@@ -175,9 +175,12 @@ export interface MultiScaleResult {
  *   giữ Shift/Ctrl thì co tự do từng trục. (Ngược quy ước multi-scale cũ:
  *   góc tự do, Shift khóa tỉ lệ. Quy ước resize ĐƠN lẻ không đổi.)
  * - Tay cạnh: chỉ co 1 trục.
- * - Tỉ lệ được kẹp: không âm, và không nhỏ hơn MIN_SIZE của bất kỳ phần tử nào
- *   trong vùng chọn (minWidthScale/minHeightScale). Cạnh mới tính lại từ tỉ lệ
- *   đã kẹp, neo ở cạnh đối diện, nên khung bao luôn khớp đúng tỉ lệ.
+ * - Tỉ lệ chỉ kẹp không âm (minWidthScale/minHeightScale luôn truyền 0):
+ *   KHÔNG còn sàn chung MIN_SIZE — sàn chung chặn cả vùng chọn (dòng body
+ *   cao 50px cho sàn 0,8, kéo vào 50% cũng chỉ co được 20%). Giới hạn cỡ
+ *   tối thiểu giờ kẹp từng phần tử trong scaleMultiElementItem. Cạnh mới
+ *   tính lại từ tỉ lệ đã kẹp, neo ở cạnh đối diện, nên khung bao luôn khớp
+ *   đúng tỉ lệ.
  */
 export const computeMultiScale = (
   range: MultiSelectRange,
@@ -212,7 +215,8 @@ export const computeMultiScale = (
   // Co đều: X làm chủ, Y suy ra cùng tỉ lệ
   if (uniform) heightScale = widthScale
 
-  // Kẹp tỉ lệ: không âm + không nhỏ hơn MIN_SIZE của bất kỳ phần tử nào
+  // Kẹp tỉ lệ: chỉ không âm (minWidthScale/minHeightScale = 0 — sàn MIN_SIZE
+  // chung đã bỏ, xem scaleMultiElementItem). Giữ tham số để không đổi chữ ký.
   if (uniform) {
     const s = Math.max(widthScale, minWidthScale, minHeightScale, 0)
     widthScale = s
@@ -239,7 +243,7 @@ export const computeMultiScale = (
  * - Phần tử xoay: giữ nguyên rotate, khung co theo công thức chung (co đều thì
  *   bbox xoay chính xác, co không đều chỉ gần đúng).
  */
-const scaleMultiElementItem = (
+export const scaleMultiElementItem = (
   origin: PPTElement,
   current: PPTElement,
   sx: number,
@@ -252,12 +256,24 @@ const scaleMultiElementItem = (
   const newTop = currentMinY + (origin.top - minY) * sy
   const newWidth = origin.width * sx
   const newHeight = getScalableSize(origin).height * sy
-  // Chỉ kéo góc co đều mới co cỡ chữ (giống PowerPoint); kéo cạnh 1 trục chỉ reflow
-  const fontScale = uniform ? sx : 0
+  // Kẹp cỡ tối thiểu TỪNG PHẦN TỬ (thay cho sàn chung ở computeMultiScale):
+  // chỉ phần tử đang >= MIN_SIZE mới bị kẹp — phần tử vốn đã nhỏ hơn
+  // (footer ~16px, số trang ~15px) cứ co theo tỉ lệ, không bao giờ bị
+  // phóng to lên MIN_SIZE. Vị trí vẫn dùng tỉ lệ chung nên bố cục không vỡ.
+  const minSize = MIN_SIZE[origin.type] || 20
+  const { width: originWidth, height: originHeight } = getScalableSize(origin)
+  const clampedWidth = originWidth >= minSize ? Math.max(newWidth, minSize) : newWidth
+  const clampedHeight = originHeight >= minSize ? Math.max(newHeight, minSize) : newHeight
+  // Tỉ lệ hiệu dụng của riêng phần tử này (cho điểm đường thẳng + cỡ chữ)
+  const effSx = originWidth > 0 ? clampedWidth / originWidth : sx
+  const effSy = originHeight > 0 ? clampedHeight / originHeight : sy
+  // Chỉ kéo góc co đều mới co cỡ chữ (giống PowerPoint); kéo cạnh 1 trục chỉ reflow.
+  // Cỡ chữ co theo tỉ lệ hiệu dụng của chính phần tử đó.
+  const fontScale = uniform ? effSx : 0
 
   // --- Hộp chữ ---
   if (origin.type === 'text') {
-    const next: PPTTextElement = { ...current as PPTTextElement, left: newLeft, top: newTop, width: newWidth, height: newHeight }
+    const next: PPTTextElement = { ...current as PPTTextElement, left: newLeft, top: newTop, width: clampedWidth, height: clampedHeight }
     if (fontScale) {
       next.content = scaleContentFontSize(origin.content, fontScale, true)
       Object.assign(next, scaleTextMetrics(origin, fontScale))
@@ -267,7 +283,7 @@ const scaleMultiElementItem = (
 
   // --- Hình khối (kể cả chữ trong shape + pathFormula + patternKeepSize) ---
   if (origin.type === 'shape') {
-    const next: PPTShapeElement = { ...current as PPTShapeElement, left: newLeft, top: newTop, width: newWidth, height: newHeight }
+    const next: PPTShapeElement = { ...current as PPTShapeElement, left: newLeft, top: newTop, width: clampedWidth, height: clampedHeight }
     if (origin.text && fontScale) {
       next.text = {
         ...origin.text,
@@ -278,9 +294,9 @@ const scaleMultiElementItem = (
     if (origin.pathFormula) {
       const pathFormula = SHAPE_PATH_FORMULAS[origin.pathFormula]
       let path = ''
-      if ('editable' in pathFormula) path = pathFormula.formula(newWidth, newHeight, origin.keypoints!)
-      else path = pathFormula.formula(newWidth, newHeight)
-      next.viewBox = [newWidth, newHeight]
+      if ('editable' in pathFormula) path = pathFormula.formula(clampedWidth, clampedHeight, origin.keypoints!)
+      else path = pathFormula.formula(clampedWidth, clampedHeight)
+      next.viewBox = [clampedWidth, clampedHeight]
       next.path = path
     }
     if (origin.pattern && origin.patternKeepSize) {
@@ -296,7 +312,7 @@ const scaleMultiElementItem = (
           height: origin.height,
           rotate: origin.rotate ?? 0,
         },
-        { left: newLeft, top: newTop, width: newWidth, height: newHeight },
+        { left: newLeft, top: newTop, width: clampedWidth, height: clampedHeight },
       ))
     }
     return next
@@ -305,15 +321,15 @@ const scaleMultiElementItem = (
   // --- Bảng: colWidths là tỉ lệ phần trăm nên KHÔNG co (tự theo chiều rộng bảng);
   // co rowHeights + cellMinHeight + cỡ chữ trong ô (chỉ khi co đều)
   if (origin.type === 'table') {
-    const next: PPTTableElement = { ...current as PPTTableElement, left: newLeft, top: newTop, width: newWidth, height: newHeight }
+    const next: PPTTableElement = { ...current as PPTTableElement, left: newLeft, top: newTop, width: clampedWidth, height: clampedHeight }
     if (origin.rowHeights?.length) {
       next.rowHeights = origin.data.map((_, rowIndex) => {
         const rowHeight = origin.rowHeights![rowIndex] || origin.cellMinHeight
-        return Math.max(origin.cellMinHeight, rowHeight * sy)
+        return Math.max(origin.cellMinHeight, rowHeight * effSy)
       })
     }
     else {
-      const cellMinHeight = origin.cellMinHeight + (newHeight - origin.height) / origin.data.length
+      const cellMinHeight = origin.cellMinHeight + (clampedHeight - origin.height) / origin.data.length
       next.cellMinHeight = Math.max(36, cellMinHeight)
     }
     if (fontScale) {
@@ -329,9 +345,10 @@ const scaleMultiElementItem = (
   }
 
   // --- Đường thẳng: không có height/rotate; start/end là offset tương đối ---
+  // Điểm co theo tỉ lệ hiệu dụng của riêng đường thẳng (đã kẹp MIN_SIZE).
   if (origin.type === 'line') {
-    const scalePoint = (p: [number, number]): [number, number] => [p[0] * sx, p[1] * sy]
-    const next: PPTLineElement = { ...current as PPTLineElement, left: newLeft, top: newTop, width: newWidth }
+    const scalePoint = (p: [number, number]): [number, number] => [p[0] * effSx, p[1] * effSy]
+    const next: PPTLineElement = { ...current as PPTLineElement, left: newLeft, top: newTop, width: clampedWidth }
     next.start = scalePoint(origin.start)
     next.end = scalePoint(origin.end)
     if (origin.broken) next.broken = scalePoint(origin.broken)
@@ -344,7 +361,7 @@ const scaleMultiElementItem = (
   // --- Ảnh / biểu đồ / video / audio / latex: chỉ co khung hình học ---
   // (line đã xử lý ở trên nên nhánh này chỉ còn các loại có height)
   const rest = current as Exclude<PPTElement, PPTLineElement>
-  return { ...rest, left: newLeft, top: newTop, width: newWidth, height: newHeight }
+  return { ...rest, left: newLeft, top: newTop, width: clampedWidth, height: clampedHeight }
 }
 
 export default (
@@ -847,20 +864,10 @@ export default (
     // selectAll/框选 đã loại locked khỏi vùng chọn)
     const isScalable = (el: PPTElement) => activeElementIdList.value.includes(el.id) && !el.lock
 
-    // Tỉ lệ co tối thiểu để không phần tử nào nhỏ hơn MIN_SIZE của loại nó.
-    // CHỈ phần tử đang ở mức >= MIN_SIZE mới góp sàn: phần tử vốn đã nhỏ
-    // hơn MIN_SIZE (chữ footer ~16px, số trang ~15px trong vùng Ctrl+A)
-    // mà cũng góp sàn minSize/size (> 1) thì một cú click chưa kịp kéo
-    // (dx = dy = 0) đã bị kẹp phóng to cả vùng chọn lên ~2,67 lần.
-    let minWidthScale = 0
-    let minHeightScale = 0
-    for (const el of originElementList) {
-      if (!isScalable(el)) continue
-      const minSize = MIN_SIZE[el.type] || 20
-      const { width, height } = getScalableSize(el)
-      if (width > 0 && width >= minSize) minWidthScale = Math.max(minWidthScale, minSize / width)
-      if (height > 0 && height >= minSize) minHeightScale = Math.max(minHeightScale, minSize / height)
-    }
+    // KHÔNG còn sàn chung MIN_SIZE ở đây: sàn chung chặn cả vùng chọn khi
+    // co nhỏ (dòng body cao 50px cho sàn 0,8 → kéo vào 50% chỉ co được
+    // 20%). Tỉ lệ đi theo chuột tự do (kẹp >= 0 trong computeMultiScale);
+    // giới hạn cỡ tối thiểu kẹp từng phần tử trong scaleMultiElementItem.
 
     const uniform = isCornerResizeHandler(command) && !ctrlOrShiftKeyActive.value
 
@@ -870,7 +877,7 @@ export default (
       const dx = (e.pageX - startPageX) / canvasScale.value
       const dy = (e.pageY - startPageY) / canvasScale.value
 
-      const { widthScale, heightScale, currentMinX, currentMinY } = computeMultiScale(range, command, dx, dy, uniform, minWidthScale, minHeightScale)
+      const { widthScale, heightScale, currentMinX, currentMinY } = computeMultiScale(range, command, dx, dy, uniform, 0, 0)
 
       // Mọi giá trị tính TỪ ORIGIN (không cộng dồn); mousemove chỉ ghi ref cục bộ,
       // mouseup mới commit vào store + 1 snapshot (1 lần Ctrl+Z cho cả lần kéo)
