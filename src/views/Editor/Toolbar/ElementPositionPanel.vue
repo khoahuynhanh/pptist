@@ -248,7 +248,7 @@ const updateTop = (value: number) => {
 
 // 设置元素宽度、高度、旋转角度
 // 对形状设置宽高时，需要检查是否需要更新形状路径
-const updateShapePathData = (width: number, height: number, keypoints?: number[]): { viewBox: [number, number], path: string } | null => {
+const updateShapePathData = (width: number, height: number, keypoints?: number[]): { viewBox: [number, number]; path: string } | null => {
   if (handleElement.value && handleElement.value.type === 'shape' && 'pathFormula' in handleElement.value && handleElement.value.pathFormula) {
     const pathFormula = SHAPE_PATH_FORMULAS[handleElement.value.pathFormula]
 

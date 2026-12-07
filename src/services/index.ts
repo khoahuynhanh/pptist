@@ -1,4 +1,5 @@
 import axios from './axios'
+import { jsonrepair } from 'jsonrepair'
 import { translateKeywordViToEn } from '@/utils/viEnKeywords'
 
 // export const SERVER_URL = 'http://localhost:5000'
@@ -172,6 +173,52 @@ const textToStreamResponse = (text: string): Response => {
     },
   })
   return new Response(stream)
+}
+
+// Dịch hàng loạt đoạn text slide qua Gemini, trả về đúng JSON map key -> bản dịch.
+// texts: {"0": "đoạn gốc", ...} — key giữ nguyên, value là bản dịch.
+export const geminiTranslateTexts = async (
+  texts: Record<string, string>,
+  fromLang: string,
+  toLang: string,
+  apiKey: string,
+): Promise<Record<string, string>> => {
+  const keys = Object.keys(texts)
+  if (!keys.length) return {}
+
+  const systemInstruction = `Bạn là dịch giả chuyên nghiệp dịch nội dung slide thuyết trình.
+# Hợp đồng output
+- Chỉ trả về MỘT JSON object duy nhất, đúng các key đã cho, không thêm key, không bớt key, không thêm text ngoài JSON, không bọc code block.
+- Mỗi value là bản dịch của đoạn text tương ứng, giữ đúng 1 đoạn (không tách thêm đoạn mới, không gộp 2 đoạn).
+# Ràng buộc cứng
+- Dịch tự nhiên, ngắn gọn, phù hợp văn phong slide thuyết trình.
+- Giữ nguyên tên riêng, tên thương hiệu/công ty (VD SORIMACHI, Genki, FirstPenguin), số, ngày tháng, URL, địa chỉ email.
+- Không bịa thêm nội dung, không giải thích, không thêm chú thích.`
+
+  const prompt = `Dịch các đoạn text sau từ ${fromLang} sang ${toLang}. Chỉ trả về JSON object với đúng các key đã cho, không thêm text ngoài JSON, không bọc code block:\n${JSON.stringify(texts)}`
+
+  const raw = await geminiGenerateText(prompt, apiKey, GEMINI_DEFAULT_MODEL, { systemInstruction, temperature: 0.3 })
+  const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim()
+  try {
+    const parsed = JSON.parse(cleaned)
+    if (parsed && typeof parsed === 'object') return parsed as Record<string, string>
+    throw new Error('Gemini trả về JSON không đúng định dạng')
+  }
+  catch {
+    const parsed = JSON.parse(jsonrepair(cleaned))
+    if (parsed && typeof parsed === 'object') return parsed as Record<string, string>
+    throw new Error('Gemini trả về JSON không đúng định dạng, vui lòng thử lại')
+  }
+}
+
+// Dịch lỗi text của Gemini sang tiếng Việt dễ hiểu.
+export const mapGeminiTextError = (err: any): string => {
+  const msg = (err?.message || '').toString()
+  if (/API key not valid|API_KEY_INVALID|401|403/i.test(msg)) return 'Key Gemini không đúng hoặc hết quyền — kiểm tra lại key'
+  if (/quota|429|RESOURCE_EXHAUSTED/i.test(msg)) return 'Đã hết lượt dùng miễn phí (quota) — thử lại sau'
+  if (/404|not found|NOT_FOUND/i.test(msg)) return 'Mô hình dịch không khả dụng với key này'
+  if (/quá lâu|timeout|AbortError/i.test(msg)) return 'Gemini phản hồi quá lâu, vui lòng thử lại'
+  return msg || 'Gọi Gemini thất bại, vui lòng thử lại'
 }
 
 const requireApiKey = (): string => {

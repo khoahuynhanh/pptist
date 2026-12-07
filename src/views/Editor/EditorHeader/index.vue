@@ -44,6 +44,9 @@
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; cloudDecksDialogVisible = true"><i-icon-park-outline:folder-open class="icon" /> Mở từ Drive</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" v-if="driveConnected" @click="disconnectDrive(); mainMenuVisible = false"><i-icon-park-outline:logout class="icon" /> Ngắt kết nối Google Drive</PopoverMenuItem>
           <Divider :margin="10" />
+          <PopoverMenuItem class="popover-menu-item" @click="translateDeck('vi-ja')"><i-icon-park-outline:translate class="icon" /> Việt → Nhật</PopoverMenuItem>
+          <PopoverMenuItem class="popover-menu-item" @click="translateDeck('ja-vi')"><i-icon-park-outline:translate class="icon" /> Nhật → Việt</PopoverMenuItem>
+          <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="resetSlides(); mainMenuVisible = false"><i-icon-park-outline:refresh class="icon" /> Đặt lại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="openMasterEdit(); mainMenuVisible = false"><i-icon-park-outline:copy class="icon" /> Slide Master</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; decksStore.createBlankDeck()"><i-icon-park-outline:plus class="icon" /> Bài mới</PopoverMenuItem>
@@ -78,6 +81,15 @@
         @update:visible="(visible) => cloudDecksDialogVisible = visible"
       >
         <CloudDecksDialog @close="cloudDecksDialogVisible = false" />
+      </Modal>
+
+      <Modal
+        :visible="showKeyDialog"
+        :width="560"
+        closeButton
+        @update:visible="(visible) => { if (!visible) onKeyDialogClosed() }"
+      >
+        <TranslateDialog @saved="onKeySaved" @cancel="onKeyDialogClosed" />
       </Modal>
 
       <div class="title">
@@ -129,6 +141,7 @@
     </Drawer>
 
     <FullscreenSpin :loading="exporting" tip="Đang nhập..." />
+    <FullscreenSpin :loading="translating" :tip="progressText" />
   </div>
 </template>
 
@@ -150,11 +163,13 @@ import useScreening from '@/hooks/useScreening'
 import useImport from '@/hooks/useImport'
 import useSlideHandler from '@/hooks/useSlideHandler'
 import useConvertImagesToGray from '@/hooks/useConvertImagesToGray'
+import useTranslate, { type TranslateDirection } from '@/hooks/useTranslate'
 import type { DialogForExportTypes } from '@/types/export'
 
 import HotkeyDoc from './HotkeyDoc.vue'
 import MarkdownImportDialog from '../MarkdownImportDialog.vue'
 import CloudDecksDialog from '../CloudDecksDialog.vue'
+import TranslateDialog from '../TranslateDialog.vue'
 import DesignQADialog from '@/components/DesignQADialog.vue'
 import FileInput from '@/components/FileInput.vue'
 import FullscreenSpin from '@/components/FullscreenSpin.vue'
@@ -173,6 +188,21 @@ const { enterScreening, enterScreeningFromStart } = useScreening()
 const { importPPTXFile, exporting } = useImport()
 const { resetSlides } = useSlideHandler()
 const { convertImagesToGray } = useConvertImagesToGray()
+const {
+  translating,
+  progressText,
+  showKeyDialog,
+  requestTranslate,
+  onKeySaved,
+  onKeyDialogClosed,
+} = useTranslate()
+
+// Dịch cả bài một click: có key thì dịch ngay, chưa có key thì mở hộp
+// thoại nhập key một lần rồi dịch tiếp (xem hooks/useTranslate).
+const translateDeck = (direction: TranslateDirection) => {
+  mainMenuVisible.value = false
+  requestTranslate(direction)
+}
 
 const mainMenuVisible = ref(false)
 const hotkeyDrawerVisible = ref(false)

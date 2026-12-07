@@ -76,7 +76,7 @@ export const getMaxFontSize = (content: string): number => {
 //   giữ lại được khi parse, tức span/ol/ul) được bọc thêm một span mang cỡ
 //   chữ hiệu dụng đã co, để cỡ chữ không bị mất khi ProseMirror parse lại
 //   nội dung (thẻ p không giữ font-size khi parse).
-export const scaleContentFontSize = (content: string, scale: number, allowGrow = false): string => {
+export const scaleContentFontSize = (content: string, scale: number, allowGrow = false, defaultFontSize: number = AUTOFIT_DEFAULT_FONT_SIZE): string => {
   if (scale === 1) return content
   if (scale > 1 && !allowGrow) return content
 
@@ -115,7 +115,7 @@ export const scaleContentFontSize = (content: string, scale: number, allowGrow =
     }
   }
 
-  walk(root, AUTOFIT_DEFAULT_FONT_SIZE, false)
+  walk(root, defaultFontSize, false)
   return root.innerHTML
 }
 
