@@ -64,7 +64,7 @@ const DEFAULT_THEME: SlideTheme = {
     style: 'solid',
   },
 }
-const DEFAULT_VIEWPORT_SIZE = 1000
+const DEFAULT_VIEWPORT_SIZE = 1280
 const DEFAULT_VIEWPORT_RATIO = 0.5625
 const UNTITLED_TITLE = 'Bản trình bày chưa đặt tên'
 

@@ -148,7 +148,7 @@ export const useSlidesStore = defineStore('slides', {
       }, // 主题样式
       slides: [], // 幻灯片页面数据
       slideIndex: 0, // 当前页面索引
-      viewportSize: 1000, // 可视区域宽度基数
+      viewportSize: 1280, // 可视区域宽度基数
       viewportRatio: 0.5625, // 可视区域比例，默认16:9
       masters: [{ id: firstMasterId, name: 'Master 1', elements: [], layouts: [{ id: firstLayoutId, name: 'Bố cục 1', elements: [] }] }], // Danh sách Slide Master (cha-con)
       defaultLayoutId: firstLayoutId, // Layout mặc định áp cho slide mới / slide chưa chọn layout

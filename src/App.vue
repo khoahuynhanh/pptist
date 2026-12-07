@@ -119,9 +119,9 @@ const draftToRecord = (draft: AutosaveDraft): DeckRecord => {
     masters,
     defaultLayoutId,
     // Draft cũ (trước khi lưu kích thước) không có 2 trường này thì dùng
-    // mặc định 1000/0,5625; draft mới giữ đúng kích thước thật của bài
-    // (sửa gốc vụ mở app lại thì khung 1280 bị reset về 1000).
-    viewportSize: draft.viewportSize ?? 1000,
+    // mặc định 1280/0,5625 (chuẩn 16:9 PowerPoint); draft mới giữ đúng kích
+    // thước thật của bài.
+    viewportSize: draft.viewportSize ?? 1280,
     viewportRatio: draft.viewportRatio ?? 0.5625,
     slideIndex: 0,
     editingMasterId: firstMaster?.id || '',
