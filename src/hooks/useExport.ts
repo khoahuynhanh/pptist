@@ -2,6 +2,7 @@ import { createVNode, render, computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { saveAs } from 'file-saver'
 import pptxgen from 'pptxgenjs'
+import JSZip from 'jszip'
 import tinycolor from 'tinycolor2'
 import { toPng, toJpeg } from 'html-to-image'
 import { useSlidesStore } from '@/store'
@@ -54,6 +55,37 @@ export default () => {
       })
       pptx.layout = layoutName
     }
+  }
+
+  // PptxGenJS ghi cứng vào ppt/viewProps.xml của mọi file xuất ra: zoom mở file
+  // 136% + origin lệch trái, khiến PowerPoint mở file ở 136%, canh trái, cắt
+  // phải. PptxGenJS không có API đổi zoom nên sửa lại thành 100% + origin 0/0
+  // sau khi tạo file, trước khi lưu. Nếu không tìm thấy đúng mẫu (PptxGenJS đổi
+  // template) thì giữ nguyên file — bước này không bao giờ được làm hỏng lần xuất.
+  const fixViewPropsZoom100 = async (arrayBuffer: ArrayBuffer): Promise<Blob> => {
+    const mimeType = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    try {
+      const zip = await JSZip.loadAsync(arrayBuffer)
+      const entry = zip.file('ppt/viewProps.xml')
+      if (!entry) return new Blob([arrayBuffer], { type: mimeType })
+      const xml = await entry.async('string')
+      const fixedXml = xml
+        .replace('<a:sx n="136" d="100"/>', '<a:sx n="100" d="100"/>')
+        .replace('<a:sy n="136" d="100"/>', '<a:sy n="100" d="100"/>')
+        .replace('<p:origin x="216" y="312"/>', '<p:origin x="0" y="0"/>')
+      if (fixedXml === xml) return new Blob([arrayBuffer], { type: mimeType })
+      zip.file('ppt/viewProps.xml', fixedXml)
+      return await zip.generateAsync({ type: 'blob', mimeType, compression: 'DEFLATE' })
+    } catch {
+      return new Blob([arrayBuffer], { type: mimeType })
+    }
+  }
+
+  // Ghi file PPTX ra máy (tạo bằng PptxGenJS rồi sửa zoom mở file về 100%).
+  const writePPTXFile = async (pptx: pptxgen, fileName: string): Promise<void> => {
+    const arrayBuffer = await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer
+    const blob = await fixViewPropsZoom100(arrayBuffer)
+    saveAs(blob, fileName)
   }
 
   // 导出图片
@@ -117,7 +149,7 @@ export default () => {
             h: viewportSize.value * viewportRatio.value / ratioPx2Inch.value,
           })
         }
-        pptx.writeFile({ fileName: `${title.value}.pptx` }).then(() => {
+        writePPTXFile(pptx, `${title.value}.pptx`).then(() => {
           exporting.value = false
           resolveDone(true)
         }).catch(() => {
@@ -1109,7 +1141,7 @@ export default () => {
 
     return new Promise<boolean>(resolve => {
       setTimeout(() => {
-        pptx.writeFile({ fileName: `${title.value}.pptx` }).then(() => {
+        writePPTXFile(pptx, `${title.value}.pptx`).then(() => {
           exporting.value = false
           resolve(true)
         }).catch(() => {
