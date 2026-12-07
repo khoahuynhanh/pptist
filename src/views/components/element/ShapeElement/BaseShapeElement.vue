@@ -89,7 +89,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, ref, watch, useTemplateRef } from 'vue'
 import { storeToRefs } from 'pinia'
 import type { PPTShapeElement, ShapeText } from '@/types/slides'
 import { useSlidesStore } from '@/store'
