@@ -324,6 +324,45 @@
       <Button style="flex: 1;" type="primary" :disabled="!canReplaceColor" @click="applyColorReplaceAll()"><i-icon-park-outline:check /> Đổi đồng loạt</Button>
     </div>
 
+    <Divider />
+
+    <div class="title">Đổi cỡ chữ</div>
+    <div class="desc">Đổi mọi đoạn chữ đang dùng một cỡ chữ sang cỡ mới.</div>
+
+    <div class="row">
+      <div style="width: 40%;">Cỡ chữ cũ:</div>
+      <NumberInput
+        :value="oldFontSize"
+        :min="0"
+        :max="500"
+        :step="0.5"
+        style="width: 60%;"
+        @update:value="value => oldFontSize = value"
+      />
+    </div>
+
+    <div class="row">
+      <div style="width: 40%;">Cỡ chữ mới:</div>
+      <NumberInput
+        :value="newFontSize"
+        :min="0"
+        :max="500"
+        :step="0.5"
+        style="width: 60%;"
+        @update:value="value => newFontSize = value"
+      />
+    </div>
+
+    <div class="row">
+      <Checkbox :value="applyFontSizeAllSlides" @update:value="value => applyFontSizeAllSlides = value">Áp dụng cho tất cả các slide</Checkbox>
+    </div>
+
+    <div class="info" v-if="oldFontSize > 0">{{ replaceFontSizePreviewText }}</div>
+
+    <div class="row">
+      <Button style="flex: 1;" type="primary" :disabled="!canReplaceFontSize" @click="applyFontSizeReplaceAll()"><i-icon-park-outline:check /> Đổi cỡ chữ</Button>
+    </div>
+
     <div class="row">
       <Button style="flex: 1;" @click="themeStylesExtractVisible = true"><i-icon-park-outline:platte /> Trích chủ đề từ slide</Button>
     </div>
@@ -439,6 +478,7 @@ import Select from '@/components/Select.vue'
 import Popover from '@/components/Popover.vue'
 import SelectCustom from '@/components/SelectCustom.vue'
 import NumberInput from '@/components/NumberInput.vue'
+import Checkbox from '@/components/Checkbox.vue'
 import Modal from '@/components/Modal.vue'
 import GradientBar from '@/components/GradientBar.vue'
 
@@ -472,7 +512,7 @@ const {
   applyThemeToAllSlides,
   applyFontToAllSlides,
 } = useSlideTheme()
-const { listDeckColors, countColorUsage, applyColorReplace } = useFontColorReplace()
+const { listDeckColors, countColorUsage, applyColorReplace, listDeckFontSizes, countFontSizeUsage, applyFontSizeReplace } = useFontColorReplace()
 
 // Đổi màu đồng loạt: màu cũ mặc định là màu dùng nhiều nhất trong bài;
 // màu mới mặc định #2563EB (trừ khi màu cũ đã là #2563EB thì lấy #E11D48)
@@ -506,12 +546,34 @@ const applyColorReplaceAll = () => {
   message.success(`Đã đổi màu cho ${result.colorChanged} đối tượng`)
 }
 
+// Đổi cỡ chữ: cỡ cũ mặc định là cỡ dùng nhiều nhất trong bài;
+// ô cỡ mới để 0 (chưa nhập) để người dùng gõ vào
+const oldFontSize = ref(0)
+const newFontSize = ref(0)
+const applyFontSizeAllSlides = ref(true)
+
+const replaceFontSizeCount = computed(() => oldFontSize.value > 0 ? countFontSizeUsage(oldFontSize.value, applyFontSizeAllSlides.value) : 0)
+const replaceFontSizePreviewText = computed(() => {
+  if (!(oldFontSize.value > 0)) return ''
+  const scope = applyFontSizeAllSlides.value ? 'trên toàn bài' : 'ở slide hiện tại'
+  if (replaceFontSizeCount.value === 0) return `Không có đoạn chữ nào có cỡ ${oldFontSize.value} ${scope}`
+  return `Cỡ ${oldFontSize.value} đang dùng ở ${replaceFontSizeCount.value} đoạn chữ ${scope}`
+})
+const canReplaceFontSize = computed(() => oldFontSize.value > 0 && newFontSize.value > 0 && oldFontSize.value !== newFontSize.value && replaceFontSizeCount.value > 0)
+
+const applyFontSizeReplaceAll = () => {
+  const result = applyFontSizeReplace(oldFontSize.value, newFontSize.value, applyFontSizeAllSlides.value)
+  if (!result) return
+  message.success(`Đã đổi cỡ chữ cho ${result.changed} đối tượng`)
+}
+
 onMounted(() => {
   const colors = listDeckColors()
   sourceColor.value = colors[0]?.color ?? ''
   if (sourceColor.value && tinycolor(sourceColor.value).setAlpha(1).toHexString() === '#2563EB') {
     newColor.value = '#E11D48'
   }
+  oldFontSize.value = listDeckFontSizes()[0]?.size ?? 0
 })
 
 // Đổi bài / sửa màu xong mà màu cũ không còn trong bài thì chọn lại màu dùng nhiều nhất
