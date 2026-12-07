@@ -8,15 +8,13 @@
   >
     <BorderLine v-for="line in borderLines" :key="line.type" :type="line.type" :style="line.style" />
 
-    <template v-if="!disableResize">
-      <ResizeHandler
-        v-for="point in resizeHandlers"
-        :key="point.direction"
-        :type="point.direction"
-        :style="point.style"
-        @mousedown.stop="scaleMultiElement($event, range, point.direction)"
-      />
-    </template>
+    <ResizeHandler
+      v-for="point in resizeHandlers"
+      :key="point.direction"
+      :type="point.direction"
+      :style="point.style"
+      @mousedown.stop="scaleMultiElement($event, range, point.direction)"
+    />
     <RotateHandler
       v-if="showRotateHandler"
       :style="{ left: width / 2 + 'px' }"
@@ -66,17 +64,6 @@ const setRange = () => {
   range.value = { minX, maxX, minY, maxY }
 }
 watchEffect(setRange)
-
-// 禁用多选状态下缩放：仅未旋转的图片和形状可以在多选状态下缩放
-const disableResize = computed(() => {
-  return localActiveElementList.value.some(item => {
-    if (
-      (item.type === 'image' || item.type === 'shape') && 
-      !item.rotate
-    ) return false
-    return true
-  })
-})
 
 const showRotateHandler = computed(() => {
   return !activeGroupElementId.value && canRotateGroupElements(localActiveElementList.value)

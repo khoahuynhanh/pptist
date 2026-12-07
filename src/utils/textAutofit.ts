@@ -66,6 +66,9 @@ export const getMaxFontSize = (content: string): number => {
 }
 
 // Thu nhỏ mọi font-size trong HTML nội dung theo cùng một tỉ lệ.
+// Mặc định chỉ thu nhỏ (scale >= 1 trả về nguyên vẹn) — dùng cho autofit.
+// allowGrow = true: cho phép cả phóng to (dùng khi co đều vùng chọn nhiều,
+// cỡ chữ phải co theo cả hai chiều); không đổi hành vi mặc định.
 //
 // - Các thẻ đã có font-size inline (span của mark fontsize, ol/ul) được
 //   co trực tiếp giá trị đó.
@@ -73,8 +76,9 @@ export const getMaxFontSize = (content: string): number => {
 //   giữ lại được khi parse, tức span/ol/ul) được bọc thêm một span mang cỡ
 //   chữ hiệu dụng đã co, để cỡ chữ không bị mất khi ProseMirror parse lại
 //   nội dung (thẻ p không giữ font-size khi parse).
-export const scaleContentFontSize = (content: string, scale: number): string => {
-  if (scale >= 1) return content
+export const scaleContentFontSize = (content: string, scale: number, allowGrow = false): string => {
+  if (scale === 1) return content
+  if (scale > 1 && !allowGrow) return content
 
   const doc = new DOMParser().parseFromString(`<div>${content}</div>`, 'text/html')
   const root = doc.body.firstElementChild as HTMLElement | null

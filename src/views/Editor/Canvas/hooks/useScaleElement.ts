@@ -1,12 +1,13 @@
 import type { Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore, useKeyboardStore } from '@/store'
-import type { PPTElement, PPTImageElement, PPTLineElement, PPTShapeElement } from '@/types/slides'
+import type { PPTElement, PPTLineElement, PPTShapeElement, PPTTableElement, PPTTextElement, TextInset } from '@/types/slides'
 import { OperateResizeHandlers, type AlignmentLineProps, type MultiSelectRange } from '@/types/edit'
 import { MIN_SIZE } from '@/configs/element'
 import { SHAPE_PATH_FORMULAS } from '@/configs/shapes'
 import { type AlignLine, uniqAlignLines } from '@/utils/element'
 import { computeKeepSizePatternTransform } from '@/utils/shapePatternKeepSize'
+import { scaleContentFontSize } from '@/utils/textAutofit'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 interface RotateElementData {
@@ -121,6 +122,227 @@ const getResizeHandlerPoint = (direction: OperateResizeHandlers, points: ReturnT
     [OperateResizeHandlers.RIGHT]: points.rightPoint,
   }
   return pointMap[direction]
+}
+
+// --- Helpers thuần cho co vùng chọn nhiều (multi-select) ------------------
+// Tách riêng khỏi handler chuột để test được bằng node; handler chỉ gọi chúng.
+
+// Làm tròn 1 chữ số thập phân, sàn 1px (cùng công thức với textAutofit)
+const round1 = (value: number) => Math.max(1, Math.round(value * 10) / 10)
+
+// Co một giá trị cỡ chữ dạng "16px"/"12pt" theo tỉ lệ, giữ đơn vị gốc
+const scaleFontSizeValue = (value: string, scale: number): string => {
+  const match = /^([\d.]+)\s*(px|pt)?$/i.exec(value.trim())
+  if (!match) return value
+  return `${round1(parseFloat(match[1]) * scale)}${match[2] || 'px'}`
+}
+
+// Co các giá trị px đi kèm của hộp chữ (đoạn cách, khoảng chữ, lề trong) theo tỉ lệ
+const scaleTextMetrics = <T extends { paragraphSpace?: number, wordSpace?: number, inset?: TextInset }>(
+  origin: T, scale: number,
+): Partial<T> => {
+  const scaled: Partial<T> = {}
+  if (origin.paragraphSpace !== undefined) scaled.paragraphSpace = Math.round(origin.paragraphSpace * scale * 10) / 10
+  if (origin.wordSpace !== undefined) scaled.wordSpace = Math.round(origin.wordSpace * scale * 10) / 10
+  if (origin.inset) scaled.inset = origin.inset.map(v => Math.round(v * scale * 10) / 10) as TextInset
+  return scaled
+}
+
+// Kích thước dùng để kẹp MIN_SIZE khi co vùng chọn nhiều.
+// Đường thẳng không có height: dùng bao cao của các điểm điều khiển.
+const getScalableSize = (el: PPTElement): { width: number, height: number } => {
+  if (el.type === 'line') {
+    const ys = [el.start[1], el.end[1], el.broken?.[1], el.broken2?.[1], el.curve?.[1], el.cubic?.[0][1], el.cubic?.[1][1]]
+      .filter((v): v is number => typeof v === 'number')
+    return { width: el.width, height: ys.length ? Math.max(...ys) - Math.min(...ys) : 0 }
+  }
+  return { width: el.width, height: el.height }
+}
+
+export interface MultiScaleResult {
+  widthScale: number
+  heightScale: number
+  currentMinX: number
+  currentMaxX: number
+  currentMinY: number
+  currentMaxY: number
+}
+
+/**
+ * Tính tỉ lệ + cạnh mới của vùng chọn nhiều từ delta chuột (đã chia canvasScale).
+ *
+ * - Tay góc: mặc định CO ĐỀU (X làm chủ, Y suy ra cùng tỉ lệ — giống PowerPoint);
+ *   giữ Shift/Ctrl thì co tự do từng trục. (Ngược quy ước multi-scale cũ:
+ *   góc tự do, Shift khóa tỉ lệ. Quy ước resize ĐƠN lẻ không đổi.)
+ * - Tay cạnh: chỉ co 1 trục.
+ * - Tỉ lệ được kẹp: không âm, và không nhỏ hơn MIN_SIZE của bất kỳ phần tử nào
+ *   trong vùng chọn (minWidthScale/minHeightScale). Cạnh mới tính lại từ tỉ lệ
+ *   đã kẹp, neo ở cạnh đối diện, nên khung bao luôn khớp đúng tỉ lệ.
+ */
+export const computeMultiScale = (
+  range: MultiSelectRange,
+  command: OperateResizeHandlers,
+  dx: number,
+  dy: number,
+  uniform: boolean,
+  minWidthScale: number,
+  minHeightScale: number,
+): MultiScaleResult => {
+  const { minX, maxX, minY, maxY } = range
+  const operateWidth = maxX - minX
+  const operateHeight = maxY - minY
+
+  const moveMinX = command === OperateResizeHandlers.LEFT || command === OperateResizeHandlers.LEFT_TOP || command === OperateResizeHandlers.LEFT_BOTTOM
+  const moveMaxX = command === OperateResizeHandlers.RIGHT || command === OperateResizeHandlers.RIGHT_TOP || command === OperateResizeHandlers.RIGHT_BOTTOM
+  const moveMinY = command === OperateResizeHandlers.TOP || command === OperateResizeHandlers.LEFT_TOP || command === OperateResizeHandlers.RIGHT_TOP
+  const moveMaxY = command === OperateResizeHandlers.BOTTOM || command === OperateResizeHandlers.LEFT_BOTTOM || command === OperateResizeHandlers.RIGHT_BOTTOM
+
+  // Tỉ lệ thô theo hướng kéo (chiều nào không kéo thì giữ 1; vùng chọn suy biến thì giữ 1)
+  let widthScale = 1
+  let heightScale = 1
+  if (operateWidth > 0) {
+    if (moveMinX) widthScale = (maxX - (minX + dx)) / operateWidth
+    else if (moveMaxX) widthScale = ((maxX + dx) - minX) / operateWidth
+  }
+  if (operateHeight > 0) {
+    if (moveMinY) heightScale = (maxY - (minY + dy)) / operateHeight
+    else if (moveMaxY) heightScale = ((maxY + dy) - minY) / operateHeight
+  }
+
+  // Co đều: X làm chủ, Y suy ra cùng tỉ lệ
+  if (uniform) heightScale = widthScale
+
+  // Kẹp tỉ lệ: không âm + không nhỏ hơn MIN_SIZE của bất kỳ phần tử nào
+  if (uniform) {
+    const s = Math.max(widthScale, minWidthScale, minHeightScale, 0)
+    widthScale = s
+    heightScale = s
+  }
+  else {
+    widthScale = Math.max(widthScale, minWidthScale, 0)
+    heightScale = Math.max(heightScale, minHeightScale, 0)
+  }
+
+  // Tính lại cạnh mới từ tỉ lệ đã kẹp (neo ở cạnh đối diện)
+  const currentMinX = moveMinX ? maxX - operateWidth * widthScale : minX
+  const currentMaxX = moveMaxX ? minX + operateWidth * widthScale : maxX
+  const currentMinY = moveMinY ? maxY - operateHeight * heightScale : minY
+  const currentMaxY = moveMaxY ? minY + operateHeight * heightScale : maxY
+
+  return { widthScale, heightScale, currentMinX, currentMaxX, currentMinY, currentMaxY }
+}
+
+/**
+ * Biến đổi 1 phần tử theo tỉ lệ co của vùng chọn nhiều.
+ * Mọi giá trị tính TỪ ORIGIN (snapshot lúc bắt đầu kéo), không cộng dồn.
+ * - uniform = kéo góc co đều: cỡ chữ co theo; kéo cạnh 1 trục: cỡ chữ giữ nguyên (chỉ reflow).
+ * - Phần tử xoay: giữ nguyên rotate, khung co theo công thức chung (co đều thì
+ *   bbox xoay chính xác, co không đều chỉ gần đúng).
+ */
+const scaleMultiElementItem = (
+  origin: PPTElement,
+  current: PPTElement,
+  sx: number,
+  sy: number,
+  uniform: boolean,
+  range: { minX: number, minY: number, currentMinX: number, currentMinY: number },
+): PPTElement => {
+  const { minX, minY, currentMinX, currentMinY } = range
+  const newLeft = currentMinX + (origin.left - minX) * sx
+  const newTop = currentMinY + (origin.top - minY) * sy
+  const newWidth = origin.width * sx
+  const newHeight = origin.height * sy
+  // Chỉ kéo góc co đều mới co cỡ chữ (giống PowerPoint); kéo cạnh 1 trục chỉ reflow
+  const fontScale = uniform ? sx : 0
+
+  // --- Hộp chữ ---
+  if (origin.type === 'text') {
+    const next: PPTTextElement = { ...current as PPTTextElement, left: newLeft, top: newTop, width: newWidth, height: newHeight }
+    if (fontScale) {
+      next.content = scaleContentFontSize(origin.content, fontScale, true)
+      Object.assign(next, scaleTextMetrics(origin, fontScale))
+    }
+    return next
+  }
+
+  // --- Hình khối (kể cả chữ trong shape + pathFormula + patternKeepSize) ---
+  if (origin.type === 'shape') {
+    const next: PPTShapeElement = { ...current as PPTShapeElement, left: newLeft, top: newTop, width: newWidth, height: newHeight }
+    if (origin.text && fontScale) {
+      next.text = {
+        ...origin.text,
+        content: scaleContentFontSize(origin.text.content, fontScale, true),
+        ...scaleTextMetrics(origin.text, fontScale),
+      }
+    }
+    if (origin.pathFormula) {
+      const pathFormula = SHAPE_PATH_FORMULAS[origin.pathFormula]
+      let path = ''
+      if ('editable' in pathFormula) path = pathFormula.formula(newWidth, newHeight, origin.keypoints!)
+      else path = pathFormula.formula(newWidth, newHeight)
+      next.viewBox = [newWidth, newHeight]
+      next.path = path
+    }
+    if (origin.pattern && origin.patternKeepSize) {
+      Object.assign(next, computeKeepSizePatternTransform(
+        {
+          imageAspect: origin.patternImageAspect,
+          patternScale: origin.patternScale ?? 1,
+          patternOffsetX: origin.patternOffsetX ?? 0,
+          patternOffsetY: origin.patternOffsetY ?? 0,
+          left: origin.left,
+          top: origin.top,
+          width: origin.width,
+          height: origin.height,
+          rotate: origin.rotate ?? 0,
+        },
+        { left: newLeft, top: newTop, width: newWidth, height: newHeight },
+      ))
+    }
+    return next
+  }
+
+  // --- Bảng: colWidths là tỉ lệ phần trăm nên KHÔNG co (tự theo chiều rộng bảng);
+  // co rowHeights + cellMinHeight + cỡ chữ trong ô (chỉ khi co đều)
+  if (origin.type === 'table') {
+    const next: PPTTableElement = { ...current as PPTTableElement, left: newLeft, top: newTop, width: newWidth, height: newHeight }
+    if (origin.rowHeights?.length) {
+      next.rowHeights = origin.data.map((_, rowIndex) => {
+        const rowHeight = origin.rowHeights![rowIndex] || origin.cellMinHeight
+        return Math.max(origin.cellMinHeight, rowHeight * sy)
+      })
+    }
+    else {
+      const cellMinHeight = origin.cellMinHeight + (newHeight - origin.height) / origin.data.length
+      next.cellMinHeight = Math.max(36, cellMinHeight)
+    }
+    if (fontScale) {
+      next.data = origin.data.map(row => row.map(cell => ({
+        ...cell,
+        text: scaleContentFontSize(cell.text, fontScale, true),
+        style: cell.style?.fontsize
+          ? { ...cell.style, fontsize: scaleFontSizeValue(cell.style.fontsize, fontScale) }
+          : cell.style,
+      })))
+    }
+    return next
+  }
+
+  // --- Đường thẳng: không có height/rotate; start/end là offset tương đối ---
+  if (origin.type === 'line') {
+    const scalePoint = (p: [number, number]): [number, number] => [p[0] * sx, p[1] * sy]
+    const next: PPTLineElement = { ...current as PPTLineElement, left: newLeft, top: newTop, width: newWidth }
+    next.start = scalePoint(origin.start)
+    next.end = scalePoint(origin.end)
+    if (origin.broken) next.broken = scalePoint(origin.broken)
+    if (origin.broken2) next.broken2 = scalePoint(origin.broken2)
+    if (origin.curve) next.curve = scalePoint(origin.curve)
+    if (origin.cubic) next.cubic = [scalePoint(origin.cubic[0]), scalePoint(origin.cubic[1])]
+    return next
+  }
+
+  // --- Ảnh / biểu đồ / video / audio / latex: chỉ co khung hình học ---
+  return { ...current, left: newLeft, top: newTop, width: newWidth, height: newHeight }
 }
 
 export default (
@@ -590,117 +812,50 @@ export default (
   }
 
   // 多选元素缩放
+  // Góc kéo mặc định CO ĐỀU (X làm chủ, Y suy ra); giữ Shift/Ctrl để co tự do.
+  // (Ngược quy ước multi-scale cũ: góc tự do, Shift khóa tỉ lệ.)
   const scaleMultiElement = (e: MouseEvent, range: MultiSelectRange, command: OperateResizeHandlers) => {
     let isMouseDown = true
-    
-    const { minX, maxX, minY, maxY } = range
-    const operateWidth = maxX - minX
-    const operateHeight = maxY - minY
-    const aspectRatio = operateWidth / operateHeight
+    mainStore.setScalingState(true)
 
+    const { minX, maxX, minY, maxY } = range
     const startPageX = e.pageX
     const startPageY = e.pageY
 
     const originElementList: PPTElement[] = JSON.parse(JSON.stringify(elementList.value))
 
+    // Chỉ biến đổi các phần tử đang chọn (loại locked để phòng thủ —
+    // selectAll/框选 đã loại locked khỏi vùng chọn)
+    const isScalable = (el: PPTElement) => activeElementIdList.value.includes(el.id) && !el.lock
+
+    // Tỉ lệ co tối thiểu để không phần tử nào nhỏ hơn MIN_SIZE của loại nó
+    let minWidthScale = 0
+    let minHeightScale = 0
+    for (const el of originElementList) {
+      if (!isScalable(el)) continue
+      const minSize = MIN_SIZE[el.type] || 20
+      const { width, height } = getScalableSize(el)
+      if (width > 0) minWidthScale = Math.max(minWidthScale, minSize / width)
+      if (height > 0) minHeightScale = Math.max(minHeightScale, minSize / height)
+    }
+
+    const uniform = isCornerResizeHandler(command) && !ctrlOrShiftKeyActive.value
+
     document.onmousemove = e => {
       if (!isMouseDown) return
-      
-      const currentPageX = e.pageX
-      const currentPageY = e.pageY
 
-      const x = (currentPageX - startPageX) / canvasScale.value
-      let y = (currentPageY - startPageY) / canvasScale.value
+      const dx = (e.pageX - startPageX) / canvasScale.value
+      const dy = (e.pageY - startPageY) / canvasScale.value
 
-      // 锁定宽高比例，逻辑同上
-      if (ctrlOrShiftKeyActive.value) {
-        if (command === OperateResizeHandlers.RIGHT_BOTTOM || command === OperateResizeHandlers.LEFT_TOP) y = x / aspectRatio
-        if (command === OperateResizeHandlers.LEFT_BOTTOM || command === OperateResizeHandlers.RIGHT_TOP) y = -x / aspectRatio
-      }
+      const { widthScale, heightScale, currentMinX, currentMinY } = computeMultiScale(range, command, dx, dy, uniform, minWidthScale, minHeightScale)
 
-      // 所有选中元素的整体范围
-      let currentMinX = minX
-      let currentMaxX = maxX
-      let currentMinY = minY
-      let currentMaxY = maxY
-
-      if (command === OperateResizeHandlers.RIGHT_BOTTOM) {
-        currentMaxX = maxX + x
-        currentMaxY = maxY + y
-      }
-      else if (command === OperateResizeHandlers.LEFT_BOTTOM) {
-        currentMinX = minX + x
-        currentMaxY = maxY + y
-      }
-      else if (command === OperateResizeHandlers.LEFT_TOP) {
-        currentMinX = minX + x
-        currentMinY = minY + y
-      }
-      else if (command === OperateResizeHandlers.RIGHT_TOP) {
-        currentMaxX = maxX + x
-        currentMinY = minY + y
-      }
-      else if (command === OperateResizeHandlers.TOP) {
-        currentMinY = minY + y
-      }
-      else if (command === OperateResizeHandlers.BOTTOM) {
-        currentMaxY = maxY + y
-      }
-      else if (command === OperateResizeHandlers.LEFT) {
-        currentMinX = minX + x
-      }
-      else if (command === OperateResizeHandlers.RIGHT) {
-        currentMaxX = maxX + x
-      }
-
-      // 所有选中元素的整体宽高
-      const currentOppositeWidth = currentMaxX - currentMinX
-      const currentOppositeHeight = currentMaxY - currentMinY
-
-      // 当前正在操作元素宽高占所有选中元素的整体宽高的比例
-      let widthScale = currentOppositeWidth / operateWidth
-      let heightScale = currentOppositeHeight / operateHeight
-
-      if (widthScale <= 0) widthScale = 0
-      if (heightScale <= 0) heightScale = 0
-      
-      // 根据前面计算的比例，计算并修改所有选中元素的位置大小
+      // Mọi giá trị tính TỪ ORIGIN (không cộng dồn); mousemove chỉ ghi ref cục bộ,
+      // mouseup mới commit vào store + 1 snapshot (1 lần Ctrl+Z cho cả lần kéo)
       elementList.value = elementList.value.map(el => {
-        if ((el.type === 'image' || el.type === 'shape') && activeElementIdList.value.includes(el.id)) {
-          const originElement = originElementList.find(originEl => originEl.id === el.id) as PPTImageElement | PPTShapeElement
-          const newWidth = originElement.width * widthScale
-          const newHeight = originElement.height * heightScale
-          const newLeft = currentMinX + (originElement.left - minX) * widthScale
-          const newTop = currentMinY + (originElement.top - minY) * heightScale
-          // Shape bật patternKeepSize: bù pattern từ ORIGIN (không cộng dồn),
-          // hình giữ nguyên cỡ + vị trí trên canvas như khi resize đơn.
-          let keepSizeProps = {}
-          if (originElement.type === 'shape' && originElement.pattern && originElement.patternKeepSize) {
-            keepSizeProps = computeKeepSizePatternTransform(
-              {
-                imageAspect: originElement.patternImageAspect,
-                patternScale: originElement.patternScale ?? 1,
-                patternOffsetX: originElement.patternOffsetX ?? 0,
-                patternOffsetY: originElement.patternOffsetY ?? 0,
-                left: originElement.left,
-                top: originElement.top,
-                width: originElement.width,
-                height: originElement.height,
-                rotate: originElement.rotate ?? 0,
-              },
-              { left: newLeft, top: newTop, width: newWidth, height: newHeight },
-            )
-          }
-          return {
-            ...el,
-            width: newWidth,
-            height: newHeight,
-            left: newLeft,
-            top: newTop,
-            ...keepSizeProps,
-          }
-        }
-        return el
+        if (!isScalable(el)) return el
+        const origin = originElementList.find(originEl => originEl.id === el.id)
+        if (!origin) return el
+        return scaleMultiElementItem(origin, el, widthScale, heightScale, uniform, { minX, minY, currentMinX, currentMinY })
       })
     }
 
@@ -708,6 +863,7 @@ export default (
       isMouseDown = false
       document.onmousemove = null
       document.onmouseup = null
+      mainStore.setScalingState(false)
 
       if (startPageX === e.pageX && startPageY === e.pageY) return
 
