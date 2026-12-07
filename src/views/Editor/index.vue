@@ -11,7 +11,8 @@
           <Button size="small" @click="insertMasterField('page')">＋ Số trang</Button>
           <Button size="small" @click="insertMasterField('date')">＋ Ngày tháng</Button>
           <span class="master-banner-spacer"></span>
-          <Button size="small" type="primary" @click="closeMasterEdit">Đóng Master</Button>
+          <Button size="small" type="primary" @click="saveMasterToLibrary">Save</Button>
+          <Button size="small" @click="closeMasterEdit">Đóng Master</Button>
         </div>
         <Canvas class="center-body" :style="{ height: `calc(100% - ${remarkHeight + 40 + (isEditingMaster ? 40 : 0)}px)` }" />
         <Remark
@@ -64,6 +65,8 @@ import { storeToRefs } from 'pinia'
 import { nanoid } from 'nanoid'
 import { useMainStore, useSlidesStore } from '@/store'
 import { MASTER_DATE_TOKEN, MASTER_PAGE_TOKEN } from '@/utils/master'
+import { syncMasterToLibrary } from '@/utils/globalMasters'
+import message from '@/utils/message'
 import type { PPTTextElement } from '@/types/slides'
 import useGlobalHotkey from '@/hooks/useGlobalHotkey'
 import usePasteEvent from '@/hooks/usePasteEvent'
@@ -114,6 +117,21 @@ const closeAIPPTDialog = () => mainStore.setAIPPTDialogState(false)
 const closeMasterEdit = () => {
   mainStore.setActiveElementIdList([])
   mainStore.setMasterEditState(false)
+}
+
+// Lưu master đang sửa vào "Thư viện chung": chỉ khi bấm Save thì master
+// mới xuất hiện/cập nhật trong thư viện; đóng mà chưa Save thì không ghi
+// gì. Đang sửa layout con thì lưu master cha của nó (kèm toàn bộ layout
+// con); đang sửa master cha thì lưu chính nó. Ghi theo id nên bấm 2 lần
+// liên tiếp không sinh trùng (nội dung giống hệt thì bỏ qua).
+const saveMasterToLibrary = async () => {
+  const master = editingLayout.value
+    ? slidesStore.masters.find(m => (m.layouts || []).some(l => l.id === editingLayout.value!.id))
+    : editingMaster.value
+  if (!master) return
+  const saved = await syncMasterToLibrary(master, slidesStore.title)
+  if (saved) message.success('Đã lưu vào Thư viện chung')
+  else message.success('Không có gì mới để lưu')
 }
 
 // Banner chế độ sửa master: ghi rõ đang sửa master cha hay layout con

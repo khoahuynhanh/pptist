@@ -44,7 +44,7 @@ import {
   type AutosaveDraft,
 } from '@/utils/autosave'
 import { migrateLegacyMaster, remapSlidesToLayouts } from '@/utils/master'
-import { loadGlobalMasters, syncMastersToLibrary } from '@/utils/globalMasters'
+import { loadGlobalMasters } from '@/utils/globalMasters'
 import { preloadNotoSansJP } from '@/utils/font'
 import { isPC } from '@/utils/common'
 import message from '@/utils/message'
@@ -251,13 +251,8 @@ onMounted(async () => {
 
     if (records.length) {
       decksStore.restoreDecks(records, manifest?.activeDeckId || records[0].id)
-      // Thu thập master của mọi bài đã khôi phục vào Thư viện Master chung
-      // (bài đang mở sync lại qua switchDeck → setMasters; các bài còn lại
-      // sync ở đây để thư viện đủ ngay từ đầu). Draft cũ không đè được bản
-      // thư viện mới hơn nó (mốc lastSavedAt).
-      for (const record of records) {
-        if (record.masters?.length) void syncMastersToLibrary(record.masters, record.title, record.lastSavedAt ?? undefined)
-      }
+      // KHÔNG tự thu thập master vào Thư viện Master chung nữa: thư viện
+      // chỉ ghi khi người dùng bấm nút Save trong chế độ Slide Master.
       // Ghi lại manifest đã lọc (draft trong manifest đã mất thì bỏ khỏi
       // danh sách để lần mở sau không khôi phục tab rỗng).
       saveTabsManifest(records.map(record => record.id), decksStore.activeDeckId)

@@ -75,20 +75,27 @@ const upsertEntryInRef = (entry: LibraryMaster): void => {
 }
 
 // Ghi/cập nhật 1 master vào thư viện (ghi ngay).
+// Chỉ gọi khi người dùng bấm nút Save trong chế độ Slide Master — mọi
+// đường tự thu thập (nạp bài, chuyển tab, hoàn tác, sửa master...) đều
+// KHÔNG ghi vào thư viện nữa, nên đóng mà chưa Save thì không thêm gì.
 // - ifNewerThan: chỉ ghi đè khi bản trong thư viện không mới hơn mốc này
 //   (dùng lúc khởi động: draft cũ không được đè bản thư viện mới hơn nó).
-export const syncMasterToLibrary = async (master: Master, sourceDeck: string, ifNewerThan?: number): Promise<void> => {
-  if (!master || !master.id) return
+// Trả về true nếu đã ghi thật, false nếu bỏ qua (nội dung giống hệt / lỗi)
+// để nút Save phân biệt "Đã lưu" với "Không có gì mới để lưu".
+export const syncMasterToLibrary = async (master: Master, sourceDeck: string, ifNewerThan?: number): Promise<boolean> => {
+  if (!master || !master.id) return false
   try {
     const existing = await autosaveDb.globalMasters.get(master.id)
-    if (existing && typeof ifNewerThan === 'number' && existing.updatedAt > ifNewerThan) return
+    if (existing && typeof ifNewerThan === 'number' && existing.updatedAt > ifNewerThan) return false
     const next = toEntry(master, sourceDeck, Date.now())
-    if (existing && contentKey(existing) === contentKey(next)) return
+    if (existing && contentKey(existing) === contentKey(next)) return false
     await autosaveDb.globalMasters.put(next)
     upsertEntryInRef(next)
+    return true
   }
   catch (err) {
     console.error('[Thư viện Master] Không ghi được vào thư viện chung:', err)
+    return false
   }
 }
 
