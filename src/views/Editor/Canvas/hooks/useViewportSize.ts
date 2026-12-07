@@ -37,38 +37,11 @@ export default (canvasRef: ShallowRef<HTMLElement | null>) => {
     }
   }
 
-  // 更新画布可视区域的位置
-  const setViewportPosition = (newValue: number, oldValue: number) => {
-    if (!canvasRef.value) return
-    const canvasWidth = canvasRef.value.clientWidth
-    const canvasHeight = canvasRef.value.clientHeight
-
-    if (canvasHeight / canvasWidth > viewportRatio.value) {      
-      const newViewportActualWidth = canvasWidth * (newValue / 100)
-      const oldViewportActualWidth = canvasWidth * (oldValue / 100)
-      const newViewportActualHeight = newViewportActualWidth * viewportRatio.value
-      const oldViewportActualHeight = oldViewportActualWidth * viewportRatio.value
-
-      mainStore.setCanvasScale(newViewportActualWidth / viewportSize.value)
-
-      viewportLeft.value = viewportLeft.value - (newViewportActualWidth - oldViewportActualWidth) / 2
-      viewportTop.value = viewportTop.value - (newViewportActualHeight - oldViewportActualHeight) / 2
-    }
-    else {
-      const newViewportActualHeight = canvasHeight * (newValue / 100)
-      const oldViewportActualHeight = canvasHeight * (oldValue / 100)
-      const newViewportActualWidth = newViewportActualHeight / viewportRatio.value
-      const oldViewportActualWidth = oldViewportActualHeight / viewportRatio.value
-
-      mainStore.setCanvasScale(newViewportActualHeight / (viewportSize.value * viewportRatio.value))
-
-      viewportLeft.value = viewportLeft.value - (newViewportActualWidth - oldViewportActualWidth) / 2
-      viewportTop.value = viewportTop.value - (newViewportActualHeight - oldViewportActualHeight) / 2
-    }
-  }
-
-  // 可视区域缩放或比例变化时，重置/更新可视区域的位置
-  watch(canvasPercentage, setViewportPosition)
+  // Zoom đổi tỉ lệ thì tính lại vị trí TUYỆT ĐỐI từ đầu (căn giữa lại) như
+  // initViewportPosition, thay vì chỉnh tăng dần từ vị trí hiện tại: một
+  // khi left/top đã lệch thì chỉnh tăng dần giữ nguyên độ lệch đó mãi,
+  // zoom bao nhiêu lần cũng không về giữa được.
+  watch(canvasPercentage, () => initViewportPosition())
   // Tính lại mỗi khi khung đổi cỡ, cỡ slide đổi, hoặc tỉ lệ đổi — kể cả
   // ngay lúc khởi tạo (immediate): mở app/khôi phục bài xong, cỡ khung và
   // cỡ slide lúc đo đầu có thể chưa phải số cuối (layout chưa ổn định,

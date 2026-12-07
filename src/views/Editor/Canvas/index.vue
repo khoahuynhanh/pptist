@@ -227,9 +227,13 @@ const masterLayerElements = computed(() => {
   return resolveMasterElements(editingParentElements.value, slideIndex.value, slides.value.length)
 })
 
-// Thoát chế độ master thì xóa lựa chọn phần tử đang chọn
+// Vào/ra chế độ master thì căn giữa lại khung làm việc: banner master cao
+// 40 px hiện/khuất làm chiều cao vùng làm việc đổi, mà Canvas không remount
+// nên không có lần đo lại nào — đo lại sau 1 nhịp để banner đã ổn định.
+// Thoát chế độ master thì xóa lựa chọn phần tử đang chọn.
 watch(isEditingMaster, (value) => {
   if (!value) mainStore.setActiveElementIdList([])
+  nextTick(() => mainStore.requestCanvasFit())
 })
 
 const canvasRef = useTemplateRef<HTMLElement>('canvasRef')

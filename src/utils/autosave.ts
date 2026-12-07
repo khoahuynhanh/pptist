@@ -31,6 +31,10 @@ export interface AutosaveDraft {
   defaultLayoutId?: string
   // Dạng phẳng cũ (nhiều master, chưa có layout con).
   defaultMasterId?: string
+  // Kích thước slide lúc lưu — draft cũ (trước khi có 2 trường này) không
+  // có thì phía nạp dùng mặc định 1000/0,5625, không lỗi (xem App.vue).
+  viewportSize?: number
+  viewportRatio?: number
 }
 
 const LEGACY_DRAFT_ID = 'current' as const
@@ -139,11 +143,13 @@ interface PendingData {
   master?: PPTElement[]
   masters?: Master[]
   defaultLayoutId?: string
+  viewportSize?: number
+  viewportRatio?: number
 }
 const pendingByDeck = new Map<string, PendingData>()
 const timersByDeck = new Map<string, ReturnType<typeof setTimeout>>()
 
-const writeDraft = async (deckId: string, slides: Slide[], title: string, updatedAt = Date.now(), master?: PPTElement[], masters?: Master[], defaultLayoutId?: string, theme?: SlideTheme) => {
+const writeDraft = async (deckId: string, slides: Slide[], title: string, updatedAt = Date.now(), master?: PPTElement[], masters?: Master[], defaultLayoutId?: string, theme?: SlideTheme, viewportSize?: number, viewportRatio?: number) => {
   const draft: AutosaveDraft = {
     id: deckId,
     deckId,
@@ -154,6 +160,8 @@ const writeDraft = async (deckId: string, slides: Slide[], title: string, update
     master: master ? JSON.parse(JSON.stringify(master)) : [],
     masters: masters ? JSON.parse(JSON.stringify(masters)) : [],
     defaultLayoutId: defaultLayoutId || '',
+    viewportSize,
+    viewportRatio,
   }
   await autosaveDb.draft.put(draft)
   const activeId = getActiveDeckId()
@@ -164,7 +172,7 @@ const writeDraft = async (deckId: string, slides: Slide[], title: string, update
 // Ghi ngay, không debounce — dùng để ghi lại draft sau khi deleteDiscardedDB()
 // đã dọn DB, và để flush trước khi chuyển/đóng tab. Giữ nguyên updatedAt gốc
 // để giờ hiển thị không bị đổi.
-export const saveDraftNow = async (deckId: string, slides: Slide[], title: string, updatedAt?: number, master?: PPTElement[], masters?: Master[], defaultLayoutId?: string, theme?: SlideTheme) => {
+export const saveDraftNow = async (deckId: string, slides: Slide[], title: string, updatedAt?: number, master?: PPTElement[], masters?: Master[], defaultLayoutId?: string, theme?: SlideTheme, viewportSize?: number, viewportRatio?: number) => {
   const timer = timersByDeck.get(deckId)
   if (timer) {
     clearTimeout(timer)
@@ -172,7 +180,7 @@ export const saveDraftNow = async (deckId: string, slides: Slide[], title: strin
   }
   pendingByDeck.delete(deckId)
   try {
-    await writeDraft(deckId, slides, title, updatedAt, master, masters, defaultLayoutId, theme)
+    await writeDraft(deckId, slides, title, updatedAt, master, masters, defaultLayoutId, theme, viewportSize, viewportRatio)
   }
   catch (err) {
     console.error('[Tự lưu] Không ghi được bản nháp:', err)
@@ -181,8 +189,8 @@ export const saveDraftNow = async (deckId: string, slides: Slide[], title: strin
 
 // Tự lưu có debounce: gom các thay đổi liên tiếp thành một lần ghi. Bài
 // lớn (nhiều ảnh base64) thì debounce dài hơn để không ghi liên tục.
-export const saveDraft = (deckId: string, slides: Slide[], title: string, master?: PPTElement[], masters?: Master[], defaultLayoutId?: string, theme?: SlideTheme) => {
-  pendingByDeck.set(deckId, { slides, title, theme, master, masters, defaultLayoutId })
+export const saveDraft = (deckId: string, slides: Slide[], title: string, master?: PPTElement[], masters?: Master[], defaultLayoutId?: string, theme?: SlideTheme, viewportSize?: number, viewportRatio?: number) => {
+  pendingByDeck.set(deckId, { slides, title, theme, master, masters, defaultLayoutId, viewportSize, viewportRatio })
   const oldTimer = timersByDeck.get(deckId)
   if (oldTimer) clearTimeout(oldTimer)
   const delay = estimateSrcChars(slides) > LARGE_DECK_SRC_CHARS ? SAVE_DEBOUNCE_LARGE_MS : SAVE_DEBOUNCE_MS
@@ -192,7 +200,7 @@ export const saveDraft = (deckId: string, slides: Slide[], title: string, master
     pendingByDeck.delete(deckId)
     if (!data) return
     try {
-      await writeDraft(deckId, data.slides, data.title, undefined, data.master, data.masters, data.defaultLayoutId, data.theme)
+      await writeDraft(deckId, data.slides, data.title, undefined, data.master, data.masters, data.defaultLayoutId, data.theme, data.viewportSize, data.viewportRatio)
     }
     catch (err) {
       console.error('[Tự lưu] Không ghi được bản nháp:', err)
@@ -218,7 +226,7 @@ export async function flushDraft(deckId: string): Promise<void> {
   if (!data) return
   pendingByDeck.delete(deckId)
   try {
-    await writeDraft(deckId, data.slides, data.title, undefined, data.master, data.masters, data.defaultLayoutId, data.theme)
+    await writeDraft(deckId, data.slides, data.title, undefined, data.master, data.masters, data.defaultLayoutId, data.theme, data.viewportSize, data.viewportRatio)
   }
   catch (err) {
     console.error('[Tự lưu] Không ghi được bản nháp:', err)

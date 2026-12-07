@@ -118,8 +118,11 @@ const draftToRecord = (draft: AutosaveDraft): DeckRecord => {
       : JSON.parse(JSON.stringify(slidesStore.theme)),
     masters,
     defaultLayoutId,
-    viewportSize: 1000,
-    viewportRatio: 0.5625,
+    // Draft cũ (trước khi lưu kích thước) không có 2 trường này thì dùng
+    // mặc định 1000/0,5625; draft mới giữ đúng kích thước thật của bài
+    // (sửa gốc vụ mở app lại thì khung 1280 bị reset về 1000).
+    viewportSize: draft.viewportSize ?? 1000,
+    viewportRatio: draft.viewportRatio ?? 0.5625,
     slideIndex: 0,
     editingMasterId: firstMaster?.id || '',
     editingLayoutId: defaultLayoutId || firstMaster?.layouts[0]?.id || '',
@@ -154,7 +157,7 @@ const handleDownloadCloudDeck = async () => {
       // BÀI ĐANG MỞ lúc này (tab mới), không phải bài cũ.
       const activeId = decksStore.activeDeckId
       if (activeId) {
-        await saveDraftNow(activeId, slidesStore.slides, slidesStore.title, undefined, [], slidesStore.masters, slidesStore.defaultLayoutId, slidesStore.theme)
+        await saveDraftNow(activeId, slidesStore.slides, slidesStore.title, undefined, [], slidesStore.masters, slidesStore.defaultLayoutId, slidesStore.theme, slidesStore.viewportSize, slidesStore.viewportRatio)
         noteCloudHash(hashPlaintext(buildSpecificFileJson(slidesStore.slides)))
       }
     }
@@ -283,7 +286,7 @@ onMounted(async () => {
     if (activeDraft) {
       const activeRecord = decksStore.activeDeck
       if (activeRecord) {
-        await saveDraftNow(activeRecord.id, slidesStore.slides, slidesStore.title, activeDraft.updatedAt, [], slidesStore.masters, slidesStore.defaultLayoutId, slidesStore.theme)
+        await saveDraftNow(activeRecord.id, slidesStore.slides, slidesStore.title, activeDraft.updatedAt, [], slidesStore.masters, slidesStore.defaultLayoutId, slidesStore.theme, slidesStore.viewportSize, slidesStore.viewportRatio)
       }
     }
 
@@ -301,7 +304,7 @@ onMounted(async () => {
       // (switchDeck gọi serializeActiveDeck) và lúc ghi autosave (debounce).
       decksStore.syncActiveDeckMeta()
       decksStore.setDeckDirty(activeId, true)
-      saveDraft(activeId, state.slides, state.title, slidesStore.masterElements, state.masters, state.defaultLayoutId, state.theme)
+      saveDraft(activeId, state.slides, state.title, slidesStore.masterElements, state.masters, state.defaultLayoutId, state.theme, slidesStore.viewportSize, slidesStore.viewportRatio)
       scheduleCloudSave()
     })
 

@@ -532,6 +532,10 @@ export const useSlidesStore = defineStore('slides', {
     // Trả về id mới, '' nếu mục thư viện không hợp lệ. KHÔNG đổi layout mặc định.
     applyLibraryMaster(item: LibraryMaster): string {
       if (!item || !item.id || !Array.isArray(item.layouts)) return ''
+      // Quy ước: áp master từ thư viện KHÔNG đổi kích thước slide của bài
+      // (viewportSize/viewportRatio giữ nguyên) — master thư viện đến từ
+      // bài khác có thể có kích thước khác, nhưng trong PowerPoint
+      // master/layout/slide dùng chung một kích thước của bài đang mở.
       const cloned = cloneMasterWithNewIds(item)
       let name = cloned.name
       if (this.masters.some(master => master.name === name)) {
