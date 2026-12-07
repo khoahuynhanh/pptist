@@ -247,7 +247,7 @@ const getLiveContent = (): string => {
 const runAutofit = (fromLoad = false): boolean => {
   if (props.elementInfo.lock) return false
   if (!shapeTextRef.value) return false
-  if (fromLoad && !shouldAutofitOnLoad(props.elementInfo.id, text.value.content)) return false
+  if (!shouldAutofitOnLoad(props.elementInfo.id, text.value.content)) return false
 
   const result = autofitTextContent(getLiveContent(), shapeTextRef.value)
   if (!result.fitted) return false

@@ -250,7 +250,7 @@ const getLiveContent = (): string => {
 const runAutofit = (fromLoad = false): boolean => {
   if (!props.elementInfo.fixedHeight || props.elementInfo.vertical || props.elementInfo.lock) return false
   if (!elementRef.value) return false
-  if (fromLoad && !shouldAutofitOnLoad(props.elementInfo.id, props.elementInfo.content)) return false
+  if (!shouldAutofitOnLoad(props.elementInfo.id, props.elementInfo.content)) return false
 
   const result = autofitTextContent(getLiveContent(), elementRef.value)
   if (!result.fitted) return false
