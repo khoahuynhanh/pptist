@@ -7,7 +7,7 @@ export default (canvasRef: ShallowRef<HTMLElement | null>) => {
   const viewportTop = ref(0)
 
   const mainStore = useMainStore()
-  const { canvasPercentage, canvasDragged } = storeToRefs(mainStore)
+  const { canvasPercentage, canvasDragged, canvasFitSignal } = storeToRefs(mainStore)
   const { viewportRatio, viewportSize } = storeToRefs(useSlidesStore())
 
   // 初始化画布可视区域的位置
@@ -65,6 +65,20 @@ export default (canvasRef: ShallowRef<HTMLElement | null>) => {
   watch(viewportRatio, initViewportPosition)
   watch(viewportSize, initViewportPosition)
 
+  // Lệnh "Vừa màn hình" (Ctrl+0 / nút fit): tính lại tỉ lệ + vị trí từ
+  // đầu, kể cả khi canvasPercentage đã là 90 (watcher của nó không chạy
+  // khi giá trị không đổi nên zoom kẹt ở tỉ lệ cũ, khung lệch, cắt mất).
+  watch(canvasFitSignal, () => initViewportPosition())
+
+  // Mở app / khôi phục bài: lần đo đầu có thể chạy khi layout chưa ổn
+  // định (cột trái/phải chưa kịp dựng, font chưa tải xong) nên tỉ lệ và
+  // vị trí tính ra sai rồi không tự sửa. Đo lại khi layout đã ổn định;
+  // chỉ đo lại khi user chưa kéo khung (không giành lại khung user vừa kéo).
+  const refitAfterMount = () => {
+    if (!canvasDragged.value) initViewportPosition()
+  }
+  let refitTimer: ReturnType<typeof setTimeout> | null = null
+
   // 画布拖拽状态改变（复原）时，重置可视区域的位置
   watch(canvasDragged, () => {
     if (!canvasDragged.value) initViewportPosition()
@@ -83,9 +97,13 @@ export default (canvasRef: ShallowRef<HTMLElement | null>) => {
 
   onMounted(() => {
     if (canvasRef.value) resizeObserver.observe(canvasRef.value)
+    // Đo lại sau khi layout ổn định (xem refitAfterMount ở trên).
+    requestAnimationFrame(refitAfterMount)
+    refitTimer = setTimeout(refitAfterMount, 300)
   })
   onUnmounted(() => {
     if (canvasRef.value) resizeObserver.unobserve(canvasRef.value)
+    if (refitTimer) clearTimeout(refitTimer)
   })
 
   // 拖拽画布

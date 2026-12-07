@@ -16,6 +16,7 @@ export interface MainState {
   canvasPercentage: number
   canvasScale: number
   canvasDragged: boolean
+  canvasFitSignal: number // Tăng mỗi lần yêu cầu vừa màn hình: useViewportSize nghe và tính lại tỉ lệ + vị trí từ đầu (kể cả khi canvasPercentage đã là 90 thì watcher của nó cũng không chạy)
   thumbnailsFocus: boolean
   editorAreaFocus: boolean
   disableHotkeys: boolean
@@ -60,6 +61,7 @@ export const useMainStore = defineStore('main', {
     canvasPercentage: 90, // 画布可视区域百分比
     canvasScale: 1, // 画布缩放比例（基于宽度{{slidesStore.viewportSize}}像素）
     canvasDragged: false, // 画布被拖拽移动
+    canvasFitSignal: 0, // Số lần yêu cầu vừa màn hình (xem requestCanvasFit)
     thumbnailsFocus: false, // 左侧导航缩略图区域聚焦
     editorAreaFocus: false, //  编辑区域聚焦
     disableHotkeys: false, // 禁用快捷键
@@ -140,6 +142,13 @@ export const useMainStore = defineStore('main', {
   
     setCanvasDragged(isDragged: boolean) {
       this.canvasDragged = isDragged
+    },
+  
+    // Yêu cầu tính lại tỉ lệ + vị trí canvas từ đầu (vừa màn hình).
+    // Không dùng canvasPercentage để báo hiệu vì khi nó đã là 90 thì
+    // gán lại 90 không đổi giá trị, watcher không chạy, zoom kẹt nguyên.
+    requestCanvasFit() {
+      this.canvasFitSignal++
     },
   
     setThumbnailsFocus(isFocus: boolean) {

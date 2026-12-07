@@ -31,6 +31,9 @@ export default () => {
   const setCanvasScalePercentage = (value: number) => {
     const percentage = Math.round(value / canvasScale.value * canvasPercentage.value) / 100
     mainStore.setCanvasPercentage(percentage)
+    // Ép tính lại ngay cả khi percentage tính ra bằng giá trị cũ
+    // (watcher của canvasPercentage không chạy khi giá trị không đổi).
+    mainStore.requestCanvasFit()
   }
 
   /**
@@ -39,6 +42,9 @@ export default () => {
   const resetCanvas = () => {
     mainStore.setCanvasPercentage(90)
     if (canvasDragged) mainStore.setCanvasDragged(false)
+    // Ép tính lại: nếu percentage đã là 90 thì chỉ gán 90 không làm
+    // watcher chạy, zoom kẹt ở tỉ lệ cũ (lỗi mở app xong khung lệch).
+    mainStore.requestCanvasFit()
   }
 
   return {
