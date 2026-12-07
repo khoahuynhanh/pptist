@@ -2,14 +2,23 @@
 // đọc hình rồi TÁCH thành các layer SỬA ĐƯỢC (ô chữ, hình khối, ảnh cắt từ
 // gốc) — tuyệt đối KHÔNG dán nguyên hình làm nền.
 //
-// Luồng (mỗi hình):
-//   1. Chèn hình GỐC vào 1 slide mới (nằm vừa khung slide, letterbox căn
-//      giữa nếu tỉ lệ khác) — user nhìn thấy hình đã đặt đúng vị trí.
+// Hai đường vào (bấm mục menu "Ảnh → Layout"):
+//   A. Đang chọn 1 (hoặc nhiều) ảnh trên slide → tách LUÔN các ảnh đó
+//      ngay tại chỗ, KHÔNG hỏi file (đúng kiểu Canva: chọn ảnh trên
+//      canvas rồi chuyển thẳng thành layer). Lẫn phần tử khác thì chỉ
+//      tách các ảnh, bỏ qua phần còn lại.
+//   B. Không chọn ảnh nào → mở hộp chọn file (luồng chèn-trước-tách-sau):
+//      chèn hình GỐC vào 1 slide mới (nằm vừa khung slide, letterbox căn
+//      giữa nếu tỉ lệ khác) rồi tách tại chỗ.
+//
+// Luồng tách 1 hình (dùng chung cho cả 2 đường):
+//   1. Nạp ảnh gốc (file mới up, hoặc src của phần tử ảnh đang chọn —
+//      dataURL dùng thẳng, URL ngoài thì tải về trước).
 //   2. Gemini phân tích hình (bản thu nhỏ tối đa 1280px CHỈ để phân tích,
 //      không dùng hiển thị) và trả JSON bố cục.
 //   3. App dựng các layer và THAY THẾ hình đó ngay tại chỗ (cùng slide),
-//      tọa độ map theo rect thật của hình đã chèn — không dùng viewportSize
-//      hay giả định kích thước slide nên không lệch tỉ lệ.
+//      tọa độ map theo rect thật của hình — không dùng viewportSize hay
+//      giả định kích thước slide nên không lệch tỉ lệ.
 //   4. Co chữ các ô vừa dựng cho vừa khung (chống tràn/chồng chữ).
 //   Nếu Gemini lỗi thì hình vẫn ở nguyên trên slide (chưa tách lớp) để
 //   user bấm lại thử, không mất gì.
@@ -36,7 +45,7 @@ import { ref } from 'vue'
 import { nanoid } from 'nanoid'
 import { jsonrepair } from 'jsonrepair'
 import { geminiAnalyzeImage, getGeminiApiKey, mapGeminiTextError } from '@/services'
-import { useSlidesStore, useSnapshotStore } from '@/store'
+import { useMainStore, useSlidesStore, useSnapshotStore } from '@/store'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import message from '@/utils/message'
 import { fitTextBox } from '@/utils/translateAutofit'
@@ -47,9 +56,14 @@ import {
   checkPictureSharpness,
   cropImageRegion,
   fitPictureRect,
+  pickImagesToSplit,
+  prepareImageDataUrl,
   prepareImageFile,
+  replaceElementWithLayers,
   sanitizeAnalysis,
+  type BuiltSlide,
   type LoadedImage,
+  type SlideRect,
 } from '@/utils/imageToLayout'
 
 // Prompt phân tích bố cục slide (tiếng Anh cho model bám JSON chắc hơn;
@@ -99,6 +113,7 @@ export default () => {
   const progressText = ref('')
   const showKeyDialog = ref(false)
   const pendingFiles = ref<File[]>([])
+  const pendingImages = ref<PPTImageElement[]>([])
 
   const { flushHistorySnapshots } = useHistorySnapshot()
 
@@ -127,6 +142,199 @@ export default () => {
       if (result.minScaleReached) stillOverflowing.push(plain.slice(0, 40) || 'ô chữ')
     }
     return { fitted, stillOverflowing }
+  }
+
+  // Phân tích 1 ảnh đã nạp bằng Gemini rồi dựng các layer thay thế.
+  // Dùng chung cho cả 2 đường: chèn file mới và tách ảnh đang chọn.
+  // Trả về các layer đã dựng (caller tự chèn/thay thế tại chỗ).
+  const convertLoadedImage = async (
+    loaded: LoadedImage,
+    picRect: SlideRect,
+    slideWidth: number,
+    slideHeight: number,
+    apiKey: string,
+    warnings: string[],
+    label: string,
+  ): Promise<{ built: BuiltSlide }> => {
+    const raw = await geminiAnalyzeImage(
+      loaded.smallBase64,
+      loaded.smallMimeType,
+      buildLayoutPrompt(loaded.smallWidth, loaded.smallHeight),
+      apiKey,
+      { systemInstruction: LAYOUT_SYSTEM_INSTRUCTION, temperature: 0.2 },
+    )
+    const analysis = sanitizeAnalysis(parseAnalysisJson(raw))
+    if (!analysis || !analysis.elements || !analysis.elements.length) {
+      throw new Error('Gemini không nhận ra bố cục trong hình này')
+    }
+    const built = await buildSlideFromAnalysis(analysis, {
+      picRect,
+      slideSize: { width: slideWidth, height: slideHeight },
+      imgSize: { width: loaded.width, height: loaded.height },
+      smallWidth: loaded.smallWidth,
+      cropImage: (box) => cropImageRegion(loaded, box),
+    })
+    for (const crop of built.lowDpiCrops) {
+      warnings.push(`"${label}": ảnh "${crop.label}" chỉ đạt ${Math.round(crop.dpi)}dpi (gốc ${crop.pixelWidth}px) — sẽ hơi mờ`)
+    }
+    const autofit = autofitBuiltTexts(built.elements, slideHeight)
+    if (autofit.stillOverflowing.length) {
+      warnings.push(`"${label}": ${autofit.stillOverflowing.length} ô chữ vẫn tràn dù đã co nhỏ nhất ("${autofit.stillOverflowing.slice(0, 2).join('", "')}") — sửa tay lại giúp mình`)
+    }
+    return { built }
+  }
+
+  // Nạp ảnh từ src của phần tử ảnh đang chọn: dataURL (ảnh user up lên)
+  // dùng thẳng; URL ngoài thì tải về trước. Máy chủ ảnh chặn CORS/không
+  // đọc được thì báo rõ tiếng Việt và dừng — không tách ra slide rỗng.
+  const loadImageFromSrc = async (src: string): Promise<LoadedImage> => {
+    if (src.startsWith('data:')) return prepareImageDataUrl(src)
+    try {
+      const res = await fetch(src)
+      if (!res.ok) throw new Error(`Không tải được ảnh từ đường dẫn ngoài (máy chủ trả lỗi ${res.status}). Hãy tải ảnh về máy rồi chèn lại.`)
+      const blob = await res.blob()
+      if (!blob.type.startsWith('image/')) throw new Error('Đường dẫn đang chọn không phải file ảnh. Hãy chọn lại ảnh khác.')
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result as string)
+        reader.onerror = () => reject(new Error('Không đọc được ảnh đã tải về. Hãy tải ảnh về máy rồi chèn lại.'))
+        reader.readAsDataURL(blob)
+      })
+      return prepareImageDataUrl(dataUrl)
+    }
+    catch (err: any) {
+      const msg = err instanceof Error ? err.message : ''
+      if (msg.startsWith('Không tải được ảnh') || msg.startsWith('Đường dẫn') || msg.startsWith('Không đọc được ảnh')) throw err
+      throw new Error('Không tải được ảnh từ đường dẫn ngoài — máy chủ ảnh có thể chặn truy cập (CORS). Hãy tải ảnh về máy rồi chèn lại.')
+    }
+  }
+
+  // Ảnh đang chọn trên slide hiện tại (để tách tại chỗ kiểu Canva Magic
+  // Layers). Lẫn phần tử khác thì chỉ lấy ảnh, bỏ qua phần còn lại.
+  const getSelectedImages = (): PPTImageElement[] => {
+    const mainStore = useMainStore()
+    return pickImagesToSplit(mainStore.activeElementList, mainStore.isEditingMaster)
+  }
+
+  // Bấm mục menu "Ảnh → Layout": đang chọn ảnh trên slide thì tách luôn
+  // các ảnh đó tại chỗ, KHÔNG hỏi file; không chọn ảnh nào thì trả
+  // 'pick-files' để header mở hộp chọn file như cũ.
+  const clickImageToLayout = (): 'selected' | 'pick-files' | 'need-key' | 'busy' => {
+    if (building.value) {
+      message.info('Đang dựng slide, vui lòng chờ...')
+      return 'busy'
+    }
+    const images = getSelectedImages()
+    if (!images.length) return 'pick-files'
+    if (!getGeminiApiKey()) {
+      pendingImages.value = images
+      showKeyDialog.value = true
+      return 'need-key'
+    }
+    void runSplitSelectedImages(images)
+    return 'selected'
+  }
+
+  // Tách các ảnh ĐANG CHỌN trên slide hiện tại ngay tại chỗ (đường A):
+  // lấy src làm nguồn, map theo rect thật của từng ảnh, thay thế ảnh bằng
+  // các layer mới trên cùng slide. Nhiều ảnh thì tách lần lượt trong cùng
+  // 1 đợt, 1 Ctrl+Z gỡ hết như luồng chọn file.
+  const runSplitSelectedImages = async (images: PPTImageElement[]) => {
+    const mainStore = useMainStore()
+    const slidesStore = useSlidesStore()
+    const snapshotStore = useSnapshotStore()
+    const slideWidth = slidesStore.viewportSize
+    const slideHeight = slidesStore.viewportSize * slidesStore.viewportRatio
+    const apiKey = getGeminiApiKey()
+
+    building.value = true
+    let convertedCount = 0
+    let failedIndex = 0
+    let failedReason = ''
+    const warnings: string[] = []
+    const newLayerIds: string[] = []
+    try {
+      if (!apiKey) throw new Error('Chưa nhập key Gemini')
+      if (!images.length) {
+        message.info('Chưa chọn ảnh nào')
+        return
+      }
+
+      await flushHistorySnapshots()
+
+      for (let i = 0; i < images.length; i++) {
+        const picEl = images[i]
+        const label = `Ảnh ${i + 1}`
+        progressText.value = `Đang dựng slide ${i + 1}/${images.length}...`
+        try {
+          // Ảnh còn trên slide hiện tại không (đề phòng đã bị xóa/xê dịch
+          // sau khi bấm menu mà trước khi chạy).
+          const current = slidesStore.currentSlide
+          const found = current?.elements.find(el => el.id === picEl.id)
+          if (!found || found.type !== 'image') throw new Error('Ảnh đã bị xóa khỏi slide, chọn lại rồi tách giúp mình')
+          const imgEl = found as PPTImageElement
+          // Ảnh đang xoay/lật/cắt thì rect trên slide không còn khớp với
+          // ảnh gốc — tách ra sẽ lệch, bỏ qua cho chắc.
+          if (imgEl.rotate || imgEl.flipH || imgEl.flipV || imgEl.clip) {
+            throw new Error('Ảnh đang bị xoay/lật/cắt, hãy đưa về trạng thái gốc rồi tách lại')
+          }
+
+          const loaded = await loadImageFromSrc(imgEl.src)
+          const picRect: SlideRect = { left: imgEl.left, top: imgEl.top, width: imgEl.width, height: imgEl.height }
+
+          // Độ nét ảnh trên slide: dùng đúng ảnh gốc, không nén thêm.
+          // Dưới 72dpi thì ảnh tách ra sẽ mờ — báo rõ, không im lặng.
+          const sharp = checkPictureSharpness(loaded.width, loaded.height, picRect)
+          if (!sharp.ok) {
+            warnings.push(`"${label}" chỉ đạt ${Math.round(sharp.dpi)}dpi (hình gốc ${loaded.width}×${loaded.height}, cần tối thiểu ${Math.round(picRect.width * MIN_DPI / 96)}×${Math.round(picRect.height * MIN_DPI / 96)}) — ảnh tách ra sẽ hơi mờ`)
+          }
+
+          const { built } = await convertLoadedImage(loaded, picRect, slideWidth, slideHeight, apiKey, warnings, label)
+
+          // Thay thế ảnh bằng các layer ngay tại chỗ (giữ đúng vị trí
+          // trong danh sách phần tử để thứ tự lớp không đổi).
+          const elements = [...(slidesStore.currentSlide?.elements || [])]
+          const nextElements = replaceElementWithLayers(elements, imgEl.id, built.elements)
+          if (!nextElements) throw new Error('Ảnh đã bị xóa khỏi slide, chọn lại rồi tách giúp mình')
+          slidesStore.updateSlide(
+            { elements: nextElements, ...(built.background ? { background: built.background } : {}) },
+            slidesStore.currentSlide?.id,
+          )
+          newLayerIds.push(...built.elements.map(el => el.id))
+          convertedCount++
+        }
+        catch (err: any) {
+          // Dừng cả đợt, giữ lại các ảnh đã tách xong.
+          failedIndex = i + 1
+          failedReason = mapGeminiTextError(err)
+          break
+        }
+      }
+
+      if (!convertedCount) {
+        message.error(failedReason || 'Không tách được ảnh nào')
+        return
+      }
+
+      // MỘT snapshot cho toàn bộ đợt: một Ctrl+Z gỡ hết.
+      await snapshotStore.addSnapshot()
+      // Chọn sẵn các layer vừa tách để user thấy kết quả ngay.
+      if (newLayerIds.length) mainStore.setActiveElementIdList(newLayerIds)
+
+      const parts: string[] = [`Đã tách xong ${convertedCount} ảnh trên slide.`]
+      if (failedIndex > 0) parts.push(`Ảnh ${failedIndex} lỗi, đã dừng lại: ${failedReason}.`)
+      if (warnings.length) parts.push(`Lưu ý: ${warnings.join(' ')}`)
+      const summary = parts.join(' ')
+      if (failedIndex > 0 || warnings.length) message.warning(summary)
+      else message.success(`${summary} Bấm vào từng ô chữ để sửa.`)
+    }
+    catch (err: any) {
+      message.error(mapGeminiTextError(err))
+    }
+    finally {
+      building.value = false
+      progressText.value = ''
+    }
   }
 
   const runImageToLayout = async (files: File[]) => {
@@ -190,37 +398,9 @@ export default () => {
           const newSlideId = newSlide.id
           pictureInserted = true
 
-          // 2. Gemini phân tích hình (bản thu nhỏ chỉ để phân tích).
-          const raw = await geminiAnalyzeImage(
-            loaded.smallBase64,
-            loaded.smallMimeType,
-            buildLayoutPrompt(loaded.smallWidth, loaded.smallHeight),
-            apiKey,
-            { systemInstruction: LAYOUT_SYSTEM_INSTRUCTION, temperature: 0.2 },
-          )
-          const analysis = sanitizeAnalysis(parseAnalysisJson(raw))
-          if (!analysis || !analysis.elements || !analysis.elements.length) {
-            throw new Error('Gemini không nhận ra bố cục trong hình này')
-          }
-
-          // 3. Dựng các layer thay thế hình ngay tại chỗ (neo theo rect
-          // thật của hình đã chèn).
-          const built = await buildSlideFromAnalysis(analysis, {
-            picRect,
-            slideSize: { width: slideWidth, height: slideHeight },
-            imgSize: { width: loaded.width, height: loaded.height },
-            smallWidth: loaded.smallWidth,
-            cropImage: (box) => cropImageRegion(loaded, box),
-          })
-          for (const crop of built.lowDpiCrops) {
-            warnings.push(`"${file.name}": ảnh "${crop.label}" chỉ đạt ${Math.round(crop.dpi)}dpi (gốc ${crop.pixelWidth}px) — sẽ hơi mờ`)
-          }
-
-          // 4. Chống tràn chữ: co cỡ chữ các ô vừa dựng cho vừa khung.
-          const autofit = autofitBuiltTexts(built.elements, slideHeight)
-          if (autofit.stillOverflowing.length) {
-            warnings.push(`"${file.name}": ${autofit.stillOverflowing.length} ô chữ vẫn tràn dù đã co nhỏ nhất ("${autofit.stillOverflowing.slice(0, 2).join('", "')}") — sửa tay lại giúp mình`)
-          }
+          // 2-4. Gemini phân tích rồi dựng các layer thay thế hình ngay
+          // tại chỗ (chống tràn chữ luôn trong bước này).
+          const { built } = await convertLoadedImage(loaded, picRect, slideWidth, slideHeight, apiKey, warnings, file.name)
 
           // 5. Thay thế hình bằng các layer đã tách.
           slidesStore.updateSlide(
@@ -292,24 +472,33 @@ export default () => {
     return 'started'
   }
 
-  // Hộp thoại key vừa lưu xong: đóng hộp thoại rồi chạy tiếp đợt đang chờ.
+  // Hộp thoại key vừa lưu xong: đóng hộp thoại rồi chạy tiếp đợt đang chờ
+  // (file chờ hoặc ảnh đang chọn chờ).
   const onKeySaved = () => {
     showKeyDialog.value = false
     const files = pendingFiles.value
     pendingFiles.value = []
-    if (files.length) void runImageToLayout(files)
+    if (files.length) {
+      void runImageToLayout(files)
+      return
+    }
+    const images = pendingImages.value
+    pendingImages.value = []
+    if (images.length) void runSplitSelectedImages(images)
   }
 
   // Đóng hộp thoại key mà không lưu: hủy luôn đợt đang chờ.
   const onKeyDialogClosed = () => {
     showKeyDialog.value = false
     pendingFiles.value = []
+    pendingImages.value = []
   }
 
   return {
     building,
     progressText,
     showKeyDialog,
+    clickImageToLayout,
     requestImageToLayout,
     onKeySaved,
     onKeyDialogClosed,

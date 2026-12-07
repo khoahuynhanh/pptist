@@ -378,6 +378,26 @@ export const buildSlideFromAnalysis = async (
   return built
 }
 
+// Chọn các ảnh trong danh sách phần tử đang chọn để tách tại chỗ (kiểu
+// Canva Magic Layers: bấm menu là tách luôn ảnh đang chọn, không hỏi
+// file). Chế độ sửa master: phần tử đang chọn nằm trong master, không
+// tách tại slide — trả [] để luồng chọn file mở ra như cũ. Lẫn phần tử
+// khác (chữ/shape) thì chỉ lấy ảnh, bỏ qua phần còn lại.
+export const pickImagesToSplit = (elements: PPTElement[] | undefined | null, isEditingMaster: boolean): PPTImageElement[] => {
+  if (isEditingMaster || !elements) return []
+  return elements.filter((el): el is PPTImageElement => el.type === 'image')
+}
+
+// Thay 1 phần tử trong danh sách bằng các layer mới ngay tại vị trí cũ
+// (giữ nguyên thứ tự lớp). Trả null nếu không tìm thấy phần tử cần thay.
+export const replaceElementWithLayers = (elements: PPTElement[], targetId: string, layers: PPTElement[]): PPTElement[] | null => {
+  const idx = elements.findIndex(el => el.id === targetId)
+  if (idx < 0) return null
+  const next = [...elements]
+  next.splice(idx, 1, ...layers)
+  return next
+}
+
 // --- Helper ảnh trên canvas ---
 
 export interface LoadedImage {
@@ -409,10 +429,10 @@ const readFileAsDataURL = (file: File): Promise<string> => new Promise((resolve,
   reader.readAsDataURL(file)
 })
 
-// Đọc file ảnh: giữ bản gốc để chèn + cắt, thêm bản thu nhỏ (tối đa
-// 1280px, JPEG 0.85) CHỈ để gửi Gemini phân tích cho nhẹ và nhanh.
-export const prepareImageFile = async (file: File, maxDim = 1280): Promise<LoadedImage> => {
-  const dataUrl = await readFileAsDataURL(file)
+// Đọc ảnh từ dataURL (ảnh đã có trên slide, hoặc file vừa up): giữ bản
+// gốc để chèn + cắt, thêm bản thu nhỏ (tối đa 1280px, JPEG 0.85) CHỈ để
+// gửi Gemini phân tích cho nhẹ và nhanh.
+export const prepareImageDataUrl = async (dataUrl: string, maxDim = 1280): Promise<LoadedImage> => {
   const img = await loadImageElement(dataUrl)
   const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight))
   const w = Math.max(1, Math.round(img.naturalWidth * scale))
@@ -435,6 +455,13 @@ export const prepareImageFile = async (file: File, maxDim = 1280): Promise<Loade
     smallWidth: w,
     smallHeight: h,
   }
+}
+
+// Đọc file ảnh: giữ bản gốc để chèn + cắt, thêm bản thu nhỏ (tối đa
+// 1280px, JPEG 0.85) CHỈ để gửi Gemini phân tích cho nhẹ và nhanh.
+export const prepareImageFile = async (file: File, maxDim = 1280): Promise<LoadedImage> => {
+  const dataUrl = await readFileAsDataURL(file)
+  return prepareImageDataUrl(dataUrl, maxDim)
 }
 
 // Cắt đúng 1 vùng (tọa độ tuyệt đối 0-1000 theo toàn ảnh) từ ẢNH GỐC đủ độ

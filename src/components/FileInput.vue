@@ -36,6 +36,10 @@ const handleClick = () => {
   inputRef.value.value = ''
   inputRef.value.click()
 }
+
+// Cho phép mở hộp chọn file bằng code (header "Ảnh → Layout" chỉ mở hộp
+// khi không có ảnh nào đang được chọn trên slide).
+defineExpose({ open: handleClick })
 const handleChange = (e: Event) => {
   const files = (e.target as HTMLInputElement).files
   if (files) emit('change', files)

@@ -46,11 +46,7 @@
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="translateDeck('vi-ja')"><i-icon-park-outline:translate class="icon" /> Việt → Nhật</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="translateDeck('ja-vi')"><i-icon-park-outline:translate class="icon" /> Nhật → Việt</PopoverMenuItem>
-          <PopoverMenuItem class="popover-menu-item">
-            <FileInput accept="image/*" :multiple="true" @change="files => imageToLayoutFiles(files)">
-              <i-icon-park-outline:picture class="icon" /> Ảnh → Layout
-            </FileInput>
-          </PopoverMenuItem>
+          <PopoverMenuItem class="popover-menu-item" @click="onImageToLayoutClick"><i-icon-park-outline:picture class="icon" /> Ảnh → Layout</PopoverMenuItem>
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="resetSlides(); mainMenuVisible = false"><i-icon-park-outline:refresh class="icon" /> Đặt lại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="openMasterEdit(); mainMenuVisible = false"><i-icon-park-outline:copy class="icon" /> Slide Master</PopoverMenuItem>
@@ -60,6 +56,10 @@
         </template>
         <div class="menu-item"><i-icon-park-outline:hamburger-button class="icon" /></div>
       </Popover>
+
+      <!-- Hộp chọn file ẩn của "Ảnh → Layout": chỉ mở khi bấm menu mà
+      không có ảnh nào đang được chọn trên slide (xem onImageToLayoutClick). -->
+      <FileInput ref="imageFileInputRef" class="hidden-file-input" accept="image/*" :multiple="true" @change="files => imageToLayoutFiles(files)" />
 
       <Modal
         :visible="markdownImportDialogVisible"
@@ -222,6 +222,7 @@ const {
   building,
   progressText: imageToLayoutProgressText,
   showKeyDialog: showImageKeyDialog,
+  clickImageToLayout,
   requestImageToLayout,
   onKeySaved: onImageKeySaved,
   onKeyDialogClosed: onImageKeyDialogClosed,
@@ -234,10 +235,19 @@ const translateDeck = (direction: TranslateDirection) => {
   requestTranslate(direction)
 }
 
-// Ảnh → Layout: chọn nhiều hình, Gemini đọc rồi dựng slide mới với các
-// phần tử sửa được (xem hooks/useImageToLayout).
-const imageToLayoutFiles = (files: FileList) => {
+// Ảnh → Layout: đang chọn ảnh trên slide thì tách luôn các ảnh đó tại chỗ
+// (kiểu Canva Magic Layers), không hỏi file; không chọn ảnh nào thì mở
+// hộp chọn file để chèn hình mới vào slide rồi tách (xem
+// hooks/useImageToLayout).
+const imageFileInputRef = useTemplateRef<InstanceType<typeof FileInput>>('imageFileInputRef')
+
+const onImageToLayoutClick = () => {
+  const result = clickImageToLayout()
+  if (result === 'pick-files') imageFileInputRef.value?.open()
   mainMenuVisible.value = false
+}
+
+const imageToLayoutFiles = (files: FileList) => {
   requestImageToLayout(files)
 }
 
@@ -419,6 +429,9 @@ const disconnectDrive = () => {
     font-size: 18px;
     margin-right: 10px;
   }
+}
+.hidden-file-input {
+  display: none;
 }
 .statement {
   font-size: 12px;
