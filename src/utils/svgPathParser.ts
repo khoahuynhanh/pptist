@@ -528,8 +528,10 @@ export const smoothenVertexToCurve = (
   // Điểm đầu subpath (lệnh M) chứa đỉnh.
   let subStart = vertexCommandIndex
   while (subStart > 0 && commands[subStart].type !== 'M') subStart--
-  if (commands[subStart].type !== 'M') return null
-  const S: PathPoint = { x: commands[subStart].x, y: commands[subStart].y }
+  // Giữ lệnh M trong const để TS thu hẹp kiểu (index let không giữ narrowing).
+  const startCmd = commands[subStart]
+  if (!startCmd || startCmd.type !== 'M') return null
+  const S: PathPoint = { x: startCmd.x, y: startCmd.y }
 
   // Z đóng subpath (nếu có) — đoạn vào của đỉnh M, đoạn ra của đỉnh cuối.
   let closeIndex = -1
