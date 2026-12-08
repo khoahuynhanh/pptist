@@ -47,7 +47,6 @@
           <PopoverMenuItem class="popover-menu-item" @click="translateDeck('vi-ja')"><i-icon-park-outline:translate class="icon" /> Việt → Nhật</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="translateDeck('ja-vi')"><i-icon-park-outline:translate class="icon" /> Nhật → Việt</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="onImageToLayoutClick"><i-icon-park-outline:picture class="icon" /> Ảnh → Layout</PopoverMenuItem>
-          <PopoverMenuItem class="popover-menu-item" @click="onTemplateRebuildClick"><i-icon-park-outline:picture class="icon" /> Ảnh → Mẫu sạch</PopoverMenuItem>
           <Divider :margin="10" />
           <PopoverMenuItem class="popover-menu-item" @click="resetSlides(); mainMenuVisible = false"><i-icon-park-outline:refresh class="icon" /> Đặt lại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="openMasterEdit(); mainMenuVisible = false"><i-icon-park-outline:copy class="icon" /> Slide Master</PopoverMenuItem>
@@ -61,10 +60,6 @@
       <!-- Hộp chọn file ẩn của "Ảnh → Layout": chỉ mở khi bấm menu mà
       không có ảnh nào đang được chọn trên slide (xem onImageToLayoutClick). -->
       <FileInput ref="imageFileInputRef" class="hidden-file-input" accept="image/*" :multiple="true" @change="files => imageToLayoutFiles(files)" />
-
-      <!-- Hộp chọn file ẩn của "Ảnh → Mẫu sạch" (kiểu Genki): bấm menu là
-      mở hộp chọn file, không có đường tách ảnh đang chọn. -->
-      <FileInput ref="templateFileInputRef" class="hidden-file-input" accept="image/*" :multiple="true" @change="files => templateRebuildFiles(files)" />
 
       <Modal
         :visible="markdownImportDialogVisible"
@@ -110,25 +105,10 @@
       >
         <TranslateDialog
           title="Ảnh → Layout"
-          subtitle="Cần key Gemini để đọc hình và dựng layout (dùng chung key với AIPPT). Nhập key một lần, các lần sau không hỏi lại."
+          subtitle="Cần key Gemini để đọc hình và thêm ô chữ chỉnh được đè lên hình (dùng chung key với AIPPT). Nhập key một lần, các lần sau không hỏi lại."
           saveLabel="Lưu key & tiếp tục"
           @saved="onImageKeySaved"
           @cancel="onImageKeyDialogClosed"
-        />
-      </Modal>
-
-      <Modal
-        :visible="showTemplateKeyDialog"
-        :width="560"
-        closeButton
-        @update:visible="(visible) => { if (!visible) onTemplateKeyDialogClosed() }"
-      >
-        <TranslateDialog
-          title="Ảnh → Mẫu sạch"
-          subtitle="Cần key Gemini để đọc hình và dựng slide theo mẫu Genki (dùng chung key với AIPPT). Nhập key một lần, các lần sau không hỏi lại."
-          saveLabel="Lưu key & tiếp tục"
-          @saved="handleTemplateKeySaved"
-          @cancel="onTemplateKeyDialogClosed"
         />
       </Modal>
 
@@ -195,7 +175,6 @@
     <FullscreenSpin :loading="exporting" tip="Đang nhập..." />
     <FullscreenSpin :loading="translating" :tip="progressText" />
     <FullscreenSpin :loading="building" :tip="imageToLayoutProgressText" />
-    <FullscreenSpin :loading="templateBuilding" :tip="templateProgressText" />
   </div>
 </template>
 
@@ -219,7 +198,6 @@ import useSlideHandler from '@/hooks/useSlideHandler'
 import useConvertImagesToGray from '@/hooks/useConvertImagesToGray'
 import useTranslate, { type TranslateDirection } from '@/hooks/useTranslate'
 import useImageToLayout from '@/hooks/useImageToLayout'
-import useTemplateRebuild from '@/hooks/useTemplateRebuild'
 import type { DialogForExportTypes } from '@/types/export'
 
 import HotkeyDoc from './HotkeyDoc.vue'
@@ -262,16 +240,6 @@ const {
   onKeySaved: onImageKeySaved,
   onKeyDialogClosed: onImageKeyDialogClosed,
 } = useImageToLayout()
-const {
-  building: templateBuilding,
-  progressText: templateProgressText,
-  showKeyDialog: showTemplateKeyDialog,
-  clickTemplateRebuild,
-  requestTemplateRebuild,
-  onKeySaved: onTemplateKeySaved,
-  onKeyDialogClosed: onTemplateKeyDialogClosed,
-} = useTemplateRebuild()
-
 // Dịch cả bài một click: có key thì dịch ngay, chưa có key thì mở hộp
 // thoại nhập key một lần rồi dịch tiếp (xem hooks/useTranslate).
 const translateDeck = (direction: TranslateDirection) => {
@@ -293,25 +261,6 @@ const onImageToLayoutClick = () => {
 
 const imageToLayoutFiles = (files: FileList) => {
   requestImageToLayout(files)
-}
-
-// Ảnh → Mẫu sạch (kiểu Genki): bấm menu là mở hộp chọn file (không có
-// đường tách ảnh đang chọn); chưa có key thì hỏi key một lần, lưu xong
-// mở lại hộp chọn file (xem hooks/useTemplateRebuild).
-const templateFileInputRef = useTemplateRef<InstanceType<typeof FileInput>>('templateFileInputRef')
-
-const onTemplateRebuildClick = () => {
-  const result = clickTemplateRebuild()
-  if (result === 'pick-files') templateFileInputRef.value?.open()
-  mainMenuVisible.value = false
-}
-
-const templateRebuildFiles = (files: FileList) => {
-  requestTemplateRebuild(files)
-}
-
-const handleTemplateKeySaved = () => {
-  if (onTemplateKeySaved()) templateFileInputRef.value?.open()
 }
 
 const mainMenuVisible = ref(false)

@@ -260,65 +260,6 @@ export const geminiAnalyzeImage = async (
   return text
 }
 
-// Ảnh → Mẫu sạch: trích xuất NỘI DUNG slide thành JSON có cấu trúc.
-// KHÁC với Ảnh → Layout (hỏi tọa độ/kích thước để tách layer — Gemini
-// đoán tọa độ khác nhau mỗi lần chạy nên vỡ layout 3 lần): prompt này
-// TUYỆT ĐỐI KHÔNG hỏi tọa độ/kích thước/vị trí, chỉ hỏi nội dung chữ
-// (tiêu đề, mục, bước, thành viên, footer). Bố cục do code tính sẵn
-// (xem utils/templateRebuild) nên không thể lệch. Ngoại lệ duy nhất:
-// photoHint — hộp ÁNG CHỪNG quanh mặt thành viên, chỉ dùng để cắt avatar
-// (cắt lệch ít vẫn chấp nhận được), không dùng dựng bố cục.
-export const buildExtractContentPrompt = (): string => `You are an expert slide-content extractor. The image provided shows ONE presentation slide. Return ONLY ONE JSON object, no text outside JSON, no code block fences.
-# Task
-Read the slide and extract its CONTENT as structured data. Do NOT report any coordinates, sizes, positions, or boxes for layout — only the text content and the structure below.
-# Rules
-- Copy ALL visible text verbatim, in its original language (Vietnamese and Japanese alike). Do not translate, summarize, invent, or omit text — including small footer text and page numbers.
-- header: the small line at the very top of the slide (team name, project name, logo text, e.g. "GENKI team - AI Genki Automation"). It is NOT the main title — never put the top line into "title".
-- title: the main heading of the slide — the largest heading text, usually below the top line and above the body content (e.g. "Tong quan du an").
-- subtitle: a short subtitle under the title, if there is one; otherwise omit.
-- sections: the main content blocks of the slide, in reading order (top to bottom, left to right). Each has heading (the section heading), label (a short tag/chip text that belongs to the section, often inside a small colored chip — e.g. "Tong quan" from a chip that reads "Tong quan" in brackets; strip any brackets; otherwise omit), body (the paragraph text of the section, full text). If the chip text is the section's only heading-like text, put it in label and omit heading.
-- stepsTitle: the heading above the workflow steps, if there is one; otherwise omit.
-- steps: if the slide shows a workflow/process with numbered or arrow-connected stages, list each stage title in order. Otherwise an empty list.
-- membersTitle: the heading above the team member cards, if there is one (e.g. "Thanh vien nhom"); otherwise omit.
-- members: if the slide shows team members, list each person with name and role (the text under the name). Otherwise an empty list. For each member, if their portrait photo is clearly visible, include photoHint: a ROUGH box {"x":0,"y":0,"w":100,"h":100} in 0-1000 coordinates relative to the whole image, covering just the face/head — approximate is fine, it is only used to crop a small avatar. If no clear portrait, omit photoHint.
-- footer: the small copyright/footer line at the bottom, if any; otherwise omit.
-- pageNumber: the page/slide number text, if visible; otherwise omit.
-- illustration: one short phrase describing the main illustration or photo on the slide (e.g. "robot + laptop", "team photo outdoors"), or "" if there is none. Do NOT give its position or size.
-# JSON shape
-{
-  "header": "...",
-  "title": "...",
-  "subtitle": "...",
-  "sections": [{"heading": "...", "label": "...", "body": "..."}],
-  "stepsTitle": "...",
-  "steps": [{"title": "..."}],
-  "membersTitle": "...",
-  "members": [{"name": "...", "role": "...", "photoHint": {"x": 0, "y": 0, "w": 100, "h": 100}}],
-  "footer": "...",
-  "pageNumber": "1",
-  "illustration": "robot + laptop"
-}
-# Field notes
-- Omit optional fields instead of inventing values.
-- Do not merge two different sections into one; keep each section's body separate.
-- Keep numbers, brand names (SORIMACHI, Genki, FirstPenguin) and dates exactly as shown.`
-
-const EXTRACT_SYSTEM_INSTRUCTION = 'Bạn là chuyên gia trích xuất nội dung slide. Chỉ trả về đúng một JSON object, không thêm chữ ngoài JSON, không bọc code block.'
-
-// Trích xuất nội dung slide từ ảnh (Ảnh → Mẫu sạch): dùng chung
-// geminiAnalyzeImage (vision) với prompt chỉ hỏi nội dung, không hỏi tọa độ.
-export const geminiExtractSlideContent = async (
-  imageBase64: string,
-  mimeType: string,
-  apiKey: string,
-): Promise<string> => geminiAnalyzeImage(
-  imageBase64,
-  mimeType,
-  buildExtractContentPrompt(),
-  apiKey,
-  { systemInstruction: EXTRACT_SYSTEM_INSTRUCTION, temperature: 0.2 },
-)
-
 // Dịch lỗi text của Gemini sang tiếng Việt dễ hiểu.
 export const mapGeminiTextError = (err: any): string => {
   const msg = (err?.message || '').toString()

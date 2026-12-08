@@ -1,28 +1,32 @@
-// Ảnh → Layout kiểu Canva Magic Layers: phân tích ảnh slide bằng Gemini
-// vision rồi tách thành các layer SỬA ĐƯỢC (ô chữ, hình khối, ảnh cắt từ
-// gốc) — tuyệt đối KHÔNG dán nguyên hình làm nền.
+// Ảnh → Layout (cách 1): ảnh gốc giữ nguyên làm nền slide, chỉ thêm các
+// ô chữ chỉnh được ĐÈ LÊN TRÊN ảnh — mỗi vùng text Gemini trả về một
+// textbox. Không dựng thêm shape, photo, chip, icon hay avatar nào: ảnh
+// gốc đã hiển thị tất cả, chỉ chữ mới cần sửa được. Vì ảnh còn nguyên nên
+// slide không thể vỡ layout như kiểu tách lớp cũ (Gemini đoán tọa độ khác
+// nhau mỗi lần chạy nên các lớp vẽ lại lệch nhau).
 //
-// Luồng mới (xem hooks/useImageToLayout): hình được CHÈN TRƯỚC vào slide
-// (nằm vừa khung, đúng vị trí), sau đó Gemini phân tích và app THAY THẾ
-// hình đó ngay tại chỗ bằng các layer. Mọi tọa độ 0-1000 của Gemini được
-// map theo rect THẬT của phần tử hình trên slide (left/top/width/height
-// theo tọa độ slide thật) — không dùng viewportSize hay giả định kích
-// thước slide nữa, nên không thể lệch tỉ lệ 1.5x như bản đầu.
+// Luồng (xem hooks/useImageToLayout): hình được CHÈN TRƯỚC vào slide
+// (nằm vừa khung, đúng vị trí), Gemini phân tích rồi app thêm các textbox
+// overlay ngay trên hình đó, tọa độ map theo rect THẬT của phần tử hình
+// (left/top/width/height theo tọa độ slide thật) — không dùng viewportSize
+// hay giả định kích thước slide nữa, nên không thể lệch tỉ lệ 1.5x như bản đầu.
 //
 // Chất lượng hình — tối thiểu 72dpi (xem trên PC):
-// - Hình chèn và crop đều lấy từ FILE GỐC đủ độ phân giải, KHÔNG nén/thu
-//   nhỏ. Bản thu nhỏ tối đa 1280px chỉ gửi Gemini để phân tích, không dùng
-//   để hiển thị hay cắt.
+// - Hình chèn lấy từ FILE GỐC đủ độ phân giải, KHÔNG nén/thu nhỏ.
+//   Bản thu nhỏ tối đa 1280px chỉ gửi Gemini để phân tích, không dùng
+//   để hiển thị.
 // - effectiveDpi(px hiển thị) = bề rộng px × 96 / bề rộng hiển thị (px
 //   thiết kế); dưới 72dpi thì caller báo mờ cho user, không tự upscale.
 //
-// File này chứa logic thuần (map JSON → element, hình học, font theo ngôn
-// ngữ, kiểm tra dpi) + helper ảnh trên canvas (thu nhỏ / cắt vùng).
+// Nền textbox overlay: chữ nằm trên shape màu đặc thì lấy màu fill của
+// shape đó làm nền (che chữ gốc sạch); chữ trên ảnh/nền trần thì để trong
+// suốt. Hộp có nền không bao giờ tràn ra ngoài shape bên dưới nó.
+//
+// File này chứa logic thuần (map JSON → textbox, hình học, font theo ngôn
+// ngữ, kiểm tra dpi) + helper ảnh trên canvas (thu nhỏ để gửi Gemini).
 
 import { nanoid } from 'nanoid'
-import { ShapePathFormulasKeys } from '@/types/slides'
-import { SHAPE_PATH_FORMULAS } from '@/configs/shapes'
-import type { PPTElement, PPTImageElement, PPTShapeElement, PPTTextElement, Slide } from '@/types/slides'
+import type { PPTElement, PPTImageElement, PPTTextElement } from '@/types/slides'
 
 // --- Kiểu dữ liệu Gemini trả về (xem prompt trong useImageToLayout) ---
 
@@ -85,13 +89,6 @@ export const DESIGN_PX_PER_INCH = 96
 // Độ phân giải hiệu dụng của 1 ảnh/crop khi hiển thị: px / inch hiển thị.
 export const effectiveDpi = (pixelWidth: number, displayDesignPx: number): number =>
   displayDesignPx > 0 ? (pixelWidth * DESIGN_PX_PER_INCH) / displayDesignPx : 0
-
-export interface SharpnessWarning {
-  label: string
-  dpi: number
-  pixelWidth: number
-  displayWidth: number
-}
 
 // Kiểm tra độ nét của hình đã chèn vừa khung slide (dùng file gốc).
 export const checkPictureSharpness = (imgW: number, imgH: number, picRect: SlideRect): { dpi: number; ok: boolean } => {
@@ -412,8 +409,6 @@ const clampRegion = (value: unknown): RelBox | null => {
   return box
 }
 
-const RECT_PATH = 'M 0 0 L 200 0 L 200 200 L 0 200 Z'
-
 // Chuẩn hóa + kiểm tra JSON Gemini trả về: bỏ phần tử lỗi/thiếu, kẹp tọa
 // độ trong khung, giới hạn số phần tử để 1 JSON lỗi không phá cả slide.
 export const sanitizeAnalysis = (raw: unknown): LayoutAnalysis | null => {
@@ -474,28 +469,6 @@ const dropContainerPhotos = (list: LayoutElement[]): LayoutElement[] =>
     const innerCount = list.filter(o => o !== el && containsBox(el, o)).length
     return innerCount < 2
   })
-
-export interface BuildSlideOptions {
-  // Rect thật của phần tử hình đã chèn trên slide (tọa độ thiết kế).
-  picRect: SlideRect
-  slideSize: { width: number; height: number }
-  // Kích thước ảnh GỐC (px) — dùng kiểm tra dpi của từng crop.
-  imgSize: { width: number; height: number }
-  // Bề rộng ảnh gửi Gemini (px) — mốc quy đổi fontSize dạng số.
-  smallWidth: number
-  // Cắt 1 vùng (hộp tuyệt đối 0-1000 theo toàn ảnh) từ ảnh GỐC.
-  cropImage: (box: RelBox) => Promise<string>
-  // Hàm đo độ rộng chữ (mặc định đo thật bằng canvas; test truyền hàm ước
-  // lượng vì Node không có document).
-  measureText?: TextMeasure
-}
-
-export interface BuiltSlide {
-  elements: PPTElement[]
-  background?: Slide['background']
-  // Các crop dưới 72dpi khi hiển thị (hình gốc nhỏ) — caller báo mờ cho user.
-  lowDpiCrops: SharpnessWarning[]
-}
 
 // --- Hiệu chỉnh cỡ chữ số khi Gemini trả chiều cao glyph thay vì cỡ em --
 // Thí nghiệm thật (JSON Gemini của slide Genki 1): tên thành viên Gemini
@@ -572,199 +545,224 @@ export const contrastRatio = (a: string, b: string): number => {
 // Thứ tự lớp: shape → photo → text (khối nền nằm dưới chữ như slide thật).
 // Ô chữ đặt fixedHeight để chữ thừa bị kẹp trong khung thay vì tràn ra
 // chồng lên phần tử khác (bản đầu không đặt nên chữ to là vỡ cả slide).
-export const buildSlideFromAnalysis = async (
-  analysis: LayoutAnalysis,
-  opts: BuildSlideOptions,
-): Promise<BuiltSlide> => {
-  const region = analysis.slideRegion ?? FULL_FRAME
-  const elements: PPTElement[] = []
-  const lowDpiCrops: SharpnessWarning[] = []
-  const sorted = [...(analysis.elements || [])].sort((a, b) => {
-    const order = { shape: 0, photo: 1, text: 2 } as const
-    return order[a.type] - order[b.type]
-  })
-  // Rect các shape trên slide (để biết chữ nào nằm trên panel nhỏ).
-  const shapeRects = sorted
-    .filter((el): el is LayoutShapeElement => el.type === 'shape')
-    .map(el => mapRelBoxToPictureRect(el, region, opts.picRect))
+// --- Textbox overlay (cách 1) -------------------------------------------------
+// Ảnh gốc giữ nguyên làm nền slide, chỉ thêm các ô chữ chỉnh được ĐÈ LÊN
+// TRÊN ảnh — mỗi vùng text Gemini trả về một textbox, dùng đúng logic
+// vị trí/cỡ font/fit của code tạo lớp text cũ. Không dựng thêm shape,
+// photo, chip, icon hay avatar nào: ảnh gốc đã hiển thị tất cả, chỉ chữ
+// mới cần sửa được. Vì ảnh còn nguyên nên slide không thể vỡ layout như
+// kiểu tách lớp cũ (Gemini đoán tọa độ khác nhau mỗi lần chạy).
 
-  for (const el of sorted) {
+export interface BuildOverlaysOptions {
+  // Rect thật của phần tử hình trên slide (tọa độ thiết kế).
+  picRect: SlideRect
+  slideSize: { width: number; height: number }
+  // Bề rộng ảnh gửi Gemini (px) — mốc quy đổi fontSize dạng số.
+  smallWidth: number
+  // Hàm đo độ rộng chữ (mặc định đo thật bằng canvas; test truyền hàm ước
+  // lượng vì Node không có document).
+  measureText?: TextMeasure
+}
+
+export interface BuiltOverlays {
+  elements: PPTTextElement[]
+}
+
+// Nền của ô chữ overlay:
+// - Nằm trên shape màu đặc → lấy màu fill của shape làm nền (che chữ gốc
+//   sạch để chữ mới không bị bóng ma). Hộp có nền KHÔNG được tràn ra ngoài
+//   shape bên dưới: hộp bị kẹp vào đúng rect của shape.
+// - Chữ trên ảnh/nền trần → để trong suốt (chữ overlay cùng nội dung + cỡ
+//   đè lên chữ gốc). Khi phân vân thì chọn trong suốt.
+// Ô có nền dùng inset dọc 0, ngang 8 (chip thấp ~23px mà cỡ 16px cần
+// 16 × 1.4 = 22.4px nên inset 10px mặc định không vừa); chữ căn giữa dọc.
+const OVERLAY_FILL_INSET: [number, number, number, number] = [0, 8, 0, 8]
+
+interface ShapeUnderlay { rect: SlideRect; fill: string }
+
+// Giao 2 hộp, trả null nếu giao nhau quá nhỏ (< 2px một chiều).
+const intersectRect = (a: SlideRect, b: SlideRect): SlideRect | null => {
+  const left = Math.max(a.left, b.left)
+  const top = Math.max(a.top, b.top)
+  const right = Math.min(a.left + a.width, b.left + b.width)
+  const bottom = Math.min(a.top + a.height, b.top + b.height)
+  if (right - left < 2 || bottom - top < 2) return null
+  return { left, top, width: right - left, height: bottom - top }
+}
+
+// Shape màu đặc nằm ngay dưới vùng chữ: shape chứa tâm hộp chữ (chồng
+// nhau thì lấy shape trên cùng, tức shape đứng sau trong JSON).
+const shapeUnderText = (rect: SlideRect, shapes: ShapeUnderlay[]): ShapeUnderlay | null => {
+  const cx = rect.left + rect.width / 2
+  const cy = rect.top + rect.height / 2
+  let found: ShapeUnderlay | null = null
+  for (const s of shapes) {
+    if (cx >= s.rect.left && cx <= s.rect.left + s.rect.width &&
+      cy >= s.rect.top && cy <= s.rect.top + s.rect.height) found = s
+  }
+  return found
+}
+
+// Co cỡ chữ cho vừa đúng hộp cố định (không nới hộp): tìm cỡ lớn nhất
+// ≤ startSize mà chữ vừa (từng dòng ≤ availW, cao = số dòng × cỡ × 1.4
+// ≤ availH). Trả null nếu co tới 10px vẫn không vừa.
+export const shrinkFontToFit = (
+  text: string,
+  font: string,
+  boxW: number,
+  boxH: number,
+  startSize: number,
+  bold: boolean,
+  measure: TextMeasure,
+  insetV: number,
+  insetH: number,
+): number | null => {
+  const availW = Math.max(10, boxW - insetH * 2)
+  const availH = Math.max(10, boxH - insetV * 2)
+  const fits = (size: number): boolean => {
+    const lines = wrapTextLines(text, availW, s => measure(s, size, font, bold))
+    return lines.length * size * TEXT_LINE_HEIGHT <= availH &&
+      lines.every(l => measure(l, size, font, bold) <= availW)
+  }
+  if (fits(startSize)) return startSize
+  if (!fits(10)) return null
+  let lo = 10
+  let hi = startSize
+  while (hi - lo > 0.5) {
+    const mid = (lo + hi) / 2
+    if (fits(mid)) lo = mid
+    else hi = mid
+  }
+  return Math.max(10, Math.floor(lo))
+}
+
+// Dựng các textbox overlay từ kết quả phân tích: chỉ chữ, không shape,
+// không photo. Ô chữ đặt fixedHeight để chữ thừa bị kẹp trong khung thay
+// vì tràn ra chồng lên phần tử khác, cộng thêm autofit co chữ vừa khung
+// ngay sau khi dựng (ở hook).
+export const buildTextOverlaysFromAnalysis = (
+  analysis: LayoutAnalysis,
+  opts: BuildOverlaysOptions,
+): BuiltOverlays => {
+  const region = analysis.slideRegion ?? FULL_FRAME
+  const elements: PPTTextElement[] = []
+  // Rect các shape trên slide (để biết chữ nào nằm trên panel nhỏ + lấy
+  // màu nền cho ô chữ đè lên panel đó).
+  const shapeRects = (analysis.elements || [])
+    .filter((el): el is LayoutShapeElement => el.type === 'shape')
+    .map(el => ({ rect: mapRelBoxToPictureRect(el, region, opts.picRect), fill: el.fill || '#dddddd' }))
+  const shapeOnlyRects = shapeRects.map(s => s.rect)
+
+  for (const el of (analysis.elements || [])) {
+    if (el.type !== 'text') continue
     const rect = mapRelBoxToPictureRect(el, region, opts.picRect)
     if (rect.width < 2 || rect.height < 2) continue
 
-    if (el.type === 'text') {
-      const font = fontForText(el.text)
-      const rawSize = fontSizePx(el.fontSize, opts.slideSize.width, opts.smallWidth)
-      const measure = opts.measureText ?? measureTextWidthCanvas
-      // Hiệu chỉnh cỡ số khi Gemini trả chiều cao glyph thay vì cỡ em
-      // (chỉ chữ 1 dòng, không nằm trên panel nhỏ). CHỈ áp cho cỡ số:
-      // bucket S/M/L (M=28...) đã là thang em — hiệu chỉnh sẽ thổi phồng
-      // (v1 tên M=28 → 36px, vượt thật 27px).
-      const singleLine = !el.text.includes('\n') && rect.height <= rawSize * 1.9
-      const isNumeric = typeof el.fontSize === 'number'
-      const size = isNumeric
-        ? correctGlyphHeightSize(
-            el.text, font, rect.width, rect.height, rawSize, el.bold === true, measure,
-            isOnSmallPanel(rect, shapeRects), singleLine,
-          )
-        : rawSize
-      // Đo và chỉnh chữ cho vừa hộp trước khi dựng: hộp Gemini trả về ôm
-      // sát glyph nên chữ gốc luôn tràn — fitTextToBox co chữ (1 dòng: co
-      // theo chiều rộng rồi nới cao hộp; nhiều dòng: co theo chiều cao),
-      // giữ tâm nét chữ không đổi để không lệch khỏi panel/mép slide.
-      const fitted = fitTextToBox(el.text, font, rect.width, rect.height, size, el.bold === true, measure, {
-        top: rect.top,
-        left: rect.left,
-        align: el.align || 'left',
-        slideHeight: opts.slideSize.height,
-        slideWidth: opts.slideSize.width,
-        trustSize: isNumeric,
-      })
-      const textEl: PPTTextElement = {
-        type: 'text',
-        id: nanoid(10),
-        left: fitted.left,
-        top: fitted.top,
-        width: fitted.width,
-        height: fitted.height,
-        rotate: 0,
-        content: buildTextContent(el.text, fitted.fontSize, el.color || '#333333', font, el.bold === true, el.align || 'left'),
-        defaultFontName: font,
-        defaultColor: el.color || '#333333',
-        lineHeight: 1.4,
-        fixedHeight: true,
-      }
-      elements.push(textEl)
-    }
-    else if (el.type === 'shape') {
-      const shapeEl: PPTShapeElement = el.rounded
-        ? {
-            type: 'shape',
-            id: nanoid(10),
-            left: rect.left,
-            top: rect.top,
-            width: rect.width,
-            height: rect.height,
-            rotate: 0,
-            viewBox: [rect.width, rect.height],
-            path: SHAPE_PATH_FORMULAS[ShapePathFormulasKeys.ROUND_RECT].formula(rect.width, rect.height, [0.125]),
-            pathFormula: ShapePathFormulasKeys.ROUND_RECT,
-            keypoints: [0.125],
-            fill: el.fill || '#dddddd',
-            fixedRatio: false,
-          }
-        : {
-            type: 'shape',
-            id: nanoid(10),
-            left: rect.left,
-            top: rect.top,
-            width: rect.width,
-            height: rect.height,
-            rotate: 0,
-            viewBox: [200, 200],
-            path: RECT_PATH,
-            fill: el.fill || '#dddddd',
-            fixedRatio: false,
-          }
-      elements.push(shapeEl)
-    }
-    else {
-      const absBox = toAbsoluteBox(el, region)
-      let src = ''
-      try {
-        src = await opts.cropImage(absBox)
-      }
-      catch {
-        continue
-      }
-      if (!src) continue
-      // Độ nét crop khi hiển thị: px gốc của vùng cắt / inch hiển thị.
-      const cropPxW = (absBox.w / 1000) * opts.imgSize.width
-      const cropPxH = (absBox.h / 1000) * opts.imgSize.height
-      const dpi = Math.min(effectiveDpi(cropPxW, rect.width), effectiveDpi(cropPxH, rect.height))
-      if (dpi < MIN_DPI) {
-        lowDpiCrops.push({
-          label: el.label || 'ảnh cắt',
-          dpi,
-          pixelWidth: Math.round(cropPxW),
-          displayWidth: Math.round(rect.width),
-        })
-      }
-      const imgEl: PPTImageElement = {
-        type: 'image',
-        id: nanoid(10),
-        left: rect.left,
-        top: rect.top,
-        width: rect.width,
-        height: rect.height,
-        rotate: 0,
-        src,
-        fixedRatio: true,
-      }
-      elements.push(imgEl)
-    }
-  }
+    const font = fontForText(el.text)
+    const rawSize = fontSizePx(el.fontSize, opts.slideSize.width, opts.smallWidth)
+    const measure = opts.measureText ?? measureTextWidthCanvas
+    // Hiệu chỉnh cỡ số khi Gemini trả chiều cao glyph thay vì cỡ em
+    // (chỉ chữ 1 dòng, không nằm trên panel nhỏ). CHỈ áp cho cỡ số:
+    // bucket S/M/L (M=28...) đã là thang em — hiệu chỉnh sẽ thổi phồng.
+    const singleLine = !el.text.includes('\n') && rect.height <= rawSize * 1.9
+    const isNumeric = typeof el.fontSize === 'number'
+    const size = isNumeric
+      ? correctGlyphHeightSize(
+        el.text, font, rect.width, rect.height, rawSize, el.bold === true, measure,
+        isOnSmallPanel(rect, shapeOnlyRects), singleLine,
+      )
+      : rawSize
+    // Đo và chỉnh chữ cho vừa hộp trước khi dựng: hộp Gemini trả về ôm
+    // sát glyph nên chữ gốc luôn tràn — fitTextToBox co chữ (1 dòng: co
+    // theo chiều rộng rồi nới cao hộp; nhiều dòng: co theo chiều cao),
+    // giữ tâm nét chữ không đổi để không lệch khỏi panel/mép slide.
+    const fitted = fitTextToBox(el.text, font, rect.width, rect.height, size, el.bold === true, measure, {
+      top: rect.top,
+      left: rect.left,
+      align: el.align || 'left',
+      slideHeight: opts.slideSize.height,
+      slideWidth: opts.slideSize.width,
+      trustSize: isNumeric,
+    })
+    const color = el.color || '#333333'
 
-  // Chữ tối trên nền tối là mâu thuẫn (slide thật luôn đọc được): màu nền
-  // shape chắc chắn bị Gemini đọc sai — vd dải footer trắng bị đọc thành
-  // thanh xanh đặc, chữ © đen chìm luôn trên nền xanh. Màu chữ đọc thẳng
-  // từ nét chữ nên đáng tin hơn màu nền → đưa shape về trắng để chữ đọc
-  // được. Chỉ sửa khi cả chữ lẫn nền đều tối (tương phản < 2.5).
-  for (const el of elements) {
-    if (el.type !== 'text') continue
-    const textEl = el as PPTTextElement
-    const cx = textEl.left + textEl.width / 2
-    const cy = textEl.top + textEl.height / 2
-    const under = elements.filter(
-      (e): e is PPTShapeElement =>
-        e.type === 'shape' && cx >= e.left && cx <= e.left + e.width &&
-        cy >= e.top && cy <= e.top + e.height,
+    // Nền: shape màu đặc nằm ngay dưới tâm chữ thì lấy fill của nó; chữ
+    // tối trên nền tối (tương phản < 3.5) là màu nền bị Gemini đọc sai
+    // (vd dải footer trắng bị đọc thành thanh xanh đặc) → để trong suốt
+    // cho chữ đọc được trên nền thật của ảnh.
+    const under = shapeUnderText(
+      { left: fitted.left, top: fitted.top, width: fitted.width, height: fitted.height },
+      shapeRects,
     )
-    const shape = under[under.length - 1]
-    if (!shape) continue
-    const fg = textEl.defaultColor || '#333333'
-    if (
-      contrastRatio(fg, shape.fill) < 3.5 &&
-      relativeLuminance(shape.fill) < 0.25 &&
-      relativeLuminance(fg) < 0.4
-    ) {
-      shape.fill = '#ffffff'
+    let fill: string | undefined
+    let box: SlideRect = { left: fitted.left, top: fitted.top, width: fitted.width, height: fitted.height }
+    let fontSize = fitted.fontSize
+    if (under && !(contrastRatio(color, under.fill) < 3.5 &&
+      relativeLuminance(under.fill) < 0.25 && relativeLuminance(color) < 0.4)) {
+      // Hộp có nền không được tràn ra ngoài shape: kẹp hộp vào shape,
+      // co chữ cho vừa hộp đã kẹp; không vừa thì để trong suốt.
+      const clamped = intersectRect(box, under.rect)
+      if (clamped) {
+        const shrunk = shrinkFontToFit(el.text, font, clamped.width, clamped.height, fontSize, el.bold === true, measure, OVERLAY_FILL_INSET[0], OVERLAY_FILL_INSET[1])
+        if (shrunk !== null) {
+          fill = under.fill
+          box = clamped
+          fontSize = shrunk
+        }
+      }
     }
+
+    const textEl: PPTTextElement = {
+      type: 'text',
+      id: nanoid(10),
+      left: box.left,
+      top: box.top,
+      width: box.width,
+      height: box.height,
+      rotate: 0,
+      content: buildTextContent(el.text, fontSize, color, font, el.bold === true, el.align || 'left'),
+      defaultFontName: font,
+      defaultColor: color,
+      lineHeight: 1.4,
+      fixedHeight: true,
+    }
+    if (fill) {
+      textEl.fill = fill
+      textEl.inset = OVERLAY_FILL_INSET
+      textEl.vAlign = 'middle'
+    }
+    elements.push(textEl)
   }
 
-  const built: BuiltSlide = { elements, lowDpiCrops }
-  if (analysis.background && analysis.background.toLowerCase() !== '#ffffff') {
-    built.background = { type: 'solid', color: analysis.background }
-  }
-  return built
+  return { elements }
 }
 
-// Chọn các ảnh trong danh sách phần tử đang chọn để tách tại chỗ (kiểu
-// Canva Magic Layers: bấm menu là tách luôn ảnh đang chọn, không hỏi
-// file). Chế độ sửa master: phần tử đang chọn nằm trong master, không
-// tách tại slide — trả [] để luồng chọn file mở ra như cũ. Lẫn phần tử
-// khác (chữ/shape) thì chỉ lấy ảnh, bỏ qua phần còn lại.
+// Chọn các ảnh trong danh sách phần tử đang chọn để thêm textbox overlay
+// ngay tại chỗ (bấm menu là chạy luôn ảnh đang chọn, không hỏi file).
+// Chế độ sửa master: phần tử đang chọn nằm trong master, không xử lý tại
+// slide — trả [] để luồng chọn file mở ra như cũ. Lẫn phần tử khác
+// (chữ/shape) thì chỉ lấy ảnh, bỏ qua phần còn lại.
 export const pickImagesToSplit = (elements: PPTElement[] | undefined | null, isEditingMaster: boolean): PPTImageElement[] => {
   if (isEditingMaster || !elements) return []
   return elements.filter((el): el is PPTImageElement => el.type === 'image')
 }
 
-// Thay 1 phần tử trong danh sách bằng các layer mới ngay tại vị trí cũ
-// (giữ nguyên thứ tự lớp). Trả null nếu không tìm thấy phần tử cần thay.
-export const replaceElementWithLayers = (elements: PPTElement[], targetId: string, layers: PPTElement[]): PPTElement[] | null => {
+// Chèn các textbox overlay ngay SAU phần tử ảnh (nằm trên ảnh, ảnh giữ
+// nguyên id/vị trí/kích thước/thứ tự lớp, các phần tử khác không đổi).
+// Trả null nếu không tìm thấy ảnh.
+export const insertOverlaysAboveElement = (elements: PPTElement[], targetId: string, overlays: PPTElement[]): PPTElement[] | null => {
   const idx = elements.findIndex(el => el.id === targetId)
   if (idx < 0) return null
   const next = [...elements]
-  next.splice(idx, 1, ...layers)
+  next.splice(idx + 1, 0, ...overlays)
   return next
 }
 
 // --- Helper ảnh trên canvas ---
 
 export interface LoadedImage {
-  // Ảnh GỐC (dataURL, đủ độ phân giải) — dùng chèn vào slide và cắt vùng
-  // photo. KHÔNG thu nhỏ file upload: chèn hay cắt đều giữ nguyên gốc để
-  // không tụt dưới 72dpi.
+  // Ảnh GỐC (dataURL, đủ độ phân giải) — dùng chèn vào slide làm nền.
+  // KHÔNG thu nhỏ file upload: giữ nguyên gốc để không tụt dưới 72dpi.
   dataUrl: string
   width: number
   height: number
@@ -823,23 +821,4 @@ export const prepareImageDataUrl = async (dataUrl: string, maxDim = 1280): Promi
 export const prepareImageFile = async (file: File, maxDim = 1280): Promise<LoadedImage> => {
   const dataUrl = await readFileAsDataURL(file)
   return prepareImageDataUrl(dataUrl, maxDim)
-}
-
-// Cắt đúng 1 vùng (tọa độ tuyệt đối 0-1000 theo toàn ảnh) từ ẢNH GỐC đủ độ
-// phân giải, trả về dataURL JPEG. KHÔNG dùng bản thu nhỏ gửi Gemini để
-// cắt — cắt từ bản nhỏ là tự làm mờ ảnh đầu ra.
-// Vùng cắt giữ nguyên tỉ lệ gốc nên ảnh đặt lên slide không bị méo.
-export const cropImageRegion = async (loaded: LoadedImage, box: RelBox): Promise<string> => {
-  const img = await loadImageElement(loaded.dataUrl)
-  const sx = (box.x / 1000) * loaded.width
-  const sy = (box.y / 1000) * loaded.height
-  const sw = Math.max(1, (box.w / 1000) * loaded.width)
-  const sh = Math.max(1, (box.h / 1000) * loaded.height)
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(sw)
-  canvas.height = Math.round(sh)
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Không tạo được canvas để cắt ảnh')
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height)
-  return canvas.toDataURL('image/jpeg', 0.9)
 }

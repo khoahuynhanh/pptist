@@ -1,40 +1,37 @@
-// Ảnh → Layout kiểu Canva Magic Layers: chọn 1 hoặc nhiều hình, Gemini
-// đọc hình rồi TÁCH thành các layer SỬA ĐƯỢC (ô chữ, hình khối, ảnh cắt từ
-// gốc) — tuyệt đối KHÔNG dán nguyên hình làm nền.
+// Ảnh → Layout (cách 1): chọn 1 hoặc nhiều hình, Gemini đọc hình rồi
+// thêm các textbox CHỈNH ĐƯỢC đè lên trên hình đó — ảnh gốc giữ nguyên
+// làm nền slide (cùng id, vị trí, kích thước, thứ tự lớp — không xóa,
+// không dời). Chỉ text cần sửa được; ảnh gốc đã hiển thị tất cả nên
+// không dựng thêm shape/photo/chip/icon/avatar nào. Vì ảnh còn nguyên nên
+// slide không thể vỡ layout như kiểu tách lớp cũ (Gemini đoán tọa độ khác
+// nhau mỗi lần chạy nên các lớp vẽ lại lệch nhau).
 //
 // Hai đường vào (bấm mục menu "Ảnh → Layout"):
-//   A. Đang chọn 1 (hoặc nhiều) ảnh trên slide → tách LUÔN các ảnh đó
-//      ngay tại chỗ, KHÔNG hỏi file (đúng kiểu Canva: chọn ảnh trên
-//      canvas rồi chuyển thẳng thành layer). Lẫn phần tử khác thì chỉ
-//      tách các ảnh, bỏ qua phần còn lại.
-//   B. Không chọn ảnh nào → mở hộp chọn file (luồng chèn-trước-tách-sau):
-//      chèn hình GỐC vào 1 slide mới (nằm vừa khung slide, letterbox căn
-//      giữa nếu tỉ lệ khác) rồi tách tại chỗ.
+//   A. Đang chọn 1 (hoặc nhiều) ảnh trên slide → thêm overlay LUÔN cho
+//      các ảnh đó ngay tại chỗ, KHÔNG hỏi file. Lẫn phần tử khác thì chỉ
+//      xử lý các ảnh, bỏ qua phần còn lại.
+//   B. Không chọn ảnh nào → mở hộp chọn file (luồng chèn-trước): chèn
+//      hình GỐC vào 1 slide mới (nằm vừa khung slide, letterbox căn giữa
+//      nếu tỉ lệ khác) rồi thêm overlay lên trên hình đó.
+// Nếu Gemini lỗi thì hình vẫn ở nguyên trên slide (chưa thêm ô chữ) để
+// user bấm lại thử, không mất gì.
 //
-// Luồng tách 1 hình (dùng chung cho cả 2 đường):
-//   1. Nạp ảnh gốc (file mới up, hoặc src của phần tử ảnh đang chọn —
-//      dataURL dùng thẳng, URL ngoài thì tải về trước).
-//   2. Gemini phân tích hình (bản thu nhỏ tối đa 1280px CHỈ để phân tích,
-//      không dùng hiển thị) và trả JSON bố cục.
-//   3. App dựng các layer và THAY THẾ hình đó ngay tại chỗ (cùng slide),
-//      tọa độ map theo rect thật của hình — không dùng viewportSize hay
-//      giả định kích thước slide nên không lệch tỉ lệ.
-//   4. Co chữ các ô vừa dựng cho vừa khung (chống tràn/chồng chữ).
-//   Nếu Gemini lỗi thì hình vẫn ở nguyên trên slide (chưa tách lớp) để
-//   user bấm lại thử, không mất gì.
+// Nền textbox overlay (xem utils/imageToLayout): chữ nằm trên shape màu
+// đặc thì lấy màu fill của shape làm nền (che chữ gốc sạch); chữ trên
+// ảnh/nền trần thì để trong suốt. Hộp có nền không tràn ra ngoài shape.
 //
 // Chất lượng hình — tối thiểu 72dpi (xem trên PC):
-// - Chèn và cắt đều dùng FILE GỐC đủ độ phân giải, không nén/thu nhỏ thêm,
+// - Chèn hình dùng FILE GỐC đủ độ phân giải, không nén/thu nhỏ thêm,
 //   không tự upscale. File gốc vốn đã dưới 72dpi ở kích thước hiển thị thì
 //   báo mờ rõ trong thông báo hoàn tất (tên file + dpi thực tế).
 //
-// Hoàn tác: toàn bộ đợt (chèn hình + tách lớp) bọc trong MỘT snapshot:
+// Hoàn tác: toàn bộ đợt (chèn hình + thêm overlay) bọc trong MỘT snapshot:
 // flush trước khi chạy, 1 snapshot sau khi xong — một Ctrl+Z gỡ hết
 // (kể cả khi 1 slide giữa đợt bị lỗi và dừng lại).
 //
-// Quy tắc dựng slide:
-// - Mỗi ảnh tạo 1 slide mới chèn sau slide hiện tại, theo thứ tự đã chọn.
-// - Vùng photo được CẮT đúng vùng đó từ ảnh gốc bằng canvas (giữ tỉ lệ).
+// Quy tắc dựng overlay:
+// - Mỗi ảnh tạo 1 slide mới chèn sau slide hiện tại (đường B), theo thứ
+//   tự đã chọn; đường A xử lý ngay trên slide hiện tại.
 // - Chữ chép nguyên văn từ ảnh, font theo ngôn ngữ: có kana/kanji thì
 //   Meiryo, còn lại Roboto (đúng quy tắc đã chốt cho tính năng dịch).
 // - Ô chữ đặt fixedHeight để chữ thừa bị kẹp trong khung thay vì tràn ra
@@ -52,16 +49,15 @@ import { fitTextBox } from '@/utils/translateAutofit'
 import type { PPTElement, PPTImageElement, PPTTextElement, Slide } from '@/types/slides'
 import {
   MIN_DPI,
-  buildSlideFromAnalysis,
+  buildTextOverlaysFromAnalysis,
   checkPictureSharpness,
-  cropImageRegion,
   fitPictureRect,
+  insertOverlaysAboveElement,
   pickImagesToSplit,
   prepareImageDataUrl,
   prepareImageFile,
-  replaceElementWithLayers,
   sanitizeAnalysis,
-  type BuiltSlide,
+  type BuiltOverlays,
   type LoadedImage,
   type SlideRect,
 } from '@/utils/imageToLayout'
@@ -125,6 +121,8 @@ export default () => {
   // Co chữ các ô vừa dựng cho vừa khung (dùng lại logic autofit của tính
   // năng dịch — đo bằng div ẩn, chỉ thu nhỏ, dừng ở 60% cỡ gốc). Chạy
   // trong trình duyệt. Trả về số ô đã co và chữ các ô vẫn tràn ở sàn 60%.
+  // Mỗi ô dùng đúng inset của nó (ô có nền: [0,8,0,8]; ô trong suốt:
+  // [10,10,10,10]) để đo đúng như lúc render thật.
   const autofitBuiltTexts = (elements: PPTElement[], slideHeight: number): { fitted: number; stillOverflowing: string[] } => {
     let fitted = 0
     const stillOverflowing: string[] = []
@@ -135,7 +133,7 @@ export default () => {
       const result = fitTextBox(textEl.content, {
         width: textEl.width,
         height: textEl.height,
-        inset: [10, 10, 10, 10],
+        inset: textEl.inset ?? [10, 10, 10, 10],
         fontFamily: textEl.defaultFontName,
         lineHeight: textEl.lineHeight ?? 1.4,
       }, textEl.top, slideHeight, true)
@@ -149,9 +147,9 @@ export default () => {
     return { fitted, stillOverflowing }
   }
 
-  // Phân tích 1 ảnh đã nạp bằng Gemini rồi dựng các layer thay thế.
-  // Dùng chung cho cả 2 đường: chèn file mới và tách ảnh đang chọn.
-  // Trả về các layer đã dựng (caller tự chèn/thay thế tại chỗ).
+  // Phân tích 1 ảnh đã nạp bằng Gemini rồi dựng các textbox overlay đè
+  // lên hình. Dùng chung cho cả 2 đường: chèn file mới và ảnh đang chọn.
+  // Trả về các overlay đã dựng (caller tự chèn lên trên hình tại chỗ).
   const convertLoadedImage = async (
     loaded: LoadedImage,
     picRect: SlideRect,
@@ -160,7 +158,7 @@ export default () => {
     apiKey: string,
     warnings: string[],
     label: string,
-  ): Promise<{ built: BuiltSlide }> => {
+  ): Promise<{ built: BuiltOverlays }> => {
     const raw = await geminiAnalyzeImage(
       loaded.smallBase64,
       loaded.smallMimeType,
@@ -172,15 +170,13 @@ export default () => {
     if (!analysis || !analysis.elements || !analysis.elements.length) {
       throw new Error('Gemini không nhận ra bố cục trong hình này')
     }
-    const built = await buildSlideFromAnalysis(analysis, {
+    const built = buildTextOverlaysFromAnalysis(analysis, {
       picRect,
       slideSize: { width: slideWidth, height: slideHeight },
-      imgSize: { width: loaded.width, height: loaded.height },
       smallWidth: loaded.smallWidth,
-      cropImage: (box) => cropImageRegion(loaded, box),
     })
-    for (const crop of built.lowDpiCrops) {
-      warnings.push(`"${label}": ảnh "${crop.label}" chỉ đạt ${Math.round(crop.dpi)}dpi (gốc ${crop.pixelWidth}px) — sẽ hơi mờ`)
+    if (!built.elements.length) {
+      throw new Error('Gemini không đọc được chữ nào trong hình này')
     }
     const autofit = autofitBuiltTexts(built.elements, slideHeight)
     if (autofit.stillOverflowing.length) {
@@ -191,7 +187,7 @@ export default () => {
 
   // Nạp ảnh từ src của phần tử ảnh đang chọn: dataURL (ảnh user up lên)
   // dùng thẳng; URL ngoài thì tải về trước. Máy chủ ảnh chặn CORS/không
-  // đọc được thì báo rõ tiếng Việt và dừng — không tách ra slide rỗng.
+  // đọc được thì báo rõ tiếng Việt và dừng — không thêm ô chữ nào.
   const loadImageFromSrc = async (src: string): Promise<LoadedImage> => {
     if (src.startsWith('data:')) return prepareImageDataUrl(src)
     try {
@@ -214,19 +210,19 @@ export default () => {
     }
   }
 
-  // Ảnh đang chọn trên slide hiện tại (để tách tại chỗ kiểu Canva Magic
-  // Layers). Lẫn phần tử khác thì chỉ lấy ảnh, bỏ qua phần còn lại.
+  // Ảnh đang chọn trên slide hiện tại (để thêm overlay tại chỗ). Lẫn phần
+  // tử khác thì chỉ lấy ảnh, bỏ qua phần còn lại.
   const getSelectedImages = (): PPTImageElement[] => {
     const mainStore = useMainStore()
     return pickImagesToSplit(mainStore.activeElementList, mainStore.isEditingMaster)
   }
 
-  // Bấm mục menu "Ảnh → Layout": đang chọn ảnh trên slide thì tách luôn
-  // các ảnh đó tại chỗ, KHÔNG hỏi file; không chọn ảnh nào thì trả
+  // Bấm mục menu "Ảnh → Layout": đang chọn ảnh trên slide thì thêm overlay
+  // luôn cho các ảnh đó tại chỗ, KHÔNG hỏi file; không chọn ảnh nào thì trả
   // 'pick-files' để header mở hộp chọn file như cũ.
   const clickImageToLayout = (): 'selected' | 'pick-files' | 'need-key' | 'busy' => {
     if (building.value) {
-      message.info('Đang dựng slide, vui lòng chờ...')
+      message.info('Đang thêm ô chữ, vui lòng chờ...')
       return 'busy'
     }
     const images = getSelectedImages()
@@ -240,10 +236,10 @@ export default () => {
     return 'selected'
   }
 
-  // Tách các ảnh ĐANG CHỌN trên slide hiện tại ngay tại chỗ (đường A):
-  // lấy src làm nguồn, map theo rect thật của từng ảnh, thay thế ảnh bằng
-  // các layer mới trên cùng slide. Nhiều ảnh thì tách lần lượt trong cùng
-  // 1 đợt, 1 Ctrl+Z gỡ hết như luồng chọn file.
+  // Thêm overlay cho các ảnh ĐANG CHỌN trên slide hiện tại ngay tại chỗ
+  // (đường A): lấy src làm nguồn, map theo rect thật của từng ảnh, ảnh gốc
+  // giữ nguyên, chỉ thêm các textbox overlay ngay trên ảnh. Nhiều ảnh thì
+  // làm lần lượt trong cùng 1 đợt, 1 Ctrl+Z gỡ hết như luồng chọn file.
   const runSplitSelectedImages = async (images: PPTImageElement[]) => {
     const mainStore = useMainStore()
     const slidesStore = useSlidesStore()
@@ -254,6 +250,7 @@ export default () => {
 
     building.value = true
     let convertedCount = 0
+    let overlayCount = 0
     let failedIndex = 0
     let failedReason = ''
     const warnings: string[] = []
@@ -270,46 +267,47 @@ export default () => {
       for (let i = 0; i < images.length; i++) {
         const picEl = images[i]
         const label = `Ảnh ${i + 1}`
-        progressText.value = `Đang dựng slide ${i + 1}/${images.length}...`
+        progressText.value = `Đang thêm ô chữ ${i + 1}/${images.length}...`
         try {
           // Ảnh còn trên slide hiện tại không (đề phòng đã bị xóa/xê dịch
           // sau khi bấm menu mà trước khi chạy).
           const current = slidesStore.currentSlide
           const found = current?.elements.find(el => el.id === picEl.id)
-          if (!found || found.type !== 'image') throw new Error('Ảnh đã bị xóa khỏi slide, chọn lại rồi tách giúp mình')
+          if (!found || found.type !== 'image') throw new Error('Ảnh đã bị xóa khỏi slide, chọn lại rồi bấm lại giúp mình')
           const imgEl = found as PPTImageElement
           // Ảnh đang xoay/lật/cắt thì rect trên slide không còn khớp với
-          // ảnh gốc — tách ra sẽ lệch, bỏ qua cho chắc.
+          // ảnh gốc — overlay sẽ lệch, bỏ qua cho chắc.
           if (imgEl.rotate || imgEl.flipH || imgEl.flipV || imgEl.clip) {
-            throw new Error('Ảnh đang bị xoay/lật/cắt, hãy đưa về trạng thái gốc rồi tách lại')
+            throw new Error('Ảnh đang bị xoay/lật/cắt, hãy đưa về trạng thái gốc rồi thử lại')
           }
 
           const loaded = await loadImageFromSrc(imgEl.src)
           const picRect: SlideRect = { left: imgEl.left, top: imgEl.top, width: imgEl.width, height: imgEl.height }
 
           // Độ nét ảnh trên slide: dùng đúng ảnh gốc, không nén thêm.
-          // Dưới 72dpi thì ảnh tách ra sẽ mờ — báo rõ, không im lặng.
+          // Dưới 72dpi thì ảnh sẽ mờ — báo rõ, không im lặng.
           const sharp = checkPictureSharpness(loaded.width, loaded.height, picRect)
           if (!sharp.ok) {
-            warnings.push(`"${label}" chỉ đạt ${Math.round(sharp.dpi)}dpi (hình gốc ${loaded.width}×${loaded.height}, cần tối thiểu ${Math.round(picRect.width * MIN_DPI / 96)}×${Math.round(picRect.height * MIN_DPI / 96)}) — ảnh tách ra sẽ hơi mờ`)
+            warnings.push(`"${label}" chỉ đạt ${Math.round(sharp.dpi)}dpi (hình gốc ${loaded.width}×${loaded.height}, cần tối thiểu ${Math.round(picRect.width * MIN_DPI / 96)}×${Math.round(picRect.height * MIN_DPI / 96)}) — ảnh sẽ hơi mờ`)
           }
 
           const { built } = await convertLoadedImage(loaded, picRect, slideWidth, slideHeight, apiKey, warnings, label)
 
-          // Thay thế ảnh bằng các layer ngay tại chỗ (giữ đúng vị trí
-          // trong danh sách phần tử để thứ tự lớp không đổi).
+          // Ảnh gốc giữ nguyên; chỉ thêm các textbox overlay ngay trên ảnh
+          // (giữ đúng vị trí trong danh sách phần tử để thứ tự lớp không đổi).
           const elements = [...(slidesStore.currentSlide?.elements || [])]
-          const nextElements = replaceElementWithLayers(elements, imgEl.id, built.elements)
-          if (!nextElements) throw new Error('Ảnh đã bị xóa khỏi slide, chọn lại rồi tách giúp mình')
+          const nextElements = insertOverlaysAboveElement(elements, imgEl.id, built.elements)
+          if (!nextElements) throw new Error('Ảnh đã bị xóa khỏi slide, chọn lại rồi bấm lại giúp mình')
           slidesStore.updateSlide(
-            { elements: nextElements, ...(built.background ? { background: built.background } : {}) },
+            { elements: nextElements },
             slidesStore.currentSlide?.id,
           )
           newLayerIds.push(...built.elements.map(el => el.id))
+          overlayCount += built.elements.length
           convertedCount++
         }
         catch (err: any) {
-          // Dừng cả đợt, giữ lại các ảnh đã tách xong.
+          // Dừng cả đợt, giữ lại các ảnh đã thêm overlay xong.
           failedIndex = i + 1
           failedReason = mapGeminiTextError(err)
           break
@@ -317,16 +315,16 @@ export default () => {
       }
 
       if (!convertedCount) {
-        message.error(failedReason || 'Không tách được ảnh nào')
+        message.error(failedReason || 'Không thêm được ô chữ nào')
         return
       }
 
       // MỘT snapshot cho toàn bộ đợt: một Ctrl+Z gỡ hết.
       await snapshotStore.addSnapshot()
-      // Chọn sẵn các layer vừa tách để user thấy kết quả ngay.
+      // Chọn sẵn các ô chữ vừa thêm để user thấy kết quả ngay.
       if (newLayerIds.length) mainStore.setActiveElementIdList(newLayerIds)
 
-      const parts: string[] = [`Đã tách xong ${convertedCount} ảnh trên slide.`]
+      const parts: string[] = [`Đã thêm ${overlayCount} ô chữ đè lên ${convertedCount} ảnh trên slide.`]
       if (failedIndex > 0) parts.push(`Ảnh ${failedIndex} lỗi, đã dừng lại: ${failedReason}.`)
       if (warnings.length) parts.push(`Lưu ý: ${warnings.join(' ')}`)
       const summary = parts.join(' ')
@@ -351,6 +349,7 @@ export default () => {
 
     building.value = true
     let convertedCount = 0
+    let overlayCount = 0
     let pictureOnlyCount = 0
     let failedSlide = 0
     let failedReason = ''
@@ -378,11 +377,11 @@ export default () => {
           // 72dpi thì hình sẽ mờ — báo rõ, không im lặng, không upscale.
           const sharp = checkPictureSharpness(loaded.width, loaded.height, picRect)
           if (!sharp.ok) {
-            warnings.push(`"${file.name}" chỉ đạt ${Math.round(sharp.dpi)}dpi (hình gốc ${loaded.width}×${loaded.height}, cần tối thiểu ${Math.round(picRect.width * MIN_DPI / 96)}×${Math.round(picRect.height * MIN_DPI / 96)}) — chữ tách ra vẫn nét nhưng ảnh sẽ hơi mờ`)
+            warnings.push(`"${file.name}" chỉ đạt ${Math.round(sharp.dpi)}dpi (hình gốc ${loaded.width}×${loaded.height}, cần tối thiểu ${Math.round(picRect.width * MIN_DPI / 96)}×${Math.round(picRect.height * MIN_DPI / 96)}) — chữ thêm vào vẫn nét nhưng ảnh sẽ hơi mờ`)
           }
 
           // 1. Chèn hình GỐC vào slide mới trước (hình nằm vừa khung, đúng
-          // vị trí) — user nhìn thấy hình đã đặt đúng rồi mới tách lớp.
+          // vị trí) — user nhìn thấy hình đã đặt đúng rồi mới thêm ô chữ.
           const picEl: PPTImageElement = {
             type: 'image',
             id: nanoid(10),
@@ -403,20 +402,21 @@ export default () => {
           const newSlideId = newSlide.id
           pictureInserted = true
 
-          // 2-4. Gemini phân tích rồi dựng các layer thay thế hình ngay
-          // tại chỗ (chống tràn chữ luôn trong bước này).
+          // 2-3. Gemini phân tích rồi dựng các textbox overlay đè lên hình
+          // (chống tràn chữ luôn trong bước này).
           const { built } = await convertLoadedImage(loaded, picRect, slideWidth, slideHeight, apiKey, warnings, file.name)
 
-          // 5. Thay thế hình bằng các layer đã tách.
+          // 4. Ảnh gốc giữ nguyên làm nền; chỉ thêm các textbox overlay lên trên.
           slidesStore.updateSlide(
-            { elements: built.elements, ...(built.background ? { background: built.background } : {}) },
+            { elements: [picEl, ...built.elements] },
             newSlideId,
           )
+          overlayCount += built.elements.length
           convertedCount++
         }
         catch (err: any) {
-          // Dừng cả đợt. Slide hình vừa chèn (nếu có) vẫn ở đó, chưa tách
-          // lớp — user bấm lại để thử, không mất hình.
+          // Dừng cả đợt. Slide hình vừa chèn (nếu có) vẫn ở đó, chưa thêm
+          // ô chữ — user bấm lại để thử, không mất hình.
           if (pictureInserted) pictureOnlyCount++
           failedSlide = i + 1
           failedReason = mapGeminiTextError(err)
@@ -429,12 +429,12 @@ export default () => {
         return
       }
 
-      // MỘT snapshot cho toàn bộ đợt (chèn hình + tách lớp): một Ctrl+Z gỡ hết.
+      // MỘT snapshot cho toàn bộ đợt (chèn hình + thêm overlay): một Ctrl+Z gỡ hết.
       await snapshotStore.addSnapshot()
 
       const parts: string[] = []
-      if (convertedCount) parts.push(`Đã tách xong ${convertedCount} slide từ ảnh.`)
-      if (pictureOnlyCount) parts.push(`${pictureOnlyCount} slide chỉ chèn được hình, chưa tách lớp.`)
+      if (convertedCount) parts.push(`Đã thêm ${overlayCount} ô chữ lên ${convertedCount} slide từ ảnh.`)
+      if (pictureOnlyCount) parts.push(`${pictureOnlyCount} slide chỉ chèn được hình, chưa thêm ô chữ.`)
       if (failedSlide > 0) parts.push(`Slide ${failedSlide} lỗi, đã dừng lại: ${failedReason}.`)
       if (warnings.length) parts.push(`Lưu ý: ${warnings.join(' ')}`)
       const summary = parts.join(' ')
@@ -461,7 +461,7 @@ export default () => {
   const requestImageToLayout = (files: FileList | File[]): 'started' | 'need-key' | 'busy' => {
     const list = Array.from(files).filter(file => file.type.startsWith('image/'))
     if (building.value) {
-      message.info('Đang dựng slide, vui lòng chờ...')
+      message.info('Đang thêm ô chữ, vui lòng chờ...')
       return 'busy'
     }
     if (!list.length) {
