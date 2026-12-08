@@ -526,3 +526,88 @@ export const screenPointToViewBox = (
   const y = (flipV ? scaleHeight - offsetY : offsetY) / canvasScale / renderScaleY
   return { x, y }
 }
+
+/** Khung hình của shape — đủ để đổi hệ tọa độ viewBox ↔ slide (px viewport). */
+export interface ShapeFrameGeometry {
+  left: number
+  top: number
+  width: number
+  height: number
+  rotate: number
+  flipH?: boolean
+  flipV?: boolean
+  viewBox: [number, number]
+}
+
+/**
+ * Đổi điểm trong hệ viewBox của shape sang hệ slide (px viewport): scale
+ * theo tỉ lệ render → lật (đối xứng qua tâm khung, cùng chiều toScreenX/
+ * toScreenY trong ShapeElementOperate) → xoay quanh tâm khung theo `rotate`
+ * (CSS rotate của div cha) → cộng (left, top).
+ */
+export const viewBoxPointToSlide = (el: ShapeFrameGeometry, point: PathPoint): PathPoint => {
+  const renderScaleX = el.width / (el.viewBox[0] || 1)
+  const renderScaleY = el.height / (el.viewBox[1] || 1)
+  let fx = point.x * renderScaleX
+  let fy = point.y * renderScaleY
+  if (el.flipH) fx = el.width - fx
+  if (el.flipV) fy = el.height - fy
+  const rad = (el.rotate || 0) * Math.PI / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
+  const cx = el.width / 2
+  const cy = el.height / 2
+  const rx = (fx - cx) * cos - (fy - cy) * sin
+  const ry = (fx - cx) * sin + (fy - cy) * cos
+  return { x: el.left + cx + rx, y: el.top + cy + ry }
+}
+
+/**
+ * Nghịch đảo của viewBoxPointToSlide: điểm hệ slide → hệ viewBox của shape.
+ * Trừ tâm khung → xoay ngược -rotate → cộng lại tâm khung → bỏ lật → chia
+ * tỉ lệ render.
+ */
+export const slidePointToViewBox = (el: ShapeFrameGeometry, point: PathPoint): PathPoint => {
+  const renderScaleX = el.width / (el.viewBox[0] || 1)
+  const renderScaleY = el.height / (el.viewBox[1] || 1)
+  const rad = (el.rotate || 0) * Math.PI / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
+  const cx = el.width / 2
+  const cy = el.height / 2
+  const dx = point.x - (el.left + cx)
+  const dy = point.y - (el.top + cy)
+  const fx = dx * cos + dy * sin + cx
+  const fy = -dx * sin + dy * cos + cy
+  const x = (el.flipH ? el.width - fx : fx) / renderScaleX
+  const y = (el.flipV ? el.height - fy : fy) / renderScaleY
+  return { x, y }
+}
+
+/**
+ * Làm tròn điểm về giao lưới gần nhất (bội số của gridSize). gridSize <= 0
+ * (lưới tắt) thì trả nguyên điểm, không snap.
+ */
+export const snapPointToGrid = (point: PathPoint, gridSize: number): PathPoint => {
+  if (!gridSize || gridSize <= 0) return { ...point }
+  const snap = (v: number) => {
+    const r = Math.round(v / gridSize) * gridSize
+    return r === 0 ? 0 : r
+  }
+  return { x: snap(point.x), y: snap(point.y) }
+}
+
+/**
+ * Snap điểm viewBox về lưới: đổi sang hệ slide (nơi lưới được vẽ) → làm
+ * tròn về bội số gridSize → đổi ngược về viewBox. Snap ở hệ slide nên điểm
+ * rơi đúng lên giao lưới nhìn thấy, bất kể shape xoay/lật hay lệch lưới;
+ * tọa độ viewBox sau snap có thể không tròn — bình thường.
+ */
+export const snapViewBoxPointToGrid = (
+  el: ShapeFrameGeometry,
+  point: PathPoint,
+  gridSize: number,
+): PathPoint => {
+  if (!gridSize || gridSize <= 0) return { ...point }
+  return slidePointToViewBox(el, snapPointToGrid(viewBoxPointToSlide(el, point), gridSize))
+}

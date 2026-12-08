@@ -40,6 +40,14 @@
       >Sửa điểm</CheckboxButton>
     </div>
 
+    <div class="row" v-if="isEditingShapePoints">
+      <CheckboxButton
+        style="flex: 1;"
+        :checked="snapToGrid"
+        @click="toggleSnapToGrid()"
+      >Bám lưới</CheckboxButton>
+    </div>
+
     <ElementFlip />
 
     <Divider />
@@ -337,7 +345,7 @@ import FileInput from '@/components/FileInput.vue'
 
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
-const { handleElement, handleElementId, shapeFormatPainter, editingShapePointsElementId } = storeToRefs(mainStore)
+const { handleElement, handleElementId, shapeFormatPainter, editingShapePointsElementId, snapToGrid } = storeToRefs(mainStore)
 
 const handleShapeElement = handleElement as Ref<PPTShapeElement>
 
@@ -466,6 +474,14 @@ const isEditingShapePoints = computed(() => editingShapePointsElementId.value ==
 const toggleEditShapePoints = () => {
   if (handleShapeElement.value.lock) return
   mainStore.setEditingShapePointsElementId(isEditingShapePoints.value ? '' : handleElementId.value)
+}
+
+// Bám lưới: kéo/thêm điểm neo dính vào đường lưới (chỉ hiện khi đang Sửa điểm)
+const toggleSnapToGrid = () => {
+  const next = !snapToGrid.value
+  mainStore.setSnapToGrid(next)
+  // Bật snap mà lưới đang tắt thì tự hiện lưới mức 50 để thấy đường mà bám
+  if (next && mainStore.gridLineSize === 0) mainStore.setGridLineSize(50)
 }
 
 const updateElement = (props: Partial<PPTShapeElement>) => {

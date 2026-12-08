@@ -15,6 +15,7 @@ import {
   insertPointOnSegment,
   deletePathNode,
   countSubpathVertices,
+  snapViewBoxPointToGrid,
   type EditCommand,
   type ShapePathNode,
 } from '@/utils/svgPathParser'
@@ -155,7 +156,7 @@ export default (
       const currentPageY = e instanceof MouseEvent ? e.pageY : e.changedTouches[0].pageY
 
       // Delta chuột (px màn hình) → px canvas → px viewBox, đã bù xoay/lật
-      const { dx, dy } = screenDeltaToViewBox(
+      let { dx, dy } = screenDeltaToViewBox(
         (currentPageX - startPageX) / canvasScale.value,
         (currentPageY - startPageY) / canvasScale.value,
         rotate,
@@ -164,6 +165,20 @@ export default (
         !!element.flipH,
         !!element.flipV,
       )
+
+      // Bám lưới (nếu bật): snap vị trí đích tuyệt đối của node (gốc + delta)
+      // về giao lưới gần nhất ở hệ slide, rồi tính lại delta từ gốc. Snap vị
+      // trí tuyệt đối, không snap delta (snap delta sẽ lệch dần theo mỗi lần
+      // di chuột vì delta tích lũy từ gốc). Bước snap = gridLineSize hiện tại.
+      if (mainStore.snapToGrid && mainStore.gridLineSize > 0) {
+        const snapped = snapViewBoxPointToGrid(
+          element,
+          { x: node.x + dx, y: node.y + dy },
+          mainStore.gridLineSize,
+        )
+        dx = snapped.x - node.x
+        dy = snapped.y - node.y
+      }
 
       // Tính lại từ ORIGIN mỗi lần di chuột (không cộng dồn, không trôi)
       const newCommands = movePathNode(originCommands, node, dx, dy)
@@ -279,8 +294,27 @@ export default (
     const seg = findNearestSegment(commands, x, y, renderScaleX * canvasScale.value, renderScaleY * canvasScale.value)
     if (!seg || seg.distance > 8) return
 
-    const { commands: newCommands, insertedCommandIndex } = insertPointOnSegment(commands, seg.segmentIndex, seg.t, seg.point)
+    // Bám lưới (nếu bật): snap điểm chèn về giao lưới gần nhất ở hệ slide.
+    // Đoạn thẳng thì điểm mới nằm đúng giao lưới; đoạn cong thì tách tại t
+    // rồi dời đỉnh mới về điểm đã snap (cong lệch nhẹ khỏi cong gốc).
+    let insertPoint = seg.point
+    let snappedInsert = false
+    if (mainStore.snapToGrid && mainStore.gridLineSize > 0) {
+      insertPoint = snapViewBoxPointToGrid(element, seg.point, mainStore.gridLineSize)
+      snappedInsert = true
+    }
+
+    const { commands: newCommands, insertedCommandIndex } = insertPointOnSegment(commands, seg.segmentIndex, seg.t, insertPoint)
     if (insertedCommandIndex < 0) return
+    // Đoạn cong C: insertPointOnSegment bỏ qua point mà tách bằng de Casteljau
+    // tại t — dời đỉnh mới tách (lệnh C trái) về điểm đã snap.
+    if (snappedInsert && commands[seg.segmentIndex]?.type === 'C') {
+      const inserted = newCommands[insertedCommandIndex]
+      if (inserted && inserted.type === 'C') {
+        inserted.x = insertPoint.x
+        inserted.y = insertPoint.y
+      }
+    }
     const newPath = encodeEditCommands(newCommands)
 
     // Ghi điểm mới vào elementList local (chưa commit); mouseup của máy kéo

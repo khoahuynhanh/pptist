@@ -21,6 +21,7 @@ export interface MainState {
   editorAreaFocus: boolean
   disableHotkeys: boolean
   gridLineSize: number
+  snapToGrid: boolean
   showRuler: boolean
   showBubbleMenu: boolean
   creatingElement: CreatingElement | null
@@ -68,6 +69,7 @@ export const useMainStore = defineStore('main', {
     editorAreaFocus: false, //  编辑区域聚焦
     disableHotkeys: false, // 禁用快捷键
     gridLineSize: 0, // 网格线尺寸（0表示不显示网格线）
+    snapToGrid: false, // Bám lưới khi kéo/thêm điểm neo trong chế độ Sửa điểm (mặc định tắt)
     showRuler: false, // 显示标尺
     showBubbleMenu: false, // 显示浮动菜单
     creatingElement: null, // 正在插入的元素信息，需要通过绘制插入的元素（文字、形状、线条）
@@ -169,6 +171,10 @@ export const useMainStore = defineStore('main', {
   
     setGridLineSize(size: number) {
       this.gridLineSize = size
+    },
+
+    setSnapToGrid(snap: boolean) {
+      this.snapToGrid = snap
     },
   
     setRulerState(show: boolean) {
