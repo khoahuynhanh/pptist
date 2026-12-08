@@ -56,6 +56,7 @@
       <div class="row">
         <div style="width: 40%;">Vị trí viền:</div>
         <RadioGroup
+          class="outline-position"
           button-style="solid"
           :value="outline.position || 'center'"
           @update:value="value => updateOutline({ position: value as OutlinePosition })"
@@ -483,6 +484,19 @@ const updateOpacity = (value: number) => {
 .grow {
   flex: 1;
   min-width: 0;
+}
+// 3 nút Vị trí viền (Trong/Giữa/Ngoài) chia đều hàng 60% (~137px): co đều,
+// thu padding + cỡ chữ để không tràn khỏi panel (nút Ngoài từng bị cắt mất).
+.outline-position {
+  ::v-deep(button.button) {
+    flex: 1;
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 12px;
+    letter-spacing: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 .group-title {
   font-size: 11px;

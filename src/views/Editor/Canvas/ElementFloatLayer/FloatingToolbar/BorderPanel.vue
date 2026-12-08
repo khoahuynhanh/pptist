@@ -44,7 +44,7 @@
           <div class="label">Vị trí viền:</div>
           <RadioGroup
             button-style="solid"
-            class="control"
+            class="control outline-position"
             :value="outline?.position || 'center'"
             @update:value="value => updateOutline({ position: value as OutlinePosition })"
           >
@@ -146,6 +146,19 @@ const updateOutline = (outlineProps: Partial<PPTElementOutline>) => {
 .label {
   width: 40%;
   font-size: 13px;
+}
+// 3 nút Vị trí viền (Trong/Giữa/Ngoài) chia đều hàng 60% (~130px trong
+// popover 240px): co đều, thu padding + cỡ chữ để không bị cắt mất nút Ngoài.
+.outline-position {
+  ::v-deep(button.button) {
+    flex: 1;
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 12px;
+    letter-spacing: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 .control {
   width: 60%;
