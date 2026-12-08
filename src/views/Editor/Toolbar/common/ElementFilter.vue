@@ -165,7 +165,7 @@ const applyPresetFilters = (filters: ImageElementFilters) => {
   align-items: center;
 
   .name {
-    width: 60px;
+    width: 78px;
   }
   .filter-slider {
     flex: 1;

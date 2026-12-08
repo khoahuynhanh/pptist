@@ -2,7 +2,7 @@
   <div class="table-style-panel">
     <SelectGroup class="row">
       <Select
-        style="width: 50%;"
+        style="width: 100%;"
         :value="tableTextAttrs.fontname"
         search
         searchLabel="Tìm phông chữ"
@@ -14,8 +14,10 @@
           <i-icon-park-outline:font-size />
         </template>
       </Select>
+    </SelectGroup>
+    <SelectGroup class="row">
       <Select
-        style="width: 50%;"
+        style="width: 100%;"
         :value="tableTextAttrs.fontsize"
         search
         searchLabel="Tìm cỡ chữ"
@@ -144,7 +146,7 @@
     <Divider />
 
     <div class="row theme-switch">
-      <div style="width: 40%;">Bật bảng theo chủ đề:</div>
+      <div style="width: 40%;">Chủ đề bảng:</div>
       <div class="switch-wrapper" style="width: 60%;">
         <Switch 
           :value="hasTheme" 
@@ -164,7 +166,7 @@
           @update:value="value => updateTheme({ rowFooter: value })" 
           :value="theme.rowFooter" 
           style="flex: 1;"
-        >Hàng tổng kết</Checkbox>
+        >Tổng kết</Checkbox>
       </div>
       <div class="row">
         <Checkbox 
@@ -176,7 +178,7 @@
           @update:value="value => updateTheme({ colFooter: value })" 
           :value="theme.colFooter" 
           style="flex: 1;"
-        >Cột cuối cùng</Checkbox>
+        >Cột cuối</Checkbox>
       </div>
       <div class="row">
         <div style="width: 40%;">Màu chủ đề:</div>

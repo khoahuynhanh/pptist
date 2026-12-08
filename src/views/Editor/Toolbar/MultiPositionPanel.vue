@@ -11,8 +11,8 @@
       <Button style="flex: 1;" v-tooltip="'Căn dưới'" @click="alignElement(ElementAlignCommands.BOTTOM)"><i-icon-park-outline:align-bottom /></Button>
     </ButtonGroup>
     <ButtonGroup class="row" v-if="displayItemCount > 2">
-      <Button style="flex: 1;" @click="uniformHorizontalDisplay()">Phân bố đều theo chiều ngang</Button>
-      <Button style="flex: 1;" @click="uniformVerticalDisplay()">Phân bố đều theo chiều dọc</Button>
+      <Button style="flex: 1;" @click="uniformHorizontalDisplay()">Phân bố ngang</Button>
+      <Button style="flex: 1;" @click="uniformVerticalDisplay()">Phân bố dọc</Button>
     </ButtonGroup>
 
     <Divider />

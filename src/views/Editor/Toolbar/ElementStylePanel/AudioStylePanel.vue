@@ -1,7 +1,7 @@
 <template>
   <div class="audio-style-panel">
     <div class="row">
-      <div style="width: 40%;">Màu biểu tượng:</div>
+      <div style="width: 40%;">Biểu tượng:</div>
       <Popover trigger="click" style="width: 60%;">
         <template #content>
           <ColorPicker

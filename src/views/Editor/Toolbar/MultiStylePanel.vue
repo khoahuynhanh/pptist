@@ -76,7 +76,7 @@
     <template v-if="allFontCapable">
       <SelectGroup class="row">
         <Select
-          style="width: 60%;;"
+          style="width: 100%;"
           :value="commonFontName ?? ''"
           search
           searchLabel="Tìm phông chữ"
@@ -88,8 +88,10 @@
             <i-icon-park-outline:font-size />
           </template>
         </Select>
+      </SelectGroup>
+      <SelectGroup class="row">
         <Select
-          style="width: 40%;"
+          style="width: 100%;"
           :value="commonFontSize ?? ''"
           search
           searchLabel="Tìm cỡ chữ"

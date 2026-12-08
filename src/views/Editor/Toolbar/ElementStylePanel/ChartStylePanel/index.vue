@@ -12,13 +12,13 @@
           @update:value="value => updateOptions({ stack: value })" 
           :value="stack"
           style="flex: 2;"
-        >Kiểu xếp chồng</Checkbox>
+        >Xếp chồng</Checkbox>
         <Checkbox 
           v-if="handleChartElement.chartType === 'line'"
           @update:value="value => updateOptions({ lineSmooth: value })" 
           :value="lineSmooth"
           style="flex: 3;"
-        >Dùng đường cong mượt</Checkbox>
+        >Đường cong mượt</Checkbox>
       </div>
   
       <Divider />

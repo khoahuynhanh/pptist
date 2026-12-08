@@ -1,7 +1,7 @@
 <template>
   <div class="element-color-mask">
     <div class="row">
-      <div style="width: 40%;">Tô màu (lớp phủ):</div>
+      <div style="width: 40%;">Lớp phủ:</div>
       <div class="switch-wrapper" style="width: 60%;">
         <Switch 
           :value="hasColorMask" 

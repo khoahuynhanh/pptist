@@ -83,7 +83,7 @@
     </div>
     
     <div class="row">
-      <div style="width: 40%;">Kiểu điểm đầu:</div>
+      <div style="width: 40%;">Điểm đầu:</div>
       <SelectCustom style="width: 60%;">
         <template #options>
           <div class="option" v-for="item in lineMarkerOptions" :key="item" @click="updateLine({ points: [item, handleLineElement.points[1]] })">
@@ -96,7 +96,7 @@
       </SelectCustom>
     </div>
     <div class="row">
-      <div style="width: 40%;">Kiểu điểm cuối:</div>
+      <div style="width: 40%;">Điểm cuối:</div>
       <SelectCustom style="width: 60%;">
         <template #options>
           <div class="option" v-for="item in lineMarkerOptions" :key="item" @click="updateLine({ points: [handleLineElement.points[0], item] })">
@@ -253,7 +253,7 @@ const swapLineDirection = () => {
   margin-bottom: 10px;
 }
 .line-pool-wrapper {
-  width: 235px;
+  width: 100%;
   padding: 5px;
   border: 1px solid $borderColor;
   margin-bottom: 20px;

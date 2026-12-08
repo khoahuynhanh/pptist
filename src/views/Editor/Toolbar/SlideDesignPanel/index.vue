@@ -14,9 +14,9 @@
         :value="background.type" 
         @update:value="value => updateBackgroundType(value as 'gradient' | 'image' | 'solid')"
         :options="[
-          { label: 'Tô màu đơn sắc', value: 'solid' },
-          { label: 'Tô bằng ảnh', value: 'image' },
-          { label: 'Tô chuyển sắc', value: 'gradient' },
+          { label: 'Màu', value: 'solid' },
+          { label: 'Ảnh', value: 'image' },
+          { label: 'Chuyển sắc', value: 'gradient' },
         ]"
       />
       <div style="width: 10px;"></div>
@@ -49,8 +49,8 @@
         @update:value="value => updateGradientBackground({ type: value as GradientType })"
         v-else
         :options="[
-          { label: 'Chuyển sắc tuyến tính', value: 'linear' },
-          { label: 'Chuyển sắc tỏa tròn', value: 'radial' },
+          { label: 'Tuyến tính', value: 'linear' },
+          { label: 'Tỏa tròn', value: 'radial' },
         ]"
       />
     </div>
@@ -75,7 +75,7 @@
         />
       </div>
       <div class="row">
-        <div style="width: 40%;">Khối màu hiện tại:</div>
+        <div style="width: 40%;">Khối màu:</div>
         <Popover trigger="click" style="width: 60%;">
           <template #content>
             <ColorPicker
@@ -131,7 +131,7 @@
     </div>
 
     <div class="row" v-if="hasMaster">
-      <div style="width: 70%;">Ẩn phần tử master ở slide này</div>
+      <div style="width: 70%;">Ẩn phần tử master</div>
       <Switch :value="!!currentSlide.hideMaster" @update:value="value => updateHideMaster(value)" />
     </div>
 
@@ -145,10 +145,10 @@
         <i-icon-park-outline:right v-else />
       </span>
     </div>
-    <div class="row">
-      <div style="width: 40%;">Phông chữ:</div>
+    <div class="row theme-font-row">
+      <div class="theme-font-label">Phông chữ:</div>
       <Select
-        style="width: 60%;"
+        style="width: 100%;"
         :value="theme.fontName"
         search
         searchLabel="Tìm phông chữ"
@@ -753,6 +753,15 @@ const updateViewportRatio = (value: string | number) => {
   display: flex;
   align-items: center;
   margin-bottom: 10px;
+}
+// Hàng phông chủ đề: nhãn lên trên, Select full-width để tên font dài
+// (vd "Franklin Gothic Medium") hiện đủ, không bị cắt như ô 60%.
+.theme-font-row {
+  flex-direction: column;
+  align-items: stretch;
+}
+.theme-font-label {
+  margin-bottom: 6px;
 }
 .title {
   display: flex;

@@ -20,7 +20,7 @@
 
     <template v-if="showRadius">
       <div class="row">
-        <div style="width: 40%;">Bán kính bo góc:</div>
+        <div style="width: 40%;">Bo góc:</div>
         <NumberInput
           :min="0"
           :max="maxRadius"
@@ -50,9 +50,9 @@
         :value="fillType" 
         @update:value="value => updateFillType(value as 'fill' | 'gradient' | 'pattern')"
         :options="[
-          { label: 'Tô màu đơn sắc', value: 'fill' },
-          { label: 'Tô chuyển sắc', value: 'gradient' },
-          { label: 'Tô bằng ảnh', value: 'pattern' },
+          { label: 'Đơn sắc', value: 'fill' },
+          { label: 'Chuyển sắc', value: 'gradient' },
+          { label: 'Ảnh', value: 'pattern' },
         ]"
       />
       <div style="width: 10px;" v-if="fillType !== 'pattern'"></div>
@@ -87,7 +87,7 @@
         />
       </div>
       <div class="row">
-        <div style="width: 40%;">Khối màu hiện tại:</div>
+        <div style="width: 40%;">Khối màu:</div>
         <Popover trigger="click" style="width: 60%;">
           <template #content>
             <ColorPicker
@@ -123,7 +123,7 @@
       </div>
 
       <div class="row">
-        <div style="width: 40%;">Chỉnh hình trong shape:</div>
+        <div style="width: 40%;">Chỉnh hình:</div>
         <Button style="width: 60%;" @click="resetPatternTransform()">Đặt lại</Button>
       </div>
       <div class="row">
@@ -168,7 +168,7 @@
           style="flex: 1;"
           :checked="patternKeepSize"
           @click="updatePatternKeepSize(!patternKeepSize)"
-        >Giữ nguyên cỡ hình khi đổi cỡ shape</CheckboxButton>
+        >Giữ cỡ hình khi đổi shape</CheckboxButton>
       </div>
     </template>
 
@@ -179,7 +179,7 @@
       <Divider />
 
       <div class="row">
-        <div style="width: 40%;">Khoảng cách dòng:</div>
+        <div style="width: 40%;">Dòng:</div>
         <Select style="width: 60%;"
           :value="lineHeight || 1"
           @update:value="value => updateTextProps({ lineHeight: value as number })"
@@ -193,7 +193,7 @@
         </Select>
       </div>
       <div class="row">
-        <div style="width: 40%;">Khoảng cách đoạn:</div>
+        <div style="width: 40%;">Đoạn:</div>
         <Select style="width: 60%;"
           :value="paragraphSpace || 0"
           @update:value="value => updateTextProps({ paragraphSpace: value as number })"
@@ -207,7 +207,7 @@
         </Select>
       </div>
       <div class="row">
-        <div style="width: 40%;">Khoảng cách chữ:</div>
+        <div style="width: 40%;">Chữ:</div>
         <Select style="width: 60%;"
           :value="wordSpace || 0"
           @update:value="value => updateTextProps({ wordSpace: value as number })"
@@ -679,7 +679,7 @@ const updateInset = (index: number, value: number) => {
   margin-bottom: 10px;
 }
 .shape-pool {
-  width: 235px;
+  width: 100%;
   height: 150px;
   overflow: auto;
   padding: 5px;

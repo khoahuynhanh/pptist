@@ -48,7 +48,7 @@
       </Popover>
     </div>
 
-    <div class="tip" v-else><i-icon-park-outline:click style="margin-right: 5px;" /> Chọn một phần tử trên khung vẽ để thêm hiệu ứng</div>
+    <div class="tip" v-else><i-icon-park-outline:click style="margin-right: 5px;" /> Chọn phần tử để thêm hiệu ứng</div>
     
     <Divider />
 
@@ -88,14 +88,14 @@
               />
             </div>
             <div class="config-item">
-              <div style="width: 35%;">Cách kích hoạt:</div>
+              <div style="width: 30%;">Kích hoạt:</div>
               <Select
                 :value="element.trigger"
                 @update:value="value => updateElementAnimationTrigger(element.id, value as AnimationTrigger)"
-                style="width: 65%;"
+                style="width: 70%;"
                 :options="[
-                  { label: 'Kích hoạt khi nhấp', value: 'click' },
-                  { label: 'Cùng lúc với hiệu ứng trước', value: 'meantime' },
+                  { label: 'Khi nhấp', value: 'click' },
+                  { label: 'Cùng lúc', value: 'meantime' },
                   { label: 'Sau hiệu ứng trước', value: 'auto' },
                 ]"
               />
@@ -449,7 +449,7 @@ $attentionColor: #e8b76a;
 }
 .pool-item {
   min-width: 0;
-  height: 48px;
+  height: 56px;
   padding: 3px;
   border: 1px solid $borderColor;
   border-radius: $borderRadius;
@@ -478,6 +478,7 @@ $attentionColor: #e8b76a;
   display: flex;
   justify-content: center;
   align-items: center;
+  overflow: hidden;
   transition: background-color $transitionDelayFast;
 }
 
@@ -522,6 +523,8 @@ $attentionColor: #e8b76a;
     }
     .text {
       flex: 6;
+      min-width: 0;
+      @include ellipsis-oneline();
     }
     .handler {
       flex: 2;

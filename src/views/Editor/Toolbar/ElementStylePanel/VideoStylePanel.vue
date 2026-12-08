@@ -11,7 +11,7 @@
       </FileInput>
     </div>
     <div class="row">
-      <Button style="flex: 1;" @click="setVideoPosterFromFirstFrame()"><i-icon-park-outline:screenshot-one /> Đặt khung đầu làm ảnh bìa</Button>
+      <Button style="flex: 1;" @click="setVideoPosterFromFirstFrame()"><i-icon-park-outline:screenshot-one /> Lấy khung đầu làm bìa</Button>
     </div>
     <div class="row" v-if="handleVideoElement.poster">
       <Button style="flex: 1;" @click="updateVideo({ poster: '' })"><i-icon-park-outline:undo /> Đặt lại ảnh bìa</Button>

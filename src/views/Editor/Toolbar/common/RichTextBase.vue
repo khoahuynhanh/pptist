@@ -16,6 +16,8 @@
           <i-icon-park-outline:font-size />
         </template>
       </Select>
+    </SelectGroup>
+    <div class="row">
       <div class="size-select size-edit">
         <Input
           simple
@@ -45,7 +47,7 @@
         v-tooltip="'Thêm font trong máy tính (Chrome/Edge sẽ hỏi quyền 1 lần)'"
         @click="addLocalFonts"
       ><i-icon-park-outline:computer /></Button>
-    </SelectGroup>
+    </div>
 
     <ButtonGroup class="row" passive>
       <Button
@@ -93,35 +95,35 @@
 
     <ButtonGroup class="row">
       <CheckboxButton
-        class="grow"
+        class="grow text-style-btn"
         :checked="richTextAttrs.superscript"
         v-tooltip="'Chỉ số trên'"
         @click="emitRichTextCommand('superscript')"
       >A²</CheckboxButton>
       <CheckboxButton
-        class="grow"
+        class="grow text-style-btn"
         :checked="richTextAttrs.subscript"
         v-tooltip="'Chỉ số dưới'"
         @click="emitRichTextCommand('subscript')"
       >A₂</CheckboxButton>
       <CheckboxButton
-        class="grow"
+        class="grow text-style-btn"
         v-tooltip="'Viết hoa toàn bộ'"
         @click="emitRichTextCommand('uppercase')"
       >AA</CheckboxButton>
       <CheckboxButton
-        class="grow"
+        class="grow text-style-btn"
         v-tooltip="'Viết thường toàn bộ'"
         @click="emitRichTextCommand('lowercase')"
       >aa</CheckboxButton>
       <CheckboxButton
-        class="grow"
+        class="grow text-style-btn"
         :checked="richTextAttrs.code"
         v-tooltip="'Mã nội dòng'"
         @click="emitRichTextCommand('code')"
       ><i-icon-park-outline:code /></CheckboxButton>
       <CheckboxButton
-        class="grow"
+        class="grow text-style-btn"
         :checked="richTextAttrs.blockquote"
         v-tooltip="'Trích dẫn'"
         @click="emitRichTextCommand('blockquote')"
@@ -512,11 +514,11 @@ const execAI = async (command: string) => {
   margin-bottom: 6px;
 }
 .font-select {
-  flex: 3;
+  flex: 1;
   min-width: 0;
 }
 .size-select {
-  flex: 2;
+  flex: 1;
   min-width: 0;
 }
 // Ô cỡ chữ gõ trực tiếp: Input không viền nằm trong khung có viền, nút mũi
@@ -611,6 +613,11 @@ const execAI = async (command: string) => {
   }
 }
 .font-size-btn {
+  padding: 0;
+}
+// Nút chữ (A²/A₂/AA/aa/icon) trong hàng Kiểu dáng: bỏ padding ngang mặc
+// định của Button để chữ không tràn khỏi nút 38px (như .font-size-btn).
+.text-style-btn {
   padding: 0;
 }
 .link-popover {

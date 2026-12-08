@@ -118,7 +118,7 @@
     <div class="group">
       <div class="group-title">Chiều cao</div>
       <div class="row">
-        <div class="row-label">Chiều cao cố định:</div>
+        <div class="row-label">Cố định:</div>
         <div class="switch-wrapper">
           <Switch
             :value="fixedHeight"
