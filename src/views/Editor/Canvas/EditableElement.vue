@@ -30,6 +30,7 @@ import useCopyAndPasteElement from '@/hooks/useCopyAndPasteElement'
 import useSelectElement from '@/hooks/useSelectElement'
 import useShapeImage from '@/hooks/useShapeImage'
 import useDownloadImage from '@/hooks/useDownloadImage'
+import useDownloadShapeSvg from '@/hooks/useDownloadShapeSvg'
 import useConvertImageToShape from '@/hooks/useConvertImageToShape'
 import { useSlidesStore } from '@/store'
 
@@ -77,6 +78,7 @@ const { copyElement, pasteElement, cutElement } = useCopyAndPasteElement()
 const { selectAllElements } = useSelectElement()
 const { insertImageIntoShape } = useShapeImage()
 const { downloadElementImage } = useDownloadImage()
+const { downloadShapeSvg } = useDownloadShapeSvg()
 const { convertImageToShape } = useConvertImageToShape()
 const slidesStore = useSlidesStore()
 
@@ -88,10 +90,10 @@ const contextmenus = (): ContextmenuItem[] => {
     }]
   }
 
-  // Chỉ hiện "Lưu hình về PC" khi chuột phải đúng vào ảnh rời,
-  // hoặc shape đang chứa ảnh (pattern); hộp chữ/shape không ảnh thì ẩn.
-  const hasDownloadableImage = props.elementInfo.type === ElementTypes.IMAGE ||
-    (props.elementInfo.type === ElementTypes.SHAPE && !!(props.elementInfo as PPTShapeElement).pattern)
+  // "Lưu hình về PC": ảnh rời và shape đều hiện — ảnh tải file ảnh,
+  // shape lưu thành file SVG (shape đang chứa ảnh thì tải file ảnh như cũ).
+  const canDownloadToPC = props.elementInfo.type === ElementTypes.IMAGE ||
+    props.elementInfo.type === ElementTypes.SHAPE
 
   return [
     {
@@ -111,8 +113,14 @@ const contextmenus = (): ContextmenuItem[] => {
     },
     {
       text: 'Lưu hình về PC',
-      hide: props.isMultiSelect || !hasDownloadableImage,
-      handler: () => downloadElementImage(props.elementInfo, slidesStore.slideIndex + 1),
+      hide: props.isMultiSelect || !canDownloadToPC,
+      handler: () => {
+        if (props.elementInfo.type === ElementTypes.SHAPE && !(props.elementInfo as PPTShapeElement).pattern) {
+          downloadShapeSvg(props.elementInfo as PPTShapeElement, slidesStore.slideIndex + 1)
+        } else {
+          downloadElementImage(props.elementInfo, slidesStore.slideIndex + 1)
+        }
+      },
     },
     {
       text: 'Đổi thành shape',
