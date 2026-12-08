@@ -232,10 +232,9 @@ const updateFixedHeight = (fixed: boolean) => {
   }
 }
 .group-title {
-  font-size: 11px;
-  color: #a6a6a6;
-  letter-spacing: .5px;
-  margin-bottom: 6px;
+  font-size: 13px;
+  color: #0F172A;
+  margin-bottom: 10px;
   font-weight: 700;
   text-transform: uppercase;
 }
