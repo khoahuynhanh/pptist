@@ -53,7 +53,7 @@ export const traceImageDataToLayers = async (imageData: ImageData): Promise<{ la
   const mod = await import('imagetracerjs')
   const ImageTracer = (mod as unknown as { default?: typeof mod }).default ?? mod
 
-  const options = { numberofcolors: TRACE_DEFAULT_COLORS, pathomit: 8, ltres: 1, qtres: 1, scale: 1, roundcoords: 1, desc: false, linefilter: false }
+  const options = { numberofcolors: TRACE_DEFAULT_COLORS, pathomit: 8, ltres: 2, qtres: 4, scale: 1, roundcoords: 1, desc: false, linefilter: false }
   const tracedata = ImageTracer.imagedataToTracedata(imageData, options)
 
   const byColor = new Map<string, TracedLayer>()
