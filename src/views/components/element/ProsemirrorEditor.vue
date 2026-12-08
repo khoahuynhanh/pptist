@@ -190,7 +190,7 @@ const execCommand = ({ target, action }: RichTextCommand) => {
       addMark(editorView, mark)
 
       if (item.value && !isFontLoaded(item.value)) {
-        message.warning('Phông chữ cần chờ tải xong mới áp dụng được, vui lòng đợi chút')
+        message.warning('Font chữ cần chờ tải xong mới áp dụng được, vui lòng đợi chút')
       }
     }
     else if (item.command === 'fontsize' && item.value) {

@@ -71,7 +71,7 @@
       <Divider />
     </template>
 
-    <!-- Kiểu chữ (phông, cỡ, màu, căn lề): chỉ hiện khi TẤT CẢ phần tử đang
+    <!-- Kiểu chữ (font, cỡ, màu, căn lề): chỉ hiện khi TẤT CẢ phần tử đang
          chọn đều chỉnh được kiểu chữ (hộp chữ, shape có chữ, bảng) -->
     <template v-if="allFontCapable">
       <SelectGroup class="row">
@@ -79,7 +79,7 @@
           style="width: 100%;"
           :value="commonFontName ?? ''"
           search
-          searchLabel="Tìm phông chữ"
+          searchLabel="Tìm font chữ"
           autofocus
           @update:value="value => updateFontStyle('fontname', value as string)"
           :options="FONTS"

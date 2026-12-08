@@ -146,12 +146,12 @@
       </span>
     </div>
     <div class="row theme-font-row">
-      <div class="theme-font-label">Phông chữ:</div>
+      <div class="theme-font-label">Font chữ:</div>
       <Select
         style="width: 100%;"
         :value="theme.fontName"
         search
-        searchLabel="Tìm phông chữ"
+        searchLabel="Tìm font chữ"
         autofocus
         @update:value="value => updateTheme({ fontName: value as string })"
         :options="FONTS"
@@ -272,7 +272,7 @@
     </div>
 
     <div class="row">
-      <Button style="flex: 1;" @click="applyFontToAllSlides(theme.fontName)"><i-icon-park-outline:check /> Đồng nhất phông chữ toàn cục</Button>
+      <Button style="flex: 1;" @click="applyFontToAllSlides(theme.fontName)"><i-icon-park-outline:check /> Đồng nhất font chữ toàn cục</Button>
     </div>
 
     <div class="row">
@@ -711,7 +711,7 @@ const updateViewportRatio = (value: string | number) => {
   align-items: center;
   margin-bottom: 10px;
 }
-// Hàng phông chủ đề: nhãn lên trên, Select full-width để tên font dài
+// Hàng font chủ đề: nhãn lên trên, Select full-width để tên font dài
 // (vd "Franklin Gothic Medium") hiện đủ, không bị cắt như ô 60%.
 .theme-font-row {
   flex-direction: column;

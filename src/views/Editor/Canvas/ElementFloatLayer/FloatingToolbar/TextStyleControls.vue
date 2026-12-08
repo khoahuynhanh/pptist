@@ -3,7 +3,7 @@
     class="font-select"
     :value="textAttrs.fontname"
     search
-    searchLabel="Tìm phông chữ"
+    searchLabel="Tìm font chữ"
     @update:value="value => emitTextCommand('fontname', value as string)"
     :options="FONTS"
   />

@@ -1,13 +1,13 @@
 <template>
   <div class="rich-text-base">
     <div class="sub-group">
-      <div class="sub-title">Phông &amp; cỡ chữ</div>
+      <div class="sub-title">Font &amp; cỡ chữ</div>
     <SelectGroup class="row">
       <Select
         class="font-select"
         :value="richTextAttrs.fontname"
         search
-        searchLabel="Tìm phông chữ"
+        searchLabel="Tìm font chữ"
         autofocus
         @update:value="value => emitRichTextCommand('fontname', value as string)"
         :options="FONTS"
@@ -348,11 +348,11 @@ const commitSizeText = () => {
 }
 
 // Đọc font đã cài trên máy (Chrome/Edge): bấm xong trình duyệt hỏi quyền,
-// đồng ý là toàn bộ font trong máy chui vào ô chọn phông phía trên.
+// đồng ý là toàn bộ font trong máy chui vào ô chọn font phía trên.
 const addLocalFonts = async () => {
   const result = await loadLocalFonts()
   if ('added' in result) {
-    if (result.added) message.success(`Đã thêm ${result.added} font trong máy tính vào ô chọn phông`)
+    if (result.added) message.success(`Đã thêm ${result.added} font trong máy tính vào ô chọn font`)
     else message.success('Font trong máy đã có đủ trong danh sách rồi')
   }
   else if (result.error === 'unsupported') {
@@ -550,7 +550,7 @@ const execAI = async (command: string) => {
     cursor: pointer;
   }
 }
-// Nút thêm font trong máy: ô vuông 32px, nằm cuối hàng phông & cỡ chữ.
+// Nút thêm font trong máy: ô vuông 32px, nằm cuối hàng font & cỡ chữ.
 .local-font-btn {
   flex: none;
   width: 32px;

@@ -1,5 +1,5 @@
 export const FONTS = [
-  { label: 'Phông mặc định', value: '' },
+  { label: 'Font mặc định', value: '' },
   // Font hệ thống Windows — máy Windows nào cũng có sẵn, hiển thị được ngay
   // không cần cài thêm, hỗ trợ tiếng Việt.
   { label: 'Arial', value: 'Arial' },

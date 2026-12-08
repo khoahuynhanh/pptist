@@ -59,9 +59,9 @@
       </div>
 
       <div class="row">
-        <div class="title">Bỏ qua phông chữ trực tuyến:</div>
+        <div class="title">Bỏ qua font chữ trực tuyến:</div>
         <div class="config-item">
-          <Switch v-model:value="ignoreWebfont" v-tooltip="'Khi xuất, phông chữ trực tuyến được bỏ qua theo mặc định. Nếu slide của bạn dùng phông chữ trực tuyến và bạn muốn giữ nguyên kiểu sau khi xuất, hãy tắt tùy chọn “Bỏ qua phông chữ trực tuyến”, nhưng lưu ý việc này sẽ làm tăng thời gian xuất.'" />
+          <Switch v-model:value="ignoreWebfont" v-tooltip="'Khi xuất, font chữ trực tuyến được bỏ qua theo mặc định. Nếu slide của bạn dùng font chữ trực tuyến và bạn muốn giữ nguyên kiểu sau khi xuất, hãy tắt tùy chọn “Bỏ qua font chữ trực tuyến”, nhưng lưu ý việc này sẽ làm tăng thời gian xuất.'" />
         </div>
       </div>
     </div>

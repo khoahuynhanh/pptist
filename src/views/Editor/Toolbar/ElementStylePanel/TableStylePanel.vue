@@ -5,7 +5,7 @@
         style="width: 100%;"
         :value="tableTextAttrs.fontname"
         search
-        searchLabel="Tìm phông chữ"
+        searchLabel="Tìm font chữ"
         autofocus
         @update:value="value => updateTextAttrs({ fontname: value as string })"
         :options="FONTS"

@@ -1,15 +1,15 @@
 <template>
   <div class="font-color-dialog">
     <div class="title">Đổi font & màu toàn bài</div>
-    <div class="desc">Đổi phông chữ và màu chủ đạo của tất cả slide trong một lần bấm. Bố cục giữ nguyên, một lần Ctrl+Z là hoàn tác.</div>
+    <div class="desc">Đổi font chữ và màu chủ đạo của tất cả slide trong một lần bấm. Bố cục giữ nguyên, một lần Ctrl+Z là hoàn tác.</div>
 
     <div class="row">
-      <div class="label">Phông chữ mới:</div>
+      <div class="label">Font chữ mới:</div>
       <Select
         style="flex: 1;"
         :value="newFont"
         search
-        searchLabel="Tìm phông chữ"
+        searchLabel="Tìm font chữ"
         :options="FONTS"
         @update:value="value => newFont = value as string"
       />
