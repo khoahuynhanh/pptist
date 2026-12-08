@@ -18,6 +18,32 @@
       </div>
     </div>
 
+    <template v-if="showRadius">
+      <div class="row">
+        <div style="width: 40%;">Bán kính bo góc:</div>
+        <NumberInput
+          :min="0"
+          :max="maxRadius"
+          :step="1"
+          :value="radius"
+          @update:value="value => updateRadius(value)"
+          style="width: 60%;"
+        />
+      </div>
+    </template>
+
+    <div class="row">
+      <CheckboxButton
+        style="flex: 1;"
+        :checked="isEditingShapePoints"
+        @click="toggleEditShapePoints()"
+      >Sửa điểm</CheckboxButton>
+    </div>
+
+    <ElementFlip />
+
+    <Divider />
+
     <div class="row">
       <Select 
         style="flex: 1;" 
@@ -145,16 +171,6 @@
         >Giữ nguyên cỡ hình khi đổi cỡ shape</CheckboxButton>
       </div>
     </template>
-
-    <ElementFlip />
-
-    <div class="row">
-      <CheckboxButton
-        style="flex: 1;"
-        :checked="isEditingShapePoints"
-        @click="toggleEditShapePoints()"
-      >Sửa điểm</CheckboxButton>
-    </div>
 
     <Divider />
 
@@ -287,10 +303,12 @@
 
 <script lang="ts" setup>
 import { type Ref, computed, ref, watch } from 'vue'
+import { round } from 'lodash'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
-import type { GradientType, PPTShapeElement, Gradient, ShapeText, TextInset } from '@/types/slides'
+import { ShapePathFormulasKeys, type GradientType, type PPTElement, type PPTShapeElement, type Gradient, type ShapeText, type TextInset } from '@/types/slides'
 import { type ShapePoolItem, SHAPE_LIST, SHAPE_PATH_FORMULAS } from '@/configs/shapes'
+import { updateShapePathData } from '@/utils/shapePath'
 import { compressImageFile } from '@/utils/imageCompress'
 import { getPatternImageSize, getPatternPanLimits } from '@/utils/shapePatternCrop'
 import emitter, { EmitterEvents } from '@/utils/emitter'
@@ -361,6 +379,51 @@ const currentGradientIndex = ref(0)
 const lineHeightOptions = [0.9, 1.0, 1.15, 1.2, 1.4, 1.5, 1.8, 2.0, 2.5, 3.0]
 const wordSpaceOptions = [0, 1, 2, 3, 4, 5, 6, 8, 10]
 const paragraphSpaceOptions = [0, 5, 10, 15, 20, 25, 30, 40, 50, 80]
+const radius = ref(0)
+
+// 仅这几种形状的 keypoints[0] 表示圆角半径（相对 min(w, h) 的比例）；
+// CUT_RECT_* 的 keypoints 表示切角量，MESSAGE/箭头等表示其他关键点，圆角对其无意义
+const ROUND_RADIUS_FORMULAS = [
+  ShapePathFormulasKeys.ROUND_RECT,
+  ShapePathFormulasKeys.ROUND_RECT_SINGLE,
+  ShapePathFormulasKeys.ROUND_RECT_SAMESIDE,
+  ShapePathFormulasKeys.ROUND_RECT_DIAGONAL,
+  ShapePathFormulasKeys.CUT_ROUND_RECT,
+]
+
+// 形状圆角半径（px）：ROUND_* 系列取 keypoints[0] × min(w, h)，普通矩形为 0
+const getShapeRadiusPx = (el: PPTElement): number => {
+  if (!el || el.type !== 'shape') return 0
+  if (!('pathFormula' in el) || !el.pathFormula) return 0
+  if (!ROUND_RADIUS_FORMULAS.includes(el.pathFormula)) return 0
+  const keypoints = el.keypoints
+  if (!keypoints || !keypoints.length) return 0
+  return round(Math.max(0, keypoints[0]) * Math.min(el.width, el.height), 1)
+}
+
+// Hình chữ nhật thường trong gallery (không pathFormula): nhận diện bằng path gốc
+// (ellipse/tam giác/hình khác cũng không có pathFormula nhưng path khác — không được bo góc)
+const PLAIN_RECT_PATH = 'M 0 0 L 200 0 L 200 200 L 0 200 Z'
+
+const isPlainRectShape = (el: PPTShapeElement): boolean => {
+  return !el.pathFormula && el.path === PLAIN_RECT_PATH
+}
+
+// 仅形状显示圆角输入：普通矩形或 ROUND_* 系列；其他形状（ellipse/tam giác/...)隐藏
+const showRadius = computed(() => {
+  const el = handleElement.value
+  if (!el || el.type !== 'shape') return false
+  if (isPlainRectShape(el)) return true
+  if (!el.pathFormula) return false
+  return ROUND_RADIUS_FORMULAS.includes(el.pathFormula)
+})
+
+// 圆角半径上限：不能超过较短边的 1/2，否则圆弧互相重叠
+const maxRadius = computed(() => {
+  const el = handleElement.value
+  if (!el || el.type === 'line') return 0
+  return round(Math.min(el.width, el.height) / 2, 1)
+})
 
 watch(handleElement, () => {
   if (!handleElement.value || handleElement.value.type !== 'shape') return
@@ -382,6 +445,8 @@ watch(handleElement, () => {
   wordSpace.value = handleElement.value?.text?.wordSpace || 0
   paragraphSpace.value = handleElement.value?.text?.paragraphSpace === undefined ? 5 : handleElement.value?.text?.paragraphSpace
   inset.value = handleElement.value?.text?.inset || [10, 10, 10, 10]
+
+  radius.value = getShapeRadiusPx(handleElement.value)
 
   if (handleElement.value.text?.content) {
     emitter.emit(EmitterEvents.SYNC_RICH_TEXT_ATTRS_TO_STORE)
@@ -406,6 +471,47 @@ const toggleEditShapePoints = () => {
 const updateElement = (props: Partial<PPTShapeElement>) => {
   slidesStore.updateElement({ id: handleElementId.value, props })
   addHistorySnapshot()
+}
+
+// 设置形状圆角半径（px）：只改 keypoints[0]，keypoints[1]（如有）保持不变；
+// 普通矩形输入 > 0 时转为 ROUND_RECT，输入 0 不做任何事
+const updateRadius = (value: number) => {
+  const el = handleShapeElement.value
+  if (!el) return
+  if (!showRadius.value) return
+
+  const w = el.width
+  const h = el.height
+  const minSide = Math.min(w, h)
+  if (minSide <= 0) return
+
+  // 输入框已按 max 钳制；此处再按公式取值范围 [0, 0.5] 钳制一次
+  const ratio = Math.max(0, Math.min(0.5, value / minSide))
+
+  // 普通矩形：输入 > 0 时转为 ROUND_RECT，输入 0 不做任何事
+  if (isPlainRectShape(el)) {
+    if (ratio <= 0) return
+    const formula = SHAPE_PATH_FORMULAS[ShapePathFormulasKeys.ROUND_RECT]
+    updateElement({
+      pathFormula: ShapePathFormulasKeys.ROUND_RECT,
+      keypoints: [ratio],
+      viewBox: [w, h],
+      path: formula.formula(w, h, [ratio]),
+    })
+    return
+  }
+
+  const pathFormula = el.pathFormula
+  if (!pathFormula || !ROUND_RADIUS_FORMULAS.includes(pathFormula)) return
+  const formula = SHAPE_PATH_FORMULAS[pathFormula]
+  const keypoints = (el.keypoints && el.keypoints.length ? [...el.keypoints] : [...(formula.defaultValue || [0])])
+  keypoints[0] = ratio
+
+  const shapePathData = updateShapePathData(el, w, h, keypoints)
+  updateElement({
+    keypoints,
+    ...(shapePathData || {}),
+  })
 }
 
 // 设置填充类型：渐变、纯色
