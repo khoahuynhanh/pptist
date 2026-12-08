@@ -39,6 +39,7 @@
           <template #content>
             <PopoverMenuItem @click="() => { drawText(); textTypeSelectVisible = false }"><i-icon-park-outline:text-rotation-none class="icon" /> Hộp văn bản ngang</PopoverMenuItem>
             <PopoverMenuItem @click="() => { drawText(true); textTypeSelectVisible = false }"><i-icon-park-outline:text-rotation-down class="icon" /> Hộp văn bản dọc</PopoverMenuItem>
+            <PopoverMenuItem @click="() => { textDummyVisible = true; textTypeSelectVisible = false }"><i-icon-park-outline:align-text-left class="icon" /> Text dummy</PopoverMenuItem>
           </template>
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
@@ -166,6 +167,16 @@
         @insert="path => insertSvgPath(path)"
       />
     </Modal>
+
+    <Modal
+      v-model:visible="textDummyVisible"
+      :width="520"
+    >
+      <TextDummyDialog
+        @close="textDummyVisible = false"
+        @insert="data => insertDummyText(data)"
+      />
+    </Modal>
   </div>
 </template>
 
@@ -187,6 +198,7 @@ import ChartPool from './ChartPool.vue'
 import TableGenerator from './TableGenerator.vue'
 import MediaInput from './MediaInput.vue'
 import SVGPathEditor from './SVGPathEditor.vue'
+import TextDummyDialog from './TextDummyDialog.vue'
 import LaTeXEditor from '@/components/LaTeXEditor/index.vue'
 import FileInput from '@/components/FileInput.vue'
 import Modal from '@/components/Modal.vue'
@@ -221,6 +233,7 @@ const {
   createImageElement,
   createChartElement,
   createTableElement,
+  createTextElement,
   createLatexElement,
   createVideoElement,
   createAudioElement,
@@ -243,6 +256,7 @@ const tableGeneratorVisible = ref(false)
 const mediaInputVisible = ref(false)
 const latexEditorVisible = ref(false)
 const svgPathEditorVisible = ref(false)
+const textDummyVisible = ref(false)
 const textTypeSelectVisible = ref(false)
 const shapeMenuVisible = ref(false)
 const imageMenuVisible = ref(false)
@@ -254,6 +268,21 @@ const drawText = (vertical = false) => {
     type: 'text',
     vertical,
   })
+}
+
+// Chèn hộp chữ giả (Text dummy): hộp ngang 800x56 căn giữa slide, chiều cao
+// tự nở theo nội dung; 1 lần chèn = 1 Ctrl+Z.
+const insertDummyText = (data: { html: string, fontName: string }) => {
+  const width = 800
+  const height = 56
+  const position = {
+    width,
+    height,
+    left: (viewportSize.value - width) / 2,
+    top: (viewportSize.value * viewportRatio.value - height) / 2,
+  }
+  createTextElement(position, { content: data.html, fontName: data.fontName })
+  textDummyVisible.value = false
 }
 
 // 绘制形状范围

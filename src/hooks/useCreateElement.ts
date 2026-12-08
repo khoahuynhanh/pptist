@@ -28,6 +28,7 @@ interface LineElementPosition {
 interface CreateTextData {
   content?: string
   vertical?: boolean
+  fontName?: string
 }
 
 // Đếm số ảnh đã chèn để lệch vị trí ảnh mới (không chồng khít nhau)
@@ -190,7 +191,7 @@ export default () => {
       height,
       content,
       rotate: 0,
-      defaultFontName: theme.value.fontName,
+      defaultFontName: data?.fontName || theme.value.fontName,
       defaultColor: theme.value.fontColor,
       vertical,
     }, () => {
