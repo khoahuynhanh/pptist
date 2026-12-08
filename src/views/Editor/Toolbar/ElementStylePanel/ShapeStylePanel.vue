@@ -677,6 +677,8 @@ const updateInset = (index: number, value: number) => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 .shape-pool {
   width: 100%;

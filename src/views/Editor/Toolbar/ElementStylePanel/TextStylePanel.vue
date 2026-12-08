@@ -236,6 +236,8 @@ const updateFixedHeight = (fixed: boolean) => {
   color: #a6a6a6;
   letter-spacing: .5px;
   margin-bottom: 6px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 .row {
   width: 100%;

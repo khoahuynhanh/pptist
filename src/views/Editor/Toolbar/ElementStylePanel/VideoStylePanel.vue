@@ -107,6 +107,8 @@ const setVideoPosterFromFirstFrame = () => {
 }
 .title {
   margin-bottom: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 .background-image-wrapper {
   margin-bottom: 10px;

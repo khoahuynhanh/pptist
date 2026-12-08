@@ -251,6 +251,8 @@ const swapLineDirection = () => {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 .line-pool-wrapper {
   width: 100%;

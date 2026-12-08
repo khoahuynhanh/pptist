@@ -724,9 +724,13 @@ const updateViewportRatio = (value: string | number) => {
   display: flex;
   justify-content: space-between;
   margin-bottom: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
 
   .more {
     cursor: pointer;
+    text-transform: none;
+    font-weight: 400;
 
     .text {
       font-size: 12px;

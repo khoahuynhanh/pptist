@@ -441,6 +441,8 @@ $attentionColor: #e8b76a;
   border-left: 4px solid #aaa;
   background-color: #eee;
   padding: 4px 0 4px 10px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 .pool-item-wrapper {
   display: grid;
