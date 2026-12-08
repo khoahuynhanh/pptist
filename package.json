@@ -24,6 +24,7 @@
     "echarts": "^6.0.0",
     "file-saver": "^2.0.5",
     "html-to-image": "^1.11.13",
+    "imagetracerjs": "^1.2.6",
     "jsonrepair": "^3.13.2",
     "jszip": "^3.10.2",
     "lodash": "^4.17.21",
