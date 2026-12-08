@@ -263,3 +263,266 @@ export const screenDeltaToViewBox = (
   if (flipV) dy = -dy
   return { dx, dy }
 }
+
+/** Điểm 2D trong hệ viewBox. */
+export interface PathPoint {
+  x: number
+  y: number
+}
+
+const lerpPoint = (a: PathPoint, b: PathPoint, t: number): PathPoint => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t,
+})
+
+/** Điểm trên đường cong Bézier bậc 3 tại t. */
+const cubicPointAt = (p0: PathPoint, c1: PathPoint, c2: PathPoint, p3: PathPoint, t: number): PathPoint => {
+  const mt = 1 - t
+  return {
+    x: mt * mt * mt * p0.x + 3 * mt * mt * t * c1.x + 3 * mt * t * t * c2.x + t * t * t * p3.x,
+    y: mt * mt * mt * p0.y + 3 * mt * mt * t * c1.y + 3 * mt * t * t * c2.y + t * t * t * p3.y,
+  }
+}
+
+/**
+ * Tách đường cong Bézier bậc 3 tại t bằng de Casteljau — 2 đường cong mới
+ * giữ nguyên hình dạng tuyệt đối của đường cong gốc.
+ */
+export const splitCubicAt = (
+  p0: PathPoint,
+  c1: PathPoint,
+  c2: PathPoint,
+  p3: PathPoint,
+  t: number,
+): { left: EditCommand, right: EditCommand } => {
+  const A = lerpPoint(p0, c1, t)
+  const B = lerpPoint(c1, c2, t)
+  const C = lerpPoint(c2, p3, t)
+  const D = lerpPoint(A, B, t)
+  const E = lerpPoint(B, C, t)
+  const F = lerpPoint(D, E, t)
+  return {
+    left: { type: 'C', x: F.x, y: F.y, x1: A.x, y1: A.y, x2: D.x, y2: D.y },
+    right: { type: 'C', x: p3.x, y: p3.y, x1: E.x, y1: E.y, x2: C.x, y2: C.y },
+  }
+}
+
+/** Segment gần nhất với một điểm: segmentIndex là index lệnh KẾT THÚC đoạn. */
+export interface NearestSegment {
+  segmentIndex: number
+  t: number
+  point: PathPoint
+  /** Khoảng cách theo đơn vị đã scale (px màn hình nếu truyền scale render). */
+  distance: number
+}
+
+/**
+ * Tìm đoạn (segment) gần điểm (px, py) nhất trong path đã chuẩn hóa.
+ * scaleX/scaleY = số px màn hình trên 1 đơn vị viewBox (mặc định 1 = đo bằng
+ * đơn vị viewBox); khoảng cách trả về đo theo đơn vị đã scale để ngưỡng bắt
+ * segment (vd 8px màn hình) chính xác dù tỉ lệ render 2 trục khác nhau.
+ * Trả null khi path không có đoạn nào.
+ */
+export const findNearestSegment = (
+  commands: EditCommand[],
+  px: number,
+  py: number,
+  scaleX = 1,
+  scaleY = 1,
+): NearestSegment | null => {
+  const distToStraight = (
+    x1: number, y1: number, x2: number, y2: number,
+  ): { t: number, point: PathPoint, distance: number } => {
+    const vx = x2 - x1
+    const vy = y2 - y1
+    const lenSq = vx * vx + vy * vy
+    let t = 0
+    if (lenSq > 0) t = Math.min(1, Math.max(0, ((px - x1) * vx + (py - y1) * vy) / lenSq))
+    const point = { x: x1 + vx * t, y: y1 + vy * t }
+    const dx = (point.x - px) * scaleX
+    const dy = (point.y - py) * scaleY
+    return { t, point, distance: Math.hypot(dx, dy) }
+  }
+
+  let best: NearestSegment | null = null
+  let prevX = 0
+  let prevY = 0
+  let startX = 0
+  let startY = 0
+
+  commands.forEach((cmd, index) => {
+    if (cmd.type === 'M') {
+      prevX = cmd.x
+      prevY = cmd.y
+      startX = cmd.x
+      startY = cmd.y
+    }
+    else if (cmd.type === 'L') {
+      const r = distToStraight(prevX, prevY, cmd.x, cmd.y)
+      if (!best || r.distance < best.distance) best = { segmentIndex: index, t: r.t, point: r.point, distance: r.distance }
+      prevX = cmd.x
+      prevY = cmd.y
+    }
+    else if (cmd.type === 'C') {
+      const p0 = { x: prevX, y: prevY }
+      const c1 = { x: cmd.x1, y: cmd.y1 }
+      const c2 = { x: cmd.x2, y: cmd.y2 }
+      const p3 = { x: cmd.x, y: cmd.y }
+      // Lấy mẫu 24 điểm rồi tinh chỉnh 2 vòng quanh t tốt nhất.
+      let bestT = 0
+      let bestDist = Infinity
+      let bestPoint = p0
+      const samples = 24
+      for (let i = 0; i <= samples; i++) {
+        const t = i / samples
+        const pt = cubicPointAt(p0, c1, c2, p3, t)
+        const d = Math.hypot((pt.x - px) * scaleX, (pt.y - py) * scaleY)
+        if (d < bestDist) {
+          bestDist = d
+          bestT = t
+          bestPoint = pt
+        }
+      }
+      let step = 1 / samples
+      for (let round = 0; round < 2; round++) {
+        step /= 10
+        for (let i = -10; i <= 10; i++) {
+          const t = Math.min(1, Math.max(0, bestT + i * step))
+          const pt = cubicPointAt(p0, c1, c2, p3, t)
+          const d = Math.hypot((pt.x - px) * scaleX, (pt.y - py) * scaleY)
+          if (d < bestDist) {
+            bestDist = d
+            bestT = t
+            bestPoint = pt
+          }
+        }
+      }
+      if (!best || bestDist < best.distance) best = { segmentIndex: index, t: bestT, point: bestPoint, distance: bestDist }
+      prevX = cmd.x
+      prevY = cmd.y
+    }
+    else if (cmd.type === 'Z') {
+      const r = distToStraight(prevX, prevY, startX, startY)
+      if (!best || r.distance < best.distance) best = { segmentIndex: index, t: r.t, point: r.point, distance: r.distance }
+      prevX = startX
+      prevY = startY
+    }
+  })
+
+  return best
+}
+
+/**
+ * Chèn 1 điểm mới lên segment (kết thúc ở lệnh segmentIndex) tại điểm đã
+ * tính (point nằm đúng trên segment, t là tham số của nó). Đoạn thẳng → chèn
+ * lệnh L mới ngay trước lệnh đó; đoạn cong C → tách bằng de Casteljau (hình
+ * dạng cong giữ nguyên tuyệt đối); đoạn đóng Z → chèn L ngay trước Z.
+ * Trả về mảng lệnh mới (không sửa mảng gốc) + index lệnh của đỉnh mới chèn.
+ */
+export const insertPointOnSegment = (
+  commands: EditCommand[],
+  segmentIndex: number,
+  t: number,
+  point: PathPoint,
+): { commands: EditCommand[], insertedCommandIndex: number } => {
+  const cmd = commands[segmentIndex]
+  if (!cmd || cmd.type === 'M') return { commands, insertedCommandIndex: -1 }
+
+  const newCommands: EditCommand[] = commands.map(c => ({ ...c }))
+
+  if (cmd.type === 'L' || cmd.type === 'Z') {
+    newCommands.splice(segmentIndex, 0, { type: 'L', x: point.x, y: point.y })
+    return { commands: newCommands, insertedCommandIndex: segmentIndex }
+  }
+
+  // Đoạn cong C: tách thành 2 cong tại t (điểm tách F nằm đúng trên cong).
+  const prev = commands[segmentIndex - 1]
+  const p0: PathPoint = prev && prev.type !== 'Z' ? { x: prev.x, y: prev.y } : { x: cmd.x, y: cmd.y }
+  const { left, right } = splitCubicAt(
+    p0,
+    { x: cmd.x1, y: cmd.y1 },
+    { x: cmd.x2, y: cmd.y2 },
+    { x: cmd.x, y: cmd.y },
+    t,
+  )
+  newCommands.splice(segmentIndex, 1, left, right)
+  return { commands: newCommands, insertedCommandIndex: segmentIndex }
+}
+
+/**
+ * Đếm số đỉnh trong subpath chứa lệnh commandIndex (M/L/C đều tính 1 đỉnh;
+ * Z không tính) + subpath đó có khép kín (kết thúc Z) hay không.
+ */
+export const countSubpathVertices = (
+  commands: EditCommand[],
+  commandIndex: number,
+): { vertices: number, closed: boolean } => {
+  let start = commandIndex
+  while (start > 0 && commands[start].type !== 'M') start--
+  let vertices = 0
+  let closed = false
+  for (let i = start; i < commands.length; i++) {
+    const cmd = commands[i]
+    if (i > start && cmd.type === 'M') break
+    if (cmd.type === 'Z') {
+      closed = true
+      break
+    }
+    vertices++
+  }
+  return { vertices, closed }
+}
+
+/**
+ * Xóa đỉnh neo (node kind 'vertex'): xóa đúng lệnh chứa đỉnh đó — đỉnh cuối
+ * L thì 2 đoạn kề gộp thành 1 đoạn thẳng; đỉnh cuối C thì cả cong + 2 điểm
+ * điều khiển biến mất cùng; đỉnh đầu M thì lệnh kế thành M mới, Z vẫn khép
+ * về M mới. Điểm điều khiển (c1/c2) không xóa được → trả mảng cũ. Subpath
+ * kín giữ tối thiểu 3 đỉnh, subpath hở giữ tối thiểu 2 đỉnh — ít hơn thì chặn
+ * (trả mảng cũ, không đổi gì). Trả về mảng lệnh mới, không sửa mảng gốc.
+ */
+export const deletePathNode = (commands: EditCommand[], node: ShapePathNode): EditCommand[] => {
+  if (node.kind !== 'vertex') return commands
+  const cmd = commands[node.commandIndex]
+  if (!cmd || cmd.type === 'Z') return commands
+
+  const { vertices, closed } = countSubpathVertices(commands, node.commandIndex)
+  if (vertices <= (closed ? 3 : 2)) return commands
+
+  const newCommands: EditCommand[] = commands.map(c => ({ ...c }))
+  if (cmd.type === 'M') {
+    const next = newCommands[node.commandIndex + 1]
+    if (!next || next.type === 'Z') return commands
+    // Lệnh kế thành M mới tại điểm cuối của nó (C thì bỏ control, chỉ giữ điểm cuối).
+    newCommands[node.commandIndex + 1] = { type: 'M', x: next.x, y: next.y }
+    newCommands.splice(node.commandIndex, 1)
+  }
+  else {
+    // L hoặc C: xóa cả lệnh; lệnh kế tự bắt đầu từ điểm trước đó.
+    newCommands.splice(node.commandIndex, 1)
+  }
+  return newCommands
+}
+
+/**
+ * Đổi điểm bấm trên lớp operate (px màn hình, hệ chưa xoay) sang tọa độ
+ * viewBox của path: nghịch đảo của toScreenX/toScreenY trong
+ * ShapeElementOperate — đã bù lật flipH/flipV; xoay nằm ở transform của div
+ * cha nên không cần bù thêm. scaleWidth/scaleHeight = rộng/cao khung shape
+ * theo px màn hình (width/height × canvasScale).
+ */
+export const screenPointToViewBox = (
+  offsetX: number,
+  offsetY: number,
+  scaleWidth: number,
+  scaleHeight: number,
+  canvasScale: number,
+  renderScaleX: number,
+  renderScaleY: number,
+  flipH: boolean,
+  flipV: boolean,
+): PathPoint => {
+  const x = (flipH ? scaleWidth - offsetX : offsetX) / canvasScale / renderScaleX
+  const y = (flipV ? scaleHeight - offsetY : offsetY) / canvasScale / renderScaleY
+  return { x, y }
+}

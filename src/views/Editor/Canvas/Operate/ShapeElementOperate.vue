@@ -32,6 +32,15 @@
     </template>
     <template v-else-if="handlerVisible && isEditingPoints">
       <svg class="operate-point-lines" :width="scaleWidth" :height="scaleHeight">
+        <path
+          class="operate-point-add-target"
+          :d="screenPathD"
+          fill="none"
+          stroke="transparent"
+          stroke-width="10"
+          pointer-events="stroke"
+          @mousedown.stop="$event => addShapePoint($event, elementInfo)"
+        />
         <line
           v-for="(line, index) in pointLines"
           :key="index"
@@ -43,7 +52,7 @@
       </svg>
       <div
         class="operate-point-node"
-        :class="node.kind === 'control' ? 'control' : 'vertex'"
+        :class="[node.kind === 'control' ? 'control' : 'vertex', { selected: selectedEditPointNodeIndex === index }]"
         v-for="(node, index) in pathNodes"
         :key="index"
         :style="{ left: toScreenX(node.x) + 'px', top: toScreenY(node.y) + 'px' }"
@@ -80,9 +89,10 @@ const props = defineProps<{
   scaleElement: (e: MouseEvent, element: PPTShapeElement, command: OperateResizeHandlers) => void
   moveShapeKeypoint: (e: MouseEvent, element: PPTShapeElement, index: number) => void
   editShapePoint: (e: MouseEvent, element: PPTShapeElement, nodeIndex: number) => void
+  addShapePoint: (e: MouseEvent, element: PPTShapeElement) => void
 }>()
 
-const { canvasScale, editingShapePointsElementId } = storeToRefs(useMainStore())
+const { canvasScale, editingShapePointsElementId, selectedEditPointNodeIndex } = storeToRefs(useMainStore())
 
 const scaleWidth = computed(() => props.elementInfo.width * canvasScale.value)
 const scaleHeight = computed(() => props.elementInfo.height * canvasScale.value)
@@ -138,6 +148,26 @@ const toScreenY = (y: number) => {
 const pathNodes = computed<ShapePathNode[]>(() => {
   if (!isEditingPoints.value) return []
   return getPathNodes(props.elementInfo.path)
+})
+
+// Đường outline của shape theo px màn hình (để overlay bắt click trên
+// segment khi thêm điểm): chuẩn hóa path rồi đổi từng điểm qua
+// toScreenX/toScreenY (đã bù flip, cùng hệ với node neo).
+const screenPathD = computed(() => {
+  if (!isEditingPoints.value) return ''
+  let commands: EditCommand[] = []
+  try {
+    commands = normalizePathToEditCommands(props.elementInfo.path)
+  }
+  catch {
+    return ''
+  }
+  return commands.map(cmd => {
+    if (cmd.type === 'M') return `M ${toScreenX(cmd.x)} ${toScreenY(cmd.y)}`
+    if (cmd.type === 'L') return `L ${toScreenX(cmd.x)} ${toScreenY(cmd.y)}`
+    if (cmd.type === 'C') return `C ${toScreenX(cmd.x1)} ${toScreenY(cmd.y1)} ${toScreenX(cmd.x2)} ${toScreenY(cmd.y2)} ${toScreenX(cmd.x)} ${toScreenY(cmd.y)}`
+    return 'Z'
+  }).join(' ')
 })
 
 // Đường nối điểm điều khiển với đỉnh neo của nó (kiểu PowerPoint)
@@ -208,6 +238,13 @@ const pointLines = computed(() => {
   }
 }
 
+// Overlay bắt click trên segment để thêm điểm: chỉ vùng nét vẽ (rộng 10px)
+// bắt chuột, chỗ còn lại xuyên qua như cũ (svg cha đang pointer-events: none).
+.operate-point-add-target {
+  pointer-events: stroke;
+  cursor: copy;
+}
+
 // Node neo: hộp bấm 16px trong suốt, hình vuông 10px hiện bên trong
 .operate-point-node {
   position: absolute;
@@ -234,6 +271,11 @@ const pointLines = computed(() => {
     width: 8px;
     height: 8px;
     border-radius: 50%;
+  }
+
+  // Node đang chọn (để Delete xóa đúng điểm này): tô màu theme.
+  &.selected i {
+    background-color: $themeColor;
   }
 }
 </style>

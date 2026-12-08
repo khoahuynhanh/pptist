@@ -15,6 +15,7 @@ import useOrderElement from './useOrderElement'
 import useHistorySnapshot from './useHistorySnapshot'
 import useScreening from './useScreening'
 import useScaleCanvas from './useScaleCanvas'
+import { deleteSelectedEditPoint } from '@/views/Editor/Canvas/hooks/useEditShapePoints'
 
 export default () => {
   const mainStore = useMainStore()
@@ -244,6 +245,9 @@ export default () => {
     if (key === KEYS.DELETE || key === KEYS.BACKSPACE) {
       if (disableHotkeys.value) return
       e.preventDefault()
+      // Đang ở chế độ Sửa điểm và có điểm neo đang chọn thì Delete xóa điểm
+      // đó (kiểu Figma); chưa chọn điểm nào thì giữ hành vi cũ: xóa cả phần tử.
+      if (deleteSelectedEditPoint()) return
       remove()
     }
     if (key === KEYS.UP) {

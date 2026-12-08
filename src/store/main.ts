@@ -29,6 +29,7 @@ export interface MainState {
   clipingImageElementId: string
   adjustingPatternElementId: string
   editingShapePointsElementId: string
+  selectedEditPointNodeIndex: number | null
   isScaling: boolean
   isEditingMaster: boolean
   richTextAttrs: TextAttrs
@@ -75,6 +76,7 @@ export const useMainStore = defineStore('main', {
     clipingImageElementId: '', // 当前正在裁剪的图片ID  
     adjustingPatternElementId: '', // 当前正在调整填充图片的形状ID
     editingShapePointsElementId: '', // ID shape đang ở chế độ Sửa điểm (kéo node neo), rỗng là tắt
+    selectedEditPointNodeIndex: null, // Index node neo đang chọn trong chế độ Sửa điểm (để Delete xóa điểm), null là chưa chọn
     richTextAttrs: defaultRichTextAttrs, // 富文本状态
     tableTextAttrs: defaultTableTextAttrs, // 表格文字状态
     selectedTableCells: [], // 选中的表格单元格
@@ -199,6 +201,10 @@ export const useMainStore = defineStore('main', {
   
     setEditingShapePointsElementId(elId: string) {
       this.editingShapePointsElementId = elId
+    },
+
+    setSelectedEditPointNodeIndex(index: number | null) {
+      this.selectedEditPointNodeIndex = index
     },
   
     setRichtextAttrs(attrs: TextAttrs) {
