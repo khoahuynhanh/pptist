@@ -123,6 +123,16 @@
       <div class="insert-handler-item" :class="{ 'active': showSymbolPanel }" v-tooltip="'Chèn ký tự'" @click="toggleSymbolPanel()">
         <i-icon-park-outline:symbol class="icon" />
       </div>
+      <div class="insert-handler-item group-btn" :class="{ 'disable': !canMergeShapes }" v-tooltip="'Hợp nhất hình dạng'">
+        <div class="group-btn-main" @click="mergeShapes()"><i-icon-park-outline:union-selection class="icon" /></div>
+        <Popover trigger="click" v-model:value="mergeMenuVisible" style="height: 100%;" :offset="10">
+          <template #content>
+            <PopoverMenuItem @click="mergeShapes(); mergeMenuVisible = false"><i-icon-park-outline:union-selection class="icon" />Hợp nhất</PopoverMenuItem>
+            <PopoverMenuItem @click="fragmentShapes(); mergeMenuVisible = false"><i-icon-park-outline:split class="icon" />Chia nhỏ</PopoverMenuItem>
+          </template>
+          <span class="arrow"><i-icon-park-outline:down /></span>
+        </Popover>
+      </div>
     </div>
 
     <div class="right-handler">
@@ -191,6 +201,7 @@ import type { PPTShapeElement } from '@/types/slides'
 import useScaleCanvas from '@/hooks/useScaleCanvas'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useCreateElement from '@/hooks/useCreateElement'
+import useMergeShapes from '@/hooks/useMergeShapes'
 
 import ShapePool from './ShapePool.vue'
 import LinePool from './LinePool.vue'
@@ -240,6 +251,8 @@ const {
   createShapeElement,
 } = useCreateElement()
 
+const { canMergeShapes, mergeShapes, fragmentShapes } = useMergeShapes()
+
 const insertImageElement = (files: FileList) => {
   const imageFile = files[0]
   if (!imageFile) return
@@ -261,6 +274,7 @@ const textTypeSelectVisible = ref(false)
 const shapeMenuVisible = ref(false)
 const imageMenuVisible = ref(false)
 const moreVisible = ref(false)
+const mergeMenuVisible = ref(false)
 
 // 绘制文字范围
 const drawText = (vertical = false) => {
@@ -436,6 +450,10 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
     &.active {
       background-color: $primarySoft;
       color: $themeColor;
+    }
+
+    &.disable {
+      opacity: .5;
     }
 
     .icon {
