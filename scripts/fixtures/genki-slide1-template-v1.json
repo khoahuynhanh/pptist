@@ -1,0 +1,41 @@
+{
+  "header": "GENKI チーム - AI Genki Automation",
+  "title": "Tổng quan dự án",
+  "sections": [
+    {
+      "label": "Tổng quan",
+      "body": "Ứng dụng AI tự động hóa quy trình tổng hợp hình ảnh và tạo báo cáo Genki hàng tháng. Xây dựng workflow ứng dụng AI để tự động tổng hợp hình ảnh, thông tin các sự kiện và hoạt động của công ty trong tháng. AI sẽ phân loại sự kiện, lựa chọn hình ảnh tiêu biểu, biên soạn nội dung tiếng Nhật và tự động tạo file PowerPoint theo phong cách Genki hiện có. Sau đó, người phụ trách chỉ cần kiểm tra, điều chỉnh và hoàn thiện báo cáo trước khi gửi giám đốc."
+    },
+    {
+      "label": "Mục tiêu",
+      "body": "Giảm công việc thủ công, rút ngắn thời gian thực hiện và nâng cao chất lượng báo cáo."
+    }
+  ],
+  "steps": [
+    {"title": "Tổng hợp hình ảnh"},
+    {"title": "Phân loại & chọn lọc"},
+    {"title": "Biên soạn tiếng Nhật"},
+    {"title": "Tạo PowerPoint"}
+  ],
+  "membersTitle": "Thành viên nhóm",
+  "members": [
+    {
+      "name": "Anh Khoa",
+      "role": "Phụ trách hình ảnh",
+      "photoHint": {"x": 58, "y": 668, "w": 165, "h": 262}
+    },
+    {
+      "name": "Gia Hân",
+      "role": "Phụ trách tiếng Nhật",
+      "photoHint": {"x": 372, "y": 668, "w": 165, "h": 262}
+    },
+    {
+      "name": "Cảnh Nguyễn",
+      "role": "Phụ trách kỹ thuật",
+      "photoHint": {"x": 686, "y": 668, "w": 165, "h": 262}
+    }
+  ],
+  "footer": "© Sorimachi Tech Group",
+  "pageNumber": "1",
+  "illustration": "AI robot and laptop"
+}

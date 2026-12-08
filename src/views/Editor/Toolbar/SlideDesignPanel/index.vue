@@ -362,46 +362,7 @@
     <div class="row">
       <Button style="flex: 1;" type="primary" :disabled="!canReplaceFontSize" @click="applyFontSizeReplaceAll()"><i-icon-park-outline:check /> Đổi cỡ chữ</Button>
     </div>
-
-    <div class="row">
-      <Button style="flex: 1;" @click="themeStylesExtractVisible = true"><i-icon-park-outline:platte /> Trích chủ đề từ slide</Button>
-    </div>
-
-    <Divider />
-
-    <div class="title">Chủ đề có sẵn</div>
-    <div class="theme-list">
-      <div 
-        class="theme-item" 
-        v-for="(item, index) in PRESET_THEMES" 
-        :key="index"
-        :style="{
-          backgroundColor: item.background,
-          fontFamily: item.fontname,
-        }"
-      >
-        <div class="theme-item-content">
-          <div class="text" :style="{ color: item.fontColor }">Chữ Aa</div>
-          <div class="colors">
-            <div class="color-block" v-for="(color, index) in item.colors" :key="index" :style="{ backgroundColor: color}"></div>
-          </div>
-
-          <div class="btns">
-            <Button type="primary" size="small" @click="applyPresetTheme(item)">Đặt</Button>
-            <Button type="primary" size="small" style="margin-top: 3px;" @click="applyPresetTheme(item, true)">Đặt và áp dụng</Button>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
-
-  <Modal
-    v-model:visible="themeStylesExtractVisible" 
-    :width="320"
-    @closed="themeStylesExtractVisible = false"
-  >
-    <ThemeStylesExtract @close="themeStylesExtractVisible = false" />
-  </Modal>
 
   <Modal
     v-model:visible="themeColorsSettingVisible" 
@@ -451,7 +412,6 @@ import type {
   SlideBackgroundImageSize,
   LineStyleType,
 } from '@/types/slides'
-import { PRESET_THEMES } from '@/configs/theme'
 import { FONTS } from '@/configs/font'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useSlideTheme from '@/hooks/useSlideTheme'
@@ -460,7 +420,6 @@ import message from '@/utils/message'
 import { compressImageFile } from '@/utils/imageCompress'
 import { toFixed } from '@/utils/common'
 
-import ThemeStylesExtract from './ThemeStylesExtract.vue'
 import ThemeColorsSetting from './ThemeColorsSetting.vue'
 import FontColorDialog from './FontColorDialog.vue'
 import ViewportSizeSetting from './ViewportSizeSetting.vue'
@@ -488,7 +447,6 @@ const { slides, currentSlide, slideIndex, viewportRatio, viewportSize, theme, ma
 const { isEditingMaster } = storeToRefs(mainStore)
 
 const moreThemeConfigsVisible = ref(false)
-const themeStylesExtractVisible = ref(false)
 const themeColorsSettingVisible = ref(false)
 const customViewportSizeVisible = ref(false)
 const layoutSuggestVisible = ref(false)
@@ -508,7 +466,6 @@ const background = computed(() => {
 
 const { addHistorySnapshot } = useHistorySnapshot()
 const {
-  applyPresetTheme,
   applyThemeToAllSlides,
   applyFontToAllSlides,
 } = useSlideTheme()
@@ -835,57 +792,6 @@ const updateViewportRatio = (value: string | number) => {
   font-size: 12px;
 }
 
-.theme-list {
-  @include flex-grid-layout();
-}
-.theme-item {
-  @include flex-grid-layout-children(2, 48%);
-
-  padding-bottom: 27%;
-  border-radius: $borderRadius;
-  position: relative;
-  cursor: pointer;
-
-  .theme-item-content {
-    @include absolute-0();
-
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 8px;
-    border: 1px solid $borderColor;
-    border-radius: $borderRadius;
-  }
-
-  .text {
-    font-size: 15px;
-  }
-  .colors {
-    display: flex;
-    margin-top: 6px;
-  }
-  .color-block {
-    width: 12px;
-    height: 12px;
-    margin-right: 2px;
-  }
-
-  &:hover .btns {
-    opacity: 1;
-  }
-
-  .btns {
-    @include absolute-0();
-
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    display: flex;
-    background-color: rgba($color: #000, $alpha: .25);
-    opacity: 0;
-    transition: opacity $transitionDelay;
-  }
-}
 .option {
   height: 32px;
   padding: 0 5px;

@@ -346,33 +346,6 @@ export default () => {
     }
   }
   
-  // 应用预置主题
-  const applyPresetTheme = (theme: PresetTheme, resetSlides = false) => {
-    slidesStore.setTheme({
-      backgroundColor: theme.background,
-      themeColors: theme.colors,
-      fontColor: theme.fontColor,
-      outline: {
-        width: 2,
-        style: 'solid',
-        color: theme.borderColor,
-      },
-      fontName: theme.fontname,
-    })
-
-    if (resetSlides) {
-      const newSlides: Slide[] = JSON.parse(JSON.stringify(slides.value))
-      for (const slide of newSlides) {
-        setSlideTheme(slide, theme)
-      }
-      slidesStore.setSlides(newSlides)
-    }
-    // Đổi theme (chỉ "Đặt" hay "Đặt và áp dụng") đều tạo 1 snapshot để
-    // Ctrl+Z hoàn tác được; snapshot lưu cả theme (xem store/snapshot.ts)
-    // nên undo trả lại đúng theme cũ, không chỉ trả lại slide.
-    addHistorySnapshot()
-  }
-  
   // 将当前主题配置应用到全部页面
   const applyThemeToAllSlides = (applyAll = false) => {
     const newSlides: Slide[] = JSON.parse(JSON.stringify(slides.value))
@@ -425,7 +398,6 @@ export default () => {
 
   return {
     getSlidesThemeStyles,
-    applyPresetTheme,
     applyThemeToAllSlides,
     applyFontToAllSlides,
   }
