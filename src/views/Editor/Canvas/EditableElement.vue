@@ -34,6 +34,7 @@ import useDownloadImage from '@/hooks/useDownloadImage'
 import useDownloadShapeSvg from '@/hooks/useDownloadShapeSvg'
 import useDownloadGroupSvg from '@/hooks/useDownloadGroupSvg'
 import useConvertImageToShape from '@/hooks/useConvertImageToShape'
+import useMergeShapes from '@/hooks/useMergeShapes'
 import { useMainStore, useSlidesStore } from '@/store'
 
 import { ElementOrderCommands, ElementAlignCommands } from '@/types/edit'
@@ -83,6 +84,7 @@ const { downloadElementImage } = useDownloadImage()
 const { downloadShapeSvg } = useDownloadShapeSvg()
 const { downloadGroupSvg } = useDownloadGroupSvg()
 const { convertImageToShape } = useConvertImageToShape()
+const { canMergeShapes, mergeShapes, fragmentShapes } = useMergeShapes()
 const slidesStore = useSlidesStore()
 const mainStore = useMainStore()
 const { activeElementList } = storeToRefs(mainStore)
@@ -194,6 +196,15 @@ const contextmenus = (): ContextmenuItem[] => {
       subText: 'Ctrl + G',
       handler: props.elementInfo.groupId ? uncombineElements : combineElements,
       hide: !props.isMultiSelect,
+    },
+    {
+      text: 'Hợp nhất hình dạng',
+      handler: mergeShapes,
+      hide: !canMergeShapes.value,
+      children: [
+        { text: 'Hợp nhất', handler: mergeShapes },
+        { text: 'Chia nhỏ', handler: fragmentShapes },
+      ],
     },
     {
       text: 'Chọn tất cả',
