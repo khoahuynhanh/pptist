@@ -386,7 +386,7 @@ const orderedListPanelVisible = ref(false)
 const indentLeftPanelVisible = ref(false)
 const indentRightPanelVisible = ref(false)
 
-const bulletListStyleTypeOption = ref(['disc', 'circle', 'square'])
+const bulletListStyleTypeOption = ref(['disc', 'circle', 'square', "'★'", "'◆'", "'▶'", "'✓'", "'–'", "'▪'", "'●'"])
 const orderedListStyleTypeOption = ref(['decimal', 'lower-roman', 'upper-roman', 'lower-alpha', 'upper-alpha', 'lower-greek'])
 
 const link = ref('')
@@ -650,9 +650,7 @@ const execAI = async (command: string) => {
     margin-right: 8px;
   }
 
-  &:nth-child(4),
-  &:nth-child(5),
-  &:nth-child(6) {
+  &:nth-child(n+4) {
     margin-top: 8px;
   }
 

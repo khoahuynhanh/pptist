@@ -18,6 +18,7 @@ import { cleanFontFace } from '@/utils/font'
 import { svg2Base64 } from '@/utils/svg2Base64'
 import message from '@/utils/message'
 import { parseTableText, serializeTableText } from '@/utils/prosemirror/table'
+import { listStyleTypeToCharCode, orderedListStyleTypeToNumberStyle } from '@/utils/listBullet'
 
 import BaseLatexElement from '@/views/components/element/LatexElement/BaseLatexElement.vue'
 import BaseShapeElement from '@/views/components/element/ShapeElement/BaseShapeElement.vue'
@@ -348,12 +349,16 @@ export default () => {
           if (styleObj['href']) options.hyperlink = { url: styleObj['href'] }
 
           if (bulletFlag && styleObj['list-type'] === 'ol') {
-            options.bullet = { type: 'number', indent: (options.fontSize || defaultFontSize) * 1.25 }
+            const numStyle = orderedListStyleTypeToNumberStyle[styleObj['list-style-type']] || 'arabicPeriod'
+            options.bullet = { type: 'number', style: numStyle, indent: (options.fontSize || defaultFontSize) * 1.25 }
             options.paraSpaceBefore = 0.1
             bulletFlag = false
           }
           if (bulletFlag && styleObj['list-type'] === 'ul') {
-            options.bullet = { indent: (options.fontSize || defaultFontSize) * 1.25 }
+            const charCode = listStyleTypeToCharCode(styleObj['list-style-type'])
+            options.bullet = charCode
+              ? { characterCode: charCode, indent: (options.fontSize || defaultFontSize) * 1.25 }
+              : { indent: (options.fontSize || defaultFontSize) * 1.25 }
             options.paraSpaceBefore = 0.1
             bulletFlag = false
           }
