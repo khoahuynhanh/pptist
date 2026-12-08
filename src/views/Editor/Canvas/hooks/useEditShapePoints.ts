@@ -236,6 +236,11 @@ export default (
     // Delete xóa đúng điểm này.
     mainStore.setSelectedEditPointNodeIndex(nodeIndex)
 
+    // Lấy lại focus cho vùng vẽ: bấm nút "Sửa điểm" ở panel phải làm mất
+    // focus (v-click-outside), nên phím Delete bị chặn ở cổng focus trong
+    // useGlobalHotkey. Bắt chước dòng đầu của selectElement.
+    if (!mainStore.editorAreaFocus) mainStore.setEditorareaFocus(true)
+
     let originCommands: EditCommand[]
     try {
       originCommands = normalizePathToEditCommands(element.path)
