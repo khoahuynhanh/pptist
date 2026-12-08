@@ -1,12 +1,17 @@
 <template>
   <div class="shape-element-operate">
-    <BorderLine 
-      class="operate-border-line"
-      v-for="line in borderLines" 
-      :key="line.type" 
-      :type="line.type" 
-      :style="line.style"
-    />
+    <!-- Viền đứt nét là khung chọn hình chữ nhật: ẩn trong lúc Sửa điểm vì
+      kéo node chỉ đổi path, khung không đổi theo nên viền đứng yên ở khung
+      cũ; lúc này chỉ hiện outline thật của shape + các node neo. -->
+    <template v-if="!isEditingPoints">
+      <BorderLine
+        class="operate-border-line"
+        v-for="line in borderLines"
+        :key="line.type"
+        :type="line.type"
+        :style="line.style"
+      />
+    </template>
     <template v-if="handlerVisible && !isEditingPoints">
       <ResizeHandler
         class="operate-resize-handler" 
