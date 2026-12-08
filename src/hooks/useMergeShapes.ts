@@ -8,6 +8,7 @@ import { confirmDialog } from '@/utils/confirm'
 import {
   unionShapes as booleanUnion,
   fragmentShapes as booleanFragment,
+  smoothShapePath as booleanSmooth,
   isStrokeOnlyShape,
   countBooleanNodes,
   BOOLEAN_NODE_WARN_THRESHOLD,
@@ -144,9 +145,51 @@ export default () => {
   const mergeShapes = () => runMerge('union')
   const fragmentShapes = () => runMerge('fragment')
 
+  // Làm mượt: bo tròn góc nhọn của shape đang chọn (1 shape trở lên, tất cả
+  // đều là shape). Giữ nguyên khung/fill — chỉ đổi dữ liệu path; shape theo
+  // công thức thì bỏ công thức (path đã mượt thành path tự do).
+  const canSmoothShapes = computed(() =>
+    activeElementList.value.length >= 1 &&
+    activeElementList.value.every(el => el.type === 'shape'),
+  )
+
+  const smoothShapes = async () => {
+    const shapes = selectedShapes.value
+    if (!shapes.length) return
+    const loading = message.loading('Đang làm mượt...', { duration: 0 })
+    try {
+      const updates = new Map<string, string>()
+      for (const shape of shapes) {
+        const smoothed = await booleanSmooth(shape)
+        if (smoothed) updates.set(shape.id, smoothed)
+      }
+      if (!updates.size) {
+        message.warning('Không làm mượt được hình này')
+        return
+      }
+      const newElements = (editingElements.value as PPTElement[]).map(el => {
+        if (el.type !== 'shape' || !updates.has(el.id)) return el
+        const next = { ...el, path: updates.get(el.id)! }
+        delete (next as PPTShapeElement).pathFormula
+        return next
+      })
+      slidesStore.updateSlide({ elements: newElements })
+      addHistorySnapshot()
+      message.success('Đã làm mượt')
+    }
+    catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không làm mượt được hình này')
+    }
+    finally {
+      loading.close()
+    }
+  }
+
   return {
     canMergeShapes,
     mergeShapes,
     fragmentShapes,
+    canSmoothShapes,
+    smoothShapes,
   }
 }

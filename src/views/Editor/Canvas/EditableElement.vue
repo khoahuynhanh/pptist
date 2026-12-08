@@ -84,7 +84,7 @@ const { downloadElementImage } = useDownloadImage()
 const { downloadShapeSvg } = useDownloadShapeSvg()
 const { downloadGroupSvg } = useDownloadGroupSvg()
 const { convertImageToShape } = useConvertImageToShape()
-const { canMergeShapes, mergeShapes, fragmentShapes } = useMergeShapes()
+const { canMergeShapes, mergeShapes, fragmentShapes, canSmoothShapes, smoothShapes } = useMergeShapes()
 const slidesStore = useSlidesStore()
 const mainStore = useMainStore()
 const { activeElementList } = storeToRefs(mainStore)
@@ -205,6 +205,11 @@ const contextmenus = (): ContextmenuItem[] => {
         { text: 'Hợp nhất', handler: mergeShapes },
         { text: 'Chia nhỏ', handler: fragmentShapes },
       ],
+    },
+    {
+      text: 'Làm mượt',
+      handler: smoothShapes,
+      hide: !canSmoothShapes.value,
     },
     {
       text: 'Chọn tất cả',

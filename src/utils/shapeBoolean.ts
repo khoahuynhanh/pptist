@@ -246,3 +246,43 @@ export const fragmentShapes = async (shapes: PPTShapeElement[]): Promise<Boolean
   }
   return pieces
 }
+
+/**
+ * Làm mượt: bo tròn các góc nhọn của path bằng paper.js smooth (kiểu
+ * continuous), giữ nguyên viewBox/khung — chỉ đổi dữ liệu path.
+ * Trả về path tuyệt đối M/L/C/Z mới, hoặc null nếu không làm mượt được
+ * (ít hơn 3 điểm, path lỗi, hoặc sau smooth không đổi gì).
+ */
+export const smoothShapePath = async (el: PPTShapeElement): Promise<string | null> => {
+  const { path } = resolveShapePath(el)
+  let commands: EditCommand[]
+  try {
+    commands = normalizePathToEditCommands(path)
+  }
+  catch {
+    return null
+  }
+  if (commands.filter(cmd => cmd.type !== 'Z').length < 3) return null
+  const scope = await createScope()
+  let item: any
+  try {
+    item = new scope.Path(path)
+  }
+  catch {
+    return null
+  }
+  const paths: any[] = item.className === 'CompoundPath' ? (item.children ?? []) : [item]
+  const totalSegments = paths.reduce((n, p) => n + (p.segments?.length ?? 0), 0)
+  if (totalSegments < 3) return null
+  paths.forEach(p => p.smooth({ type: 'continuous' }))
+  let smoothed: EditCommand[]
+  try {
+    smoothed = normalizePathToEditCommands(item.pathData)
+  }
+  catch {
+    return null
+  }
+  const encoded = encodeEditCommands(smoothed)
+  const original = encodeEditCommands(commands)
+  return encoded === original ? null : encoded
+}
