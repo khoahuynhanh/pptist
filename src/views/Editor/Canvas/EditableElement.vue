@@ -18,6 +18,7 @@
 
 <script lang="ts" setup>
 import { computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import { ElementTypes, type PPTElement, type PPTImageElement, type PPTShapeElement } from '@/types/slides'
 import type { ContextmenuItem } from '@/components/Contextmenu/types'
 
@@ -31,8 +32,9 @@ import useSelectElement from '@/hooks/useSelectElement'
 import useShapeImage from '@/hooks/useShapeImage'
 import useDownloadImage from '@/hooks/useDownloadImage'
 import useDownloadShapeSvg from '@/hooks/useDownloadShapeSvg'
+import useDownloadGroupSvg from '@/hooks/useDownloadGroupSvg'
 import useConvertImageToShape from '@/hooks/useConvertImageToShape'
-import { useSlidesStore } from '@/store'
+import { useMainStore, useSlidesStore } from '@/store'
 
 import { ElementOrderCommands, ElementAlignCommands } from '@/types/edit'
 
@@ -79,8 +81,11 @@ const { selectAllElements } = useSelectElement()
 const { insertImageIntoShape } = useShapeImage()
 const { downloadElementImage } = useDownloadImage()
 const { downloadShapeSvg } = useDownloadShapeSvg()
+const { downloadGroupSvg } = useDownloadGroupSvg()
 const { convertImageToShape } = useConvertImageToShape()
 const slidesStore = useSlidesStore()
+const mainStore = useMainStore()
+const { activeElementList } = storeToRefs(mainStore)
 
 const contextmenus = (): ContextmenuItem[] => {
   if (props.elementInfo.lock) {
@@ -90,10 +95,15 @@ const contextmenus = (): ContextmenuItem[] => {
     }]
   }
 
-  // "Lưu hình về PC": ảnh rời và shape đều hiện — ảnh tải file ảnh,
-  // shape lưu thành file SVG (shape đang chứa ảnh thì tải file ảnh như cũ).
-  const canDownloadToPC = props.elementInfo.type === ElementTypes.IMAGE ||
-    props.elementInfo.type === ElementTypes.SHAPE
+  // "Lưu hình về PC": hiện khi chọn đúng 1 ảnh/shape, hoặc chọn ≥ 2 phần tử
+  // mà tất cả đều là shape (group trace, chọn nhiều shape rời). Tính theo nội
+  // dung danh sách đang chọn — bấm vào 1 thành viên của group thì cả group
+  // được chọn nên isMultiSelect vẫn true, không dùng nó ở đây. Nhóm lẫn loại
+  // khác (ảnh, chữ, bảng...) vẫn ẩn như cũ.
+  const selected = activeElementList.value.length > 0 ? activeElementList.value : [props.elementInfo]
+  const canDownloadToPC =
+    (selected.length === 1 && (selected[0].type === ElementTypes.IMAGE || selected[0].type === ElementTypes.SHAPE)) ||
+    (selected.length > 1 && selected.every(el => el.type === ElementTypes.SHAPE))
 
   return [
     {
@@ -113,9 +123,11 @@ const contextmenus = (): ContextmenuItem[] => {
     },
     {
       text: 'Lưu hình về PC',
-      hide: props.isMultiSelect || !canDownloadToPC,
+      hide: !canDownloadToPC,
       handler: () => {
-        if (props.elementInfo.type === ElementTypes.SHAPE && !(props.elementInfo as PPTShapeElement).pattern) {
+        if (selected.length > 1) {
+          downloadGroupSvg(selected, slidesStore.slideIndex + 1)
+        } else if (props.elementInfo.type === ElementTypes.SHAPE && !(props.elementInfo as PPTShapeElement).pattern) {
           downloadShapeSvg(props.elementInfo as PPTShapeElement, slidesStore.slideIndex + 1)
         } else {
           downloadElementImage(props.elementInfo, slidesStore.slideIndex + 1)

@@ -12,16 +12,26 @@ export interface ShapeSvgResult {
   droppedText: boolean
 }
 
+export interface ShapeFragment {
+  /** Nội dung <defs> (chưa bọc thẻ <defs>), id đã gắn prefix. */
+  defs: string
+  /** Fragment <g> của shape trong hệ tọa độ riêng (gốc ở góc trái-trên, px). */
+  inner: string
+}
+
 const esc = (v: string): string =>
   v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 // Làm tròn số để chuỗi SVG gọn (path `d` giữ nguyên văn, không đụng vào).
-const fmt = (n: number): string => {
+export const fmt = (n: number): string => {
   if (!Number.isFinite(n)) return '0'
   return String(Math.round(n * 1000) / 1000)
 }
 
-export const shapeToSvg = (el: PPTShapeElement): ShapeSvgResult | null => {
+// Render 1 shape thành fragment (defs + <g>) để gộp nhiều shape vào 1 file SVG.
+// idPrefix gắn trước mọi id trong defs ('m0-', 'm1-', ...) để không trùng nhau
+// khi gộp; prefix '' cho ra đúng id gốc nên đầu ra shapeToSvg không đổi.
+export const renderShapeFragment = (el: PPTShapeElement, idPrefix = ''): ShapeFragment | null => {
   const width = el.width
   const height = el.height
 
@@ -34,15 +44,17 @@ export const shapeToSvg = (el: PPTShapeElement): ShapeSvgResult | null => {
   if (!(width > 0) || !(height > 0) || !path || !path.trim()) return null
   if (!(viewBox[0] > 0) || !(viewBox[1] > 0)) return null
 
+  const gid = (id: string) => (idPrefix ? `${idPrefix}${id}` : id)
+
   let defs = ''
 
   // --- Fill: pattern > gradient > màu đơn sắc (useElementFill.ts) ---
   const hasPattern = !!el.pattern
   const hasGradient = !hasPattern && !!el.gradient && el.gradient.colors.length > 0
   const fill = hasPattern
-    ? 'url(#shape-pattern)'
+    ? `url(#${gid('shape-pattern')})`
     : hasGradient
-      ? 'url(#shape-gradient)'
+      ? `url(#${gid('shape-gradient')})`
       : (el.fill || 'none')
 
   if (hasGradient) {
@@ -51,9 +63,9 @@ export const shapeToSvg = (el: PPTShapeElement): ShapeSvgResult | null => {
       .map(c => `<stop offset="${fmt(c.pos)}%" stop-color="${esc(c.color)}"/>`)
       .join('')
     if (g.type === 'linear') {
-      defs += `<linearGradient id="shape-gradient" x1="0%" y1="0%" x2="100%" y2="0%" gradientTransform="rotate(${fmt(g.rotate ?? 0)},0.5,0.5)">${stops}</linearGradient>`
+      defs += `<linearGradient id="${gid('shape-gradient')}" x1="0%" y1="0%" x2="100%" y2="0%" gradientTransform="rotate(${fmt(g.rotate ?? 0)},0.5,0.5)">${stops}</linearGradient>`
     } else {
-      defs += `<radialGradient id="shape-gradient">${stops}</radialGradient>`
+      defs += `<radialGradient id="${gid('shape-gradient')}">${stops}</radialGradient>`
     }
   }
 
@@ -69,7 +81,7 @@ export const shapeToSvg = (el: PPTShapeElement): ShapeSvgResult | null => {
     const y0 = (1 - tileH) / 2
     const rx = s * x0 + 0.5 - 0.5 * s + ox
     const ry = s * y0 + 0.5 - 0.5 * s + oy
-    defs += `<pattern id="shape-pattern" patternContentUnits="objectBoundingBox" patternUnits="objectBoundingBox" width="1" height="1"><image href="${esc(el.pattern!)}" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(s * tileW)}" height="${fmt(s * tileH)}" preserveAspectRatio="${hasAspect ? 'none' : 'xMidYMid slice'}"/></pattern>`
+    defs += `<pattern id="${gid('shape-pattern')}" patternContentUnits="objectBoundingBox" patternUnits="objectBoundingBox" width="1" height="1"><image href="${esc(el.pattern!)}" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(s * tileW)}" height="${fmt(s * tileH)}" preserveAspectRatio="${hasAspect ? 'none' : 'xMidYMid slice'}"/></pattern>`
   }
 
   // --- Viền (useElementOutline.ts + StrokeClipPath.vue) ---
@@ -90,11 +102,11 @@ export const shapeToSvg = (el: PPTShapeElement): ShapeSvgResult | null => {
   let clipAttr = ''
   if (outlineWidth > 0 && outlinePosition !== 'center') {
     if (outlinePosition === 'inside') {
-      defs += `<clipPath id="stroke-clip"><path d="${esc(path)}"/></clipPath>`
+      defs += `<clipPath id="${gid('stroke-clip')}"><path d="${esc(path)}"/></clipPath>`
     } else {
-      defs += `<clipPath id="stroke-clip" clip-rule="evenodd"><rect x="-10000" y="-10000" width="20000" height="20000"/><path d="${esc(path)}"/></clipPath>`
+      defs += `<clipPath id="${gid('stroke-clip')}" clip-rule="evenodd"><rect x="-10000" y="-10000" width="20000" height="20000"/><path d="${esc(path)}"/></clipPath>`
     }
-    clipAttr = ' clip-path="url(#stroke-clip)"'
+    clipAttr = ` clip-path="url(#${gid('stroke-clip')})"`
   }
 
   // --- Đổ bóng (useElementShadow.ts) ---
@@ -106,8 +118,8 @@ export const shapeToSvg = (el: PPTShapeElement): ShapeSvgResult | null => {
   let shadowFilterAttr = ''
   if (el.shadow) {
     const { h, v, blur, color } = el.shadow
-    defs += `<filter id="shape-shadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="${fmt(h)}" dy="${fmt(v)}" stdDeviation="${fmt(blur)}" flood-color="${esc(color)}"/></filter>`
-    shadowFilterAttr = ' filter="url(#shape-shadow)"'
+    defs += `<filter id="${gid('shape-shadow')}" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="${fmt(h)}" dy="${fmt(v)}" stdDeviation="${fmt(blur)}" flood-color="${esc(color)}"/></filter>`
+    shadowFilterAttr = ` filter="url(#${gid('shape-shadow')})"`
   }
   const opacityAttr = el.opacity !== undefined ? ` opacity="${fmt(el.opacity)}"` : ''
 
@@ -134,6 +146,17 @@ export const shapeToSvg = (el: PPTShapeElement): ShapeSvgResult | null => {
   if (el.rotate) {
     inner = `<g transform="rotate(${fmt(el.rotate)} ${fmt(width / 2)} ${fmt(height / 2)})">${inner}</g>`
   }
+
+  return { defs, inner }
+}
+
+export const shapeToSvg = (el: PPTShapeElement): ShapeSvgResult | null => {
+  const width = el.width
+  const height = el.height
+
+  const fragment = renderShapeFragment(el)
+  if (!fragment) return null
+  const { defs, inner } = fragment
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(width)}" height="${fmt(height)}" viewBox="0 0 ${fmt(width)} ${fmt(height)}">${defs ? `<defs>${defs}</defs>` : ''}${inner}</svg>`
 
