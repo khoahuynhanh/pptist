@@ -158,6 +158,7 @@ declare module 'vue' {
     'IIconParkOutline:volumeMute': typeof import('~icons/icon-park-outline/volume-mute')['default']
     'IIconParkOutline:volumeNotice': typeof import('~icons/icon-park-outline/volume-notice')['default']
     'IIconParkOutline:volumeSmall': typeof import('~icons/icon-park-outline/volume-small')['default']
+    'IIconParkOutline:waves': typeof import('~icons/icon-park-outline/waves')['default']
     'IIconParkOutline:write': typeof import('~icons/icon-park-outline/write')['default']
     'IIconParkOutline:writingFluently': typeof import('~icons/icon-park-outline/writing-fluently')['default']
     'IIconParkSolid:attention': typeof import('~icons/icon-park-solid/attention')['default']

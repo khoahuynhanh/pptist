@@ -145,9 +145,10 @@ export default () => {
   const mergeShapes = () => runMerge('union')
   const fragmentShapes = () => runMerge('fragment')
 
-  // Làm mượt: bo tròn góc nhọn của shape đang chọn (1 shape trở lên, tất cả
-  // đều là shape). Giữ nguyên khung/fill — chỉ đổi dữ liệu path; shape theo
-  // công thức thì bỏ công thức (path đã mượt thành path tự do).
+  // Làm mượt kiểu Illustrator Smooth: lọc bớt điểm neo thừa gây răng cưa,
+  // rồi simplify + bo tròn góc. Giữ nguyên khung/fill — chỉ đổi dữ liệu
+  // path; shape theo công thức thì bỏ công thức (path đã mượt thành path
+  // tự do). Báo rõ lý do khi không làm mượt được.
   const canSmoothShapes = computed(() =>
     activeElementList.value.length >= 1 &&
     activeElementList.value.every(el => el.type === 'shape'),
@@ -159,12 +160,16 @@ export default () => {
     const loading = message.loading('Đang làm mượt...', { duration: 0 })
     try {
       const updates = new Map<string, string>()
+      let reason: 'too-few-points' | 'bad-path' | 'unchanged' | undefined
       for (const shape of shapes) {
-        const smoothed = await booleanSmooth(shape)
-        if (smoothed) updates.set(shape.id, smoothed)
+        const res = await booleanSmooth(shape)
+        if (res.ok) updates.set(shape.id, res.path)
+        else reason = res.reason
       }
       if (!updates.size) {
-        message.warning('Không làm mượt được hình này')
+        if (reason === 'unchanged') message.warning('Hình này đã mượt rồi')
+        else if (reason === 'too-few-points') message.warning('Hình có quá ít điểm để làm mượt')
+        else message.warning('Không đọc được đường path của hình này')
         return
       }
       const newElements = (editingElements.value as PPTElement[]).map(el => {

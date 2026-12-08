@@ -123,8 +123,8 @@
       <div class="insert-handler-item" :class="{ 'active': showSymbolPanel }" v-tooltip="'Chèn ký tự'" @click="toggleSymbolPanel()">
         <i-icon-park-outline:symbol class="icon" />
       </div>
-      <div class="insert-handler-item group-btn" :class="{ 'disable': !canMergeShapes }" v-tooltip="'Hợp nhất hình dạng'">
-        <div class="group-btn-main" @click="mergeShapes()"><i-icon-park-outline:union-selection class="icon" /></div>
+      <div class="insert-handler-item group-btn" v-tooltip="'Hợp nhất hình dạng'">
+        <div class="group-btn-main" @click="canMergeShapes && mergeShapes()"><i-icon-park-outline:union-selection class="icon" /></div>
         <Popover trigger="click" v-model:value="mergeMenuVisible" style="height: 100%;" :offset="10">
           <template #content>
             <PopoverMenuItem @click="mergeShapes(); mergeMenuVisible = false"><i-icon-park-outline:union-selection class="icon" />Hợp nhất</PopoverMenuItem>
@@ -132,6 +132,9 @@
           </template>
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
+      </div>
+      <div class="insert-handler-item" v-tooltip="'Làm mượt hình dạng'" @click="smoothShapes()">
+        <i-icon-park-outline:waves class="icon" />
       </div>
     </div>
 
@@ -251,7 +254,7 @@ const {
   createShapeElement,
 } = useCreateElement()
 
-const { canMergeShapes, mergeShapes, fragmentShapes } = useMergeShapes()
+const { canMergeShapes, mergeShapes, fragmentShapes, smoothShapes } = useMergeShapes()
 
 const insertImageElement = (files: FileList) => {
   const imageFile = files[0]
@@ -452,9 +455,6 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
       color: $themeColor;
     }
 
-    &.disable {
-      opacity: .5;
-    }
 
     .icon {
       margin-right: 0;

@@ -247,42 +247,84 @@ export const fragmentShapes = async (shapes: PPTShapeElement[]): Promise<Boolean
   return pieces
 }
 
+/** Kết quả làm mượt: ok + path mới, hoặc không ok + lý do để báo rõ. */
+export type SmoothResult =
+  | { ok: true, path: string }
+  | { ok: false, reason: 'too-few-points' | 'bad-path' | 'unchanged' }
+
 /**
- * Làm mượt: bo tròn các góc nhọn của path bằng paper.js smooth (kiểu
- * continuous), giữ nguyên viewBox/khung — chỉ đổi dữ liệu path.
- * Trả về path tuyệt đối M/L/C/Z mới, hoặc null nếu không làm mượt được
- * (ít hơn 3 điểm, path lỗi, hoặc sau smooth không đổi gì).
+ * Làm mượt kiểu Illustrator Smooth: lọc bớt điểm neo thừa gây răng cưa
+ * (trung bình có trọng số với 2 điểm kề), rồi simplify + bo tròn góc,
+ * giữ nguyên viewBox/khung — chỉ đổi dữ liệu path. Cuối cùng co/giãn đều
+ * về đúng khung gốc để hình không bị co nhỏ lại khi lọc.
  */
-export const smoothShapePath = async (el: PPTShapeElement): Promise<string | null> => {
+export const smoothShapePath = async (el: PPTShapeElement): Promise<SmoothResult> => {
   const { path } = resolveShapePath(el)
   let commands: EditCommand[]
   try {
     commands = normalizePathToEditCommands(path)
   }
   catch {
-    return null
+    return { ok: false, reason: 'bad-path' }
   }
-  if (commands.filter(cmd => cmd.type !== 'Z').length < 3) return null
+  if (commands.filter(cmd => cmd.type !== 'Z').length < 3) return { ok: false, reason: 'too-few-points' }
   const scope = await createScope()
   let item: any
   try {
     item = new scope.Path(path)
   }
   catch {
-    return null
+    return { ok: false, reason: 'bad-path' }
   }
   const paths: any[] = item.className === 'CompoundPath' ? (item.children ?? []) : [item]
   const totalSegments = paths.reduce((n, p) => n + (p.segments?.length ?? 0), 0)
-  if (totalSegments < 3) return null
-  paths.forEach(p => p.smooth({ type: 'continuous' }))
+  if (totalSegments < 3) return { ok: false, reason: 'too-few-points' }
+  const origBounds = item.bounds
+  const origW = origBounds?.width ?? 0
+  const origH = origBounds?.height ?? 0
+  if (!(origW > 0) || !(origH > 0)) return { ok: false, reason: 'bad-path' }
+  // 1) Lọc điểm neo: mỗi điểm về trung bình có trọng số với 2 điểm kề
+  // (0.25/0.5/0.25) — triệt răng cưa tần số cao, giữ dáng tổng thể.
+  paths.forEach(p => {
+    const segs = p.segments ?? []
+    const n = segs.length
+    if (n < 3) return
+    const pts = segs.map((s: any) => s.point.clone())
+    const closed = !!p.closed
+    segs.forEach((s: any, i: number) => {
+      const prev = pts[closed ? (i - 1 + n) % n : Math.max(i - 1, 0)]
+      const next = pts[closed ? (i + 1) % n : Math.min(i + 1, n - 1)]
+      const cur = pts[i]
+      s.point = new scope.Point(
+        0.25 * prev.x + 0.5 * cur.x + 0.25 * next.x,
+        0.25 * prev.y + 0.5 * cur.y + 0.25 * next.y,
+      )
+    })
+  })
+  // 2) Bớt node thừa rồi bo tròn góc.
+  const tolerance = Math.max(origW, origH) * 0.01
+  paths.forEach(p => {
+    if (tolerance > 0) p.simplify(tolerance)
+    p.smooth({ type: 'continuous' })
+  })
+  // 3) Co/giãn đều về đúng khung gốc (bù phần hình bị co lại khi lọc).
+  // Lấy min để không méo hình: chỉ phóng to theo chiều co nhiều nhất.
+  const newBounds = item.bounds
+  if (newBounds && newBounds.width > 0 && newBounds.height > 0) {
+    const sx = origW / newBounds.width
+    const sy = origH / newBounds.height
+    const s = Math.min(Math.max(Math.min(sx, sy), 0.8), 1.25)
+    if (Math.abs(s - 1) > 0.001) item.scale(s, newBounds.center)
+  }
   let smoothed: EditCommand[]
   try {
     smoothed = normalizePathToEditCommands(item.pathData)
   }
   catch {
-    return null
+    return { ok: false, reason: 'bad-path' }
   }
   const encoded = encodeEditCommands(smoothed)
   const original = encodeEditCommands(commands)
-  return encoded === original ? null : encoded
+  if (encoded === original) return { ok: false, reason: 'unchanged' }
+  return { ok: true, path: encoded }
 }
