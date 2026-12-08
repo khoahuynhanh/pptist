@@ -2,16 +2,25 @@ import { createVNode, render, computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { saveAs } from 'file-saver'
 import pptxgen from 'pptxgenjs'
-import JSZip from 'jszip'
 import tinycolor from 'tinycolor2'
 import { toPng, toJpeg } from 'html-to-image'
 import { useSlidesStore } from '@/store'
 import { CLIPPATHS, ClipPathTypes } from '@/configs/imageClip'
-import type { PPTElementOutline, PPTElementShadow, PPTElementLink, Slide } from '@/types/slides'
+import type { PPTElementOutline, PPTElementShadow, PPTElementLink, PPTImageElement, Slide } from '@/types/slides'
 import { getElementRange, getLineElementPath, getTableSubThemeColor } from '@/utils/element'
 import { resolveLayoutElements } from '@/utils/master'
 import { type AST, toAST } from '@/utils/htmlParser'
-import { type SvgPoints, toPoints } from '@/utils/svgPathParser'
+import { type SvgPoints, toPoints, normalizePathToEditCommands } from '@/utils/svgPathParser'
+import {
+  buildCustGeomXml,
+  buildPatternPicGeom,
+  buildPicLineXml,
+  computeImageCropOptions,
+  editCommandsToInches,
+  inchToEmu,
+  postProcessPPTX,
+  type PicGeomPatch,
+} from '@/utils/exportPicGeometry'
 import { buildSpecificFileContent } from '@/utils/specificFile'
 import { getPatternImageSize, getShapePatternVisibleCrop } from '@/utils/shapePatternCrop'
 import { cleanFontFace } from '@/utils/font'
@@ -58,35 +67,36 @@ export default () => {
     }
   }
 
-  // PptxGenJS ghi cứng vào ppt/viewProps.xml của mọi file xuất ra: zoom mở file
-  // 136% + origin lệch trái, khiến PowerPoint mở file ở 136%, canh trái, cắt
-  // phải. PptxGenJS không có API đổi zoom nên sửa lại thành 100% + origin 0/0
-  // sau khi tạo file, trước khi lưu. Nếu không tìm thấy đúng mẫu (PptxGenJS đổi
-  // template) thì giữ nguyên file — bước này không bao giờ được làm hỏng lần xuất.
-  const fixViewPropsZoom100 = async (arrayBuffer: ArrayBuffer): Promise<Blob> => {
-    const mimeType = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
-    try {
-      const zip = await JSZip.loadAsync(arrayBuffer)
-      const entry = zip.file('ppt/viewProps.xml')
-      if (!entry) return new Blob([arrayBuffer], { type: mimeType })
-      const xml = await entry.async('string')
-      const fixedXml = xml
-        .replace('<a:sx n="136" d="100"/>', '<a:sx n="100" d="100"/>')
-        .replace('<a:sy n="136" d="100"/>', '<a:sy n="100" d="100"/>')
-        .replace('<p:origin x="216" y="312"/>', '<p:origin x="0" y="0"/>')
-      if (fixedXml === xml) return new Blob([arrayBuffer], { type: mimeType })
-      zip.file('ppt/viewProps.xml', fixedXml)
-      return await zip.generateAsync({ type: 'blob', mimeType, compression: 'DEFLATE' })
-    } catch {
-      return new Blob([arrayBuffer], { type: mimeType })
-    }
+  // Ghi file PPTX ra máy: tạo bằng PptxGenJS rồi hậu xử lý (zoom mở file về
+  // 100% + chèn custGeom cho ảnh clip/pattern đã gộp). Hậu xử lý không bao giờ
+  // làm hỏng lần xuất (lỗi thì trả file gốc) — xem utils/exportPicGeometry.ts.
+  const writePPTXFile = async (pptx: pptxgen, fileName: string, picGeomPatches: PicGeomPatch[] = []): Promise<void> => {
+    const arrayBuffer = await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer
+    const blob = await postProcessPPTX(arrayBuffer, picGeomPatches)
+    saveAs(blob, fileName)
   }
 
-  // Ghi file PPTX ra máy (tạo bằng PptxGenJS rồi sửa zoom mở file về 100%).
-  const writePPTXFile = async (pptx: pptxgen, fileName: string): Promise<void> => {
-    const arrayBuffer = await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer
-    const blob = await fixViewPropsZoom100(arrayBuffer)
-    saveAs(blob, fileName)
+  // Path clip (đa giác / bo góc) của ảnh, theo khung element — dùng để ảnh tự
+  // mang custGeom khi xuất (giống path của shape viền overlay bên dưới).
+  const getImageClipPathD = (el: PPTImageElement): string | null => {
+    const clipShape = CLIPPATHS[el.clip?.shape || ClipPathTypes.RECT] || CLIPPATHS.rect
+    if (clipShape.type === ClipPathTypes.POLYGON && clipShape.createPath) {
+      return clipShape.createPath(el.width, el.height)
+    }
+    if (clipShape.type === ClipPathTypes.RECT) {
+      const radius = Math.max(0, el.radius || parseFloat(clipShape.radius || '0'))
+      if (radius) {
+        // SVG 的 rx/ry 分别受宽高的一半约束，保留非正方形图片的圆角边界。
+        const rx = Math.min(radius, el.width / 2)
+        const ry = Math.min(radius, el.height / 2)
+        const { width: w, height: h } = el
+        return `M ${rx} 0 L ${w - rx} 0 A ${rx} ${ry} 0 0 1 ${w} ${ry}
+          L ${w} ${h - ry} A ${rx} ${ry} 0 0 1 ${w - rx} ${h}
+          L ${rx} ${h} A ${rx} ${ry} 0 0 1 0 ${h - ry}
+          L 0 ${ry} A ${rx} ${ry} 0 0 1 ${rx} 0 Z`
+      }
+    }
+    return null
   }
 
   // 导出图片
@@ -545,6 +555,10 @@ export default () => {
     const pptx = new pptxgen()
     setPPTXLayout(pptx)
 
+    // Patch custGeom cho ảnh clip/pattern (gộp thành 1 phần tử) — áp sau khi
+    // pptxgenjs tạo xong file, xem utils/exportPicGeometry.ts.
+    const picGeomPatches: PicGeomPatch[] = []
+
     if (masterOverwrite) {
       const { color: bgColor, alpha: bgAlpha } = formatColor(theme.value.backgroundColor)
       pptx.defineSlideMaster({
@@ -556,11 +570,22 @@ export default () => {
     for (const [i, slide] of _slides.entries()) {
       const pptxSlide = pptx.addSlide()
 
+      // PptxGenJS đặt tên pic theo thứ tự addImage trên slide ("Image 0",
+      // "Image 1", ...), kể cả ảnh nền SVG. Đếm mọi addImage qua helper này
+      // để patch custGeom tìm đúng pic trong XML.
+      let imageIndexOnSlide = 0
+      const addSlideImage = (options: pptxgen.ImageProps) => {
+        const imageIndex = imageIndexOnSlide
+        imageIndexOnSlide++
+        pptxSlide.addImage(options)
+        return imageIndex
+      }
+
       if (slide.background) {
         const background = slide.background
         if (background.type === 'image' && background.image) {
           if (isSVGImage(background.image.src)) {
-            pptxSlide.addImage({
+            addSlideImage({
               data: background.image.src,
               x: 0,
               y: 0,
@@ -668,26 +693,42 @@ export default () => {
           if (el.clip) {
             if (el.clip.shape === 'ellipse') options.rounding = true
 
-            const [start, end] = el.clip.range
-            const [startX, startY] = start
-            const [endX, endY] = end
-
-            const originW = el.width / ((endX - startX) / ratioPx2Inch.value)
-            const originH = el.height / ((endY - startY) / ratioPx2Inch.value)
-
-            options.w = originW / ratioPx2Inch.value
-            options.h = originH / ratioPx2Inch.value
-
-            options.sizing = {
-              type: 'crop',
-              x: startX / ratioPx2Inch.value * originW / ratioPx2Inch.value,
-              y: startY / ratioPx2Inch.value * originH / ratioPx2Inch.value,
-              w: (endX - startX) / ratioPx2Inch.value * originW / ratioPx2Inch.value,
-              h: (endY - startY) / ratioPx2Inch.value * originH / ratioPx2Inch.value,
+            // clip.range là % (0-100), không phải pixel: dùng công thức theo %
+            // (giống nhánh pattern fill) — công thức cũ chia cho ratioPx2Inch
+            // (=128) nên logo/footer bị cắt đuôi ở PowerPoint.
+            const crop = computeImageCropOptions(el.width, el.height, el.clip.range, ratioPx2Inch.value)
+            if (crop) {
+              options.w = crop.w
+              options.h = crop.h
+              options.sizing = crop.sizing
             }
           }
 
-          pptxSlide.addImage(options)
+          const imageIndex = addSlideImage(options)
+
+          // Ảnh clip theo đa giác (parallelogram...) / bo góc: pptxgenjs chỉ
+          // cho pic là rect/ellipse qua API, nên geometry thật được chèn bằng
+          // hậu xử lý zip — ảnh tự mang custGeom của nó, không tách shape
+          // clip riêng nữa (Office chỉ nhận 1 phần tử duy nhất là ảnh).
+          if (el.clip) {
+            const clipPathD = getImageClipPathD(el)
+            if (clipPathD) {
+              const points = editCommandsToInches(
+                normalizePathToEditCommands(clipPathD),
+                0, 0, 1, 1,
+                ratioPx2Inch.value,
+              )
+              picGeomPatches.push({
+                slideIndex: i,
+                imageIndex,
+                custGeomXml: buildCustGeomXml(
+                  points,
+                  inchToEmu(el.width / ratioPx2Inch.value),
+                  inchToEmu(el.height / ratioPx2Inch.value),
+                ),
+              })
+            }
+          }
 
           if (el.outline && (el.outline.width || 0) > 0) {
             // 描边使用裁切后的元素外框，不能复用裁切时放大的图片尺寸。
@@ -732,6 +773,10 @@ export default () => {
         }
 
         else if (el.type === 'shape') {
+          // Geometry cho ảnh pattern (nếu shape có pattern): pic sẽ mang path
+          // đã sửa điểm của shape + khung = bbox khít của path. Tính 1 lần ở
+          // đây để khối pattern bên dưới dùng chung (xem exportPicGeometry).
+          let patternPicGeom: ReturnType<typeof buildPatternPicGeom> = null
           if (el.special) {
             const container = document.createElement('div')
             const vm = createVNode(BaseShapeElement, { elementInfo: el }, null)
@@ -757,7 +802,7 @@ export default () => {
               if (linkOption) options.hyperlink = linkOption
             }
 
-            pptxSlide.addImage(options)
+            addSlideImage(options)
           }
           else {
             const scale = {
@@ -795,7 +840,24 @@ export default () => {
               if (linkOption) options.hyperlink = linkOption
             }
 
-            pptxSlide.addShape('custGeom' as pptxgen.ShapeType, options)
+            // Shape có pattern: ảnh pattern bên dưới sẽ mang geometry của shape
+            // (path đã sửa điểm, có thể tràn khung) nên shape trong suốt này
+            // không cần xuất riêng nữa — gộp thành 1 phần tử duy nhất là ảnh.
+            // Chỉ bỏ khi tính được geometry cho pic; nếu không thì giữ cách cũ.
+            patternPicGeom = el.pattern ? buildPatternPicGeom({
+              path: el.path,
+              viewBox: el.viewBox,
+              left: el.left,
+              top: el.top,
+              width: el.width,
+              height: el.height,
+              rotate: el.rotate,
+              flipH: el.flipH,
+              flipV: el.flipV,
+            }, ratioPx2Inch.value) : null
+            if (!patternPicGeom) {
+              pptxSlide.addShape('custGeom' as pptxgen.ShapeType, options)
+            }
           }
           if (el.text) {
             const textProps = formatHTML(el.text.content)
@@ -832,45 +894,68 @@ export default () => {
             if (isBase64Image(el.pattern)) options.data = el.pattern
             else options.path = el.pattern
 
-            // Ảnh trong shape đã chỉnh vị trí/độ phóng (patternOffsetX/Y,
-            // patternScale): không phủ đầy khung như trước mà crop đúng vùng
-            // đang hiển thị trên canvas (công thức trong
-            // utils/shapePatternCrop.ts, khớp PatternDefs.vue). Ảnh được
-            // phóng to theo tỉ lệ vùng hiển thị, cửa sổ crop = đúng khung
-            // shape nên PowerPoint render đúng vị trí/độ phóng đã chỉnh.
-            // Không đo được ảnh hoặc ảnh nằm ngoài khung thì giữ cách cũ.
+            // Crop vùng ảnh đang hiển thị trên canvas (true-cover): tính luôn
+            // cả khi patternScale = 1 / offset = 0 — trước đây trường hợp mặc
+            // định không đặt sizing nên ảnh bị kéo dãn đầy khung thay vì crop
+            // đúng tỉ lệ. Khi pic mang geometry (flip đã bake vào path) thì
+            // phải lật ngược phân số crop; khi không có geometry (pic chữ nhật
+            // thường, flip giữ trên pic) thì không lật để khỏi lật 2 lần.
             const patternScale = el.patternScale ?? 1
             const patternOffsetX = el.patternOffsetX ?? 0
             const patternOffsetY = el.patternOffsetY ?? 0
-            if (patternScale !== 1 || patternOffsetX !== 0 || patternOffsetY !== 0) {
-              const imageSize = await getPatternImageSize(el.pattern)
-              const crop = imageSize
-                ? getShapePatternVisibleCrop(el.width, el.height, imageSize.width, imageSize.height, patternOffsetX, patternOffsetY, patternScale)
-                : null
-              if (crop) {
-                const fracW = crop.x1 - crop.x0
-                const fracH = crop.y1 - crop.y0
+            const imageSize = await getPatternImageSize(el.pattern)
+            const crop = imageSize
+              ? getShapePatternVisibleCrop(el.width, el.height, imageSize.width, imageSize.height, patternOffsetX, patternOffsetY, patternScale)
+              : null
+            if (crop) {
+              let { x0, y0, x1, y1 } = crop
+              if (patternPicGeom) {
+                if (el.flipH) { const nx0 = 1 - x1; const nx1 = 1 - x0; x0 = nx0; x1 = nx1 }
+                if (el.flipV) { const ny0 = 1 - y1; const ny1 = 1 - y0; y0 = ny0; y1 = ny1 }
+              }
+              const fracW = x1 - x0
+              const fracH = y1 - y0
+              if (fracW < 1 - 1e-9 || fracH < 1 - 1e-9) {
                 options.w = el.width / fracW / ratioPx2Inch.value
                 options.h = el.height / fracH / ratioPx2Inch.value
                 options.sizing = {
                   type: 'crop',
-                  x: crop.x0 * options.w,
-                  y: crop.y0 * options.h,
+                  x: x0 * options.w,
+                  y: y0 * options.h,
                   w: el.width / ratioPx2Inch.value,
                   h: el.height / ratioPx2Inch.value,
                 }
               }
             }
-  
-            if (el.flipH) options.flipH = el.flipH
-            if (el.flipV) options.flipV = el.flipV
+
+            // Bóng của shape chuyển sang pic (pptxgenjs hỗ trợ shadow cho pic).
+            // Flip đã bake vào geometry nên pic có patch không nhận flipH/flipV;
+            // pic không có patch (chữ nhật thường) giữ flip như trước.
+            if (el.shadow) options.shadow = getShadowOption(el.shadow)
+            if (!patternPicGeom) {
+              if (el.flipH) options.flipH = el.flipH
+              if (el.flipV) options.flipV = el.flipV
+            }
             if (el.rotate) options.rotate = el.rotate
             if (el.link) {
               const linkOption = getLinkOption(el.link)
               if (linkOption) options.hyperlink = linkOption
             }
 
-            pptxSlide.addImage(options)
+            const patternImageIndex = addSlideImage(options)
+
+            // Gộp shape + ảnh thành 1 phần tử duy nhất: chính pic mang path đã
+            // sửa điểm (custGeom) + khung = bbox khít của path; viền (nếu có)
+            // chuyển sang pic. Shape trong suốt đã bỏ ở khối trên.
+            if (patternPicGeom) {
+              picGeomPatches.push({
+                slideIndex: i,
+                imageIndex: patternImageIndex,
+                custGeomXml: patternPicGeom.custGeomXml,
+                frame: patternPicGeom.frame,
+                lineXml: el.outline?.width ? buildPicLineXml(getOutlineOption(el.outline)) : undefined,
+              })
+            }
           }
         }
 
@@ -1117,7 +1202,7 @@ export default () => {
             if (linkOption) options.hyperlink = linkOption
           }
 
-          pptxSlide.addImage(options)
+          addSlideImage(options)
         }
         
         else if (!ignoreMedia && (el.type === 'video' || el.type === 'audio')) {
@@ -1146,7 +1231,7 @@ export default () => {
 
     return new Promise<boolean>(resolve => {
       setTimeout(() => {
-        writePPTXFile(pptx, `${title.value}.pptx`).then(() => {
+        writePPTXFile(pptx, `${title.value}.pptx`, picGeomPatches).then(() => {
           exporting.value = false
           resolve(true)
         }).catch(() => {
