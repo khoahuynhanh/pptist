@@ -15,6 +15,7 @@ import {
   insertPointOnSegment,
   deletePathNode,
   countSubpathVertices,
+  smoothenVertexToCurve,
   snapViewBoxPointToGrid,
   type EditCommand,
   type ShapePathNode,
@@ -344,9 +345,44 @@ export default (
     startNodeDrag(e, element, nodes[nodeIndex], newCommands, true)
   }
 
+  // Đổi đỉnh góc thành đỉnh cong kiểu Figma (double-click điểm neo): 2 đoạn
+  // thẳng kề đỉnh thành cong C, 2 đầu mút hiện ra kéo được ngay. Đỉnh đã
+  // cong 2 phía thì smoothenVertexToCurve trả null → không làm gì, không
+  // commit. 1 lần đổi = 1 Ctrl+Z, theo mẫu deleteSelectedEditPoint.
+  // Chú ý: số lệnh không đổi nên commandIndex của đỉnh không lệch, nhưng
+  // index trong mảng node của getPathNodes thì có lệch (2 node điều khiển
+  // mới chèn trước đỉnh) nên phải tính lại đỉnh đang chọn sau khi đổi.
+  const smoothenShapePoint = (e: MouseEvent, element: PPTShapeElement, nodeIndex: number) => {
+    const nodes = getPathNodes(element.path)
+    const node = nodes[nodeIndex]
+    if (!node || node.kind !== 'vertex') return
+
+    let commands: EditCommand[]
+    try {
+      commands = normalizePathToEditCommands(element.path)
+    }
+    catch {
+      return
+    }
+    const newCommands = smoothenVertexToCurve(commands, node.commandIndex)
+    if (!newCommands) return
+
+    const newPath = encodeEditCommands(newCommands)
+    slidesStore.updateElement({
+      id: element.id,
+      props: { path: newPath, pathFormula: undefined, keypoints: undefined },
+    })
+    addHistorySnapshot()
+    // Giữ nguyên đỉnh đang chọn (tính lại index trong mảng node mới).
+    const newNodes = getPathNodes(newPath)
+    const newNodeIndex = newNodes.findIndex(n => n.commandIndex === node.commandIndex && n.kind === 'vertex')
+    if (newNodeIndex >= 0) mainStore.setSelectedEditPointNodeIndex(newNodeIndex)
+  }
+
   return {
     editShapePoint,
     addShapePoint,
+    smoothenShapePoint,
     exitEditPointsMode,
   }
 }

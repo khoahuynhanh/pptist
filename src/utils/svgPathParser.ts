@@ -505,6 +505,129 @@ export const deletePathNode = (commands: EditCommand[], node: ShapePathNode): Ed
 }
 
 /**
+ * Đổi đỉnh góc thành đỉnh cong kiểu Figma (double-click điểm neo): 2 đoạn
+ * thẳng (L/Z) kề đỉnh đổi thành cong C, 2 đầu mút nằm trên tiếp tuyến chung
+ * qua đỉnh — d = normalize(P1 − P0), c2 đoạn vào = V − d·(lenIn/3), c1 đoạn
+ * ra = V + d·(lenOut/3). Phía đã là C thì giữ nguyên điểm điều khiển gốc.
+ * Đỉnh đã cong 2 phía (C–C) thì không làm gì → trả null. Đỉnh đầu/cuối
+ * đường hở chỉ có 1 đoạn kề → chỉ đổi phía đó (chỉ hiện 1 đầu mút). Đoạn
+ * kề dài 0 thì bỏ qua phía đó. P0 ≈ P1 (đỉnh nhọn quay ngược) thì mỗi phía
+ * dùng hướng riêng của nó. Số lệnh không đổi nên commandIndex của đỉnh
+ * không lệch (nhưng index trong mảng node của getPathNodes thì có lệch vì
+ * thêm node điều khiển — handler phải tính lại). Trả mảng lệnh mới, không
+ * sửa mảng gốc.
+ */
+export const smoothenVertexToCurve = (
+  commands: EditCommand[],
+  vertexCommandIndex: number,
+): EditCommand[] | null => {
+  const cmd = commands[vertexCommandIndex]
+  if (!cmd || cmd.type === 'Z') return null
+  const V: PathPoint = { x: cmd.x, y: cmd.y }
+
+  // Điểm đầu subpath (lệnh M) chứa đỉnh.
+  let subStart = vertexCommandIndex
+  while (subStart > 0 && commands[subStart].type !== 'M') subStart--
+  if (commands[subStart].type !== 'M') return null
+  const S: PathPoint = { x: commands[subStart].x, y: commands[subStart].y }
+
+  // Z đóng subpath (nếu có) — đoạn vào của đỉnh M, đoạn ra của đỉnh cuối.
+  let closeIndex = -1
+  for (let i = subStart; i < commands.length; i++) {
+    const c = commands[i]
+    if (i > subStart && c.type === 'M') break
+    if (c.type === 'Z') {
+      closeIndex = i
+      break
+    }
+  }
+
+  /** Một phía kề đỉnh: đoạn vào (kết thúc tại V) hoặc đoạn ra (bắt đầu tại V). */
+  interface AdjacentSide {
+    kind: 'L' | 'C' | 'Z'
+    index: number
+    from: PathPoint
+    to: PathPoint
+  }
+
+  // Đoạn vào: chính lệnh chứa đỉnh (L/C), hoặc Z cuối subpath khi đỉnh là M.
+  let incoming: AdjacentSide | null = null
+  if (cmd.type === 'M') {
+    if (closeIndex >= 0) {
+      const prev = commands[closeIndex - 1]
+      if (prev && prev.type !== 'Z') {
+        incoming = { kind: 'Z', index: closeIndex, from: { x: prev.x, y: prev.y }, to: V }
+      }
+    }
+  }
+  else {
+    const prev = commands[vertexCommandIndex - 1]
+    if (prev && prev.type !== 'Z') {
+      incoming = { kind: cmd.type, index: vertexCommandIndex, from: { x: prev.x, y: prev.y }, to: V }
+    }
+  }
+
+  // Đoạn ra: lệnh kế sau đỉnh (L/C), hoặc Z đóng về điểm đầu subpath.
+  let outgoing: AdjacentSide | null = null
+  const next = commands[vertexCommandIndex + 1]
+  if (next && next.type !== 'M') {
+    if (next.type === 'L' || next.type === 'C') {
+      outgoing = { kind: next.type, index: vertexCommandIndex + 1, from: V, to: { x: next.x, y: next.y } }
+    }
+    else if (next.type === 'Z') {
+      outgoing = { kind: 'Z', index: vertexCommandIndex + 1, from: V, to: S }
+    }
+  }
+
+  if (!incoming && !outgoing) return null
+
+  const lenIn = incoming ? Math.hypot(V.x - incoming.from.x, V.y - incoming.from.y) : 0
+  const lenOut = outgoing ? Math.hypot(outgoing.to.x - V.x, outgoing.to.y - V.y) : 0
+
+  // Hướng tiếp tuyến chung d = normalize(P1 − P0); chỉ 1 phía thì theo
+  // hướng đoạn đó; P0 ≈ P1 (đỉnh nhọn quay ngược) thì mỗi phía dùng hướng
+  // riêng của nó (giữ nguyên hình dạng phía đó).
+  let dIn: PathPoint | null = null
+  let dOut: PathPoint | null = null
+  if (incoming && outgoing) {
+    const dx = outgoing.to.x - incoming.from.x
+    const dy = outgoing.to.y - incoming.from.y
+    const len = Math.hypot(dx, dy)
+    if (len > 1e-9) {
+      dIn = { x: dx / len, y: dy / len }
+      dOut = dIn
+    }
+  }
+  if (!dIn && incoming && lenIn > 0) {
+    dIn = { x: (V.x - incoming.from.x) / lenIn, y: (V.y - incoming.from.y) / lenIn }
+  }
+  if (!dOut && outgoing && lenOut > 0) {
+    dOut = { x: (outgoing.to.x - V.x) / lenOut, y: (outgoing.to.y - V.y) / lenOut }
+  }
+
+  const newCommands: EditCommand[] = commands.map(c => ({ ...c }))
+  let changed = false
+
+  // Đoạn vào (P0 → V): c1 = P0 + (V − P0)/3, c2 = V − d·(lenIn/3).
+  if (incoming && incoming.kind !== 'C' && dIn && lenIn > 0) {
+    const c1 = { x: incoming.from.x + (V.x - incoming.from.x) / 3, y: incoming.from.y + (V.y - incoming.from.y) / 3 }
+    const c2 = { x: V.x - dIn.x * lenIn / 3, y: V.y - dIn.y * lenIn / 3 }
+    newCommands[incoming.index] = { type: 'C', x: V.x, y: V.y, x1: c1.x, y1: c1.y, x2: c2.x, y2: c2.y }
+    changed = true
+  }
+
+  // Đoạn ra (V → P1): c1 = V + d·(lenOut/3), c2 = P1 − (P1 − V)/3.
+  if (outgoing && outgoing.kind !== 'C' && dOut && lenOut > 0) {
+    const c1 = { x: V.x + dOut.x * lenOut / 3, y: V.y + dOut.y * lenOut / 3 }
+    const c2 = { x: outgoing.to.x - (outgoing.to.x - V.x) / 3, y: outgoing.to.y - (outgoing.to.y - V.y) / 3 }
+    newCommands[outgoing.index] = { type: 'C', x: outgoing.to.x, y: outgoing.to.y, x1: c1.x, y1: c1.y, x2: c2.x, y2: c2.y }
+    changed = true
+  }
+
+  return changed ? newCommands : null
+}
+
+/**
  * Đổi điểm bấm trên lớp operate (px màn hình, hệ chưa xoay) sang tọa độ
  * viewBox của path: nghịch đảo của toScreenX/toScreenY trong
  * ShapeElementOperate — đã bù lật flipH/flipV; xoay nằm ở transform của div

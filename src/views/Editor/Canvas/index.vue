@@ -60,6 +60,7 @@
           :moveShapeKeypoint="moveShapeKeypoint"
           :editShapePoint="editShapePoint"
           :addShapePoint="addShapePoint"
+          :smoothenShapePoint="smoothenShapePoint"
           v-show="!hiddenElementIdList.includes(element.id)"
         />
         <ElementFloatLayer
@@ -253,7 +254,7 @@ const { scaleElement, scaleMultiElement } = useScaleElement(elementList, alignme
 const { rotateElement } = useRotateElement(elementList, viewportRef, canvasScale)
 const { rotateGroupElement } = useRotateGroupElement(elementList, viewportRef, canvasScale)
 const { moveShapeKeypoint } = useMoveShapeKeypoint(elementList, canvasScale)
-const { editShapePoint, addShapePoint } = useEditShapePoints(elementList, canvasScale)
+const { editShapePoint, addShapePoint, smoothenShapePoint } = useEditShapePoints(elementList, canvasScale)
 
 const { selectAllElements } = useSelectElement()
 const { deleteAllElements } = useDeleteElement()

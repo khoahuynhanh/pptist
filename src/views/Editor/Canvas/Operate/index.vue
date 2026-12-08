@@ -20,6 +20,7 @@
       :moveShapeKeypoint="moveShapeKeypoint"
       :editShapePoint="editShapePoint"
       :addShapePoint="addShapePoint"
+      :smoothenShapePoint="smoothenShapePoint"
     ></component>
   </div>
 </template>
@@ -58,6 +59,7 @@ const props = defineProps<{
   moveShapeKeypoint: (e: MouseEvent, element: PPTShapeElement, index: number) => void
   editShapePoint: (e: MouseEvent, element: PPTShapeElement, nodeIndex: number) => void
   addShapePoint: (e: MouseEvent, element: PPTShapeElement) => void
+  smoothenShapePoint: (e: MouseEvent, element: PPTShapeElement, nodeIndex: number) => void
 }>()
 
 const { canvasScale } = storeToRefs(useMainStore())

@@ -62,6 +62,7 @@
         :key="index"
         :style="{ left: toScreenX(node.x) + 'px', top: toScreenY(node.y) + 'px' }"
         @mousedown.stop="$event => editShapePoint($event, elementInfo, index)"
+        @dblclick.stop="$event => smoothenShapePoint($event, elementInfo, index)"
       ><i></i></div>
     </template>
   </div>
@@ -95,6 +96,7 @@ const props = defineProps<{
   moveShapeKeypoint: (e: MouseEvent, element: PPTShapeElement, index: number) => void
   editShapePoint: (e: MouseEvent, element: PPTShapeElement, nodeIndex: number) => void
   addShapePoint: (e: MouseEvent, element: PPTShapeElement) => void
+  smoothenShapePoint: (e: MouseEvent, element: PPTShapeElement, nodeIndex: number) => void
 }>()
 
 const { canvasScale, editingShapePointsElementId, selectedEditPointNodeIndex } = storeToRefs(useMainStore())
