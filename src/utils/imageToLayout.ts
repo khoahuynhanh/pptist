@@ -134,6 +134,148 @@ const buildTextContent = (text: string, fontSize: number, color: string, font: s
     .join('')
 }
 
+// --- Đo chữ vừa khung (khắc phục chữ to tràn hộp) -----------------------
+// Nguyên nhân vỡ layout: Gemini trả ô chữ là hộp ôm sát nét chữ (cao chỉ
+// bằng chiều cao glyph, ~0.7 × cỡ chữ), còn app cần hộp dòng (cao = cỡ
+// chữ × line-height 1.4 + padding). Cỡ chữ S/M/L lại thô (S=18/M=28/L=44)
+// nên chữ luôn to hơn hộp của nó: chữ tràn khỏi hộp, bị kẹp (overflow
+// hidden) hoặc chồng lên phần tử dưới. Vì vậy mỗi ô chữ phải được ĐO và
+// CHỈNH cho vừa hộp trước khi dựng: chữ 1 dòng thì co cho vừa chiều rộng
+// rồi nới cao hộp theo line-height; chữ nhiều dòng thì co chữ cho vừa
+// chiều cao hộp. Đo bằng canvas 2d trong trình duyệt (đo thật bằng font
+// sẽ render); khi không có document (test Node) thì dùng ước lượng theo
+// độ rộng ký tự trung bình.
+
+export type TextMeasure = (text: string, fontSize: number, fontFamily: string, bold: boolean) => number
+
+const CJK_CHAR_RE = /[\u3040-\u30ff\u4e00-\u9faf]/
+
+// Ước lượng độ rộng chữ khi không đo được bằng canvas (Node/test):
+// Latin thường ~0.52em, hoa ~0.68em, CJK 1em, dấu câu hẹp ~0.32em.
+export const measureTextWidthHeuristic = (text: string, fontSize: number, _fontFamily: string, bold: boolean): number => {
+  let w = 0
+  for (const ch of text) {
+    if (ch === ' ') w += 0.28
+    else if (CJK_CHAR_RE.test(ch)) w += 1.0
+    else if (/[.,:;!?'’"()[\]{}|/\\]/.test(ch)) w += 0.32
+    else if (/[A-ZÀ-Ỹ]/.test(ch)) w += 0.68
+    else w += 0.52
+  }
+  return w * fontSize * (bold ? 1.06 : 1)
+}
+
+let canvasCtx: CanvasRenderingContext2D | null | undefined
+const getCanvasCtx = (): CanvasRenderingContext2D | null => {
+  if (canvasCtx !== undefined) return canvasCtx
+  if (typeof document === 'undefined') {
+    canvasCtx = null
+    return null
+  }
+  canvasCtx = document.createElement('canvas').getContext('2d')
+  return canvasCtx
+}
+
+export const measureTextWidthCanvas = (text: string, fontSize: number, fontFamily: string, bold: boolean): number => {
+  const ctx = getCanvasCtx()
+  if (!ctx) return measureTextWidthHeuristic(text, fontSize, fontFamily, bold)
+  ctx.font = `${bold ? '700 ' : ''}${fontSize}px ${fontFamily}, sans-serif`
+  return ctx.measureText(text).width
+}
+
+// Ngắt dòng tham lam theo chiều rộng cho trước. Ngắt ở khoảng trắng gần
+// nhất; từ dài hơn cả dòng (hoặc chữ Nhật không có khoảng trắng) thì ngắt
+// giữa từ/ký tự. Xuống dòng '\n' trong text được giữ nguyên.
+const wrapTextLines = (text: string, maxWidth: number, measure: (s: string) => number): string[] => {
+  const lines: string[] = []
+  for (const para of text.split('\n')) {
+    if (!para) {
+      lines.push('')
+      continue
+    }
+    let line = ''
+    let lastSpace = -1
+    for (const ch of para) {
+      const next = line + ch
+      if (measure(next) <= maxWidth) {
+        line = next
+        if (ch === ' ') lastSpace = line.length - 1
+        continue
+      }
+      if (lastSpace >= 0) {
+        const head = line.slice(0, lastSpace)
+        if (head) lines.push(head)
+        line = line.slice(lastSpace + 1) + ch
+        lastSpace = -1
+      }
+      else {
+        // Ký tự đơn đã rộng hơn cả dòng (hộp siêu hẹp): đặt nó lên dòng
+        // mới, không đẩy dòng rỗng vào kết quả.
+        if (line) lines.push(line)
+        line = ch
+      }
+    }
+    if (line) lines.push(line)
+  }
+  return lines
+}
+
+const TEXT_LINE_HEIGHT = 1.4
+const TEXT_INSET_PX = 10
+
+export interface FittedText {
+  fontSize: number
+  // Chiều cao hộp sau khi chỉnh (chữ 1 dòng được nới cao theo line-height,
+  // chữ nhiều dòng giữ nguyên chiều cao hộp gốc).
+  height: number
+  // Chiều rộng hộp sau khi chỉnh (chữ 1 dòng hẹp hơn cả chữ + padding thì
+  // nới rộng ra — vd số trang "1" Gemini chỉ cho hộp 13px; chữ nhiều dòng
+  // giữ nguyên chiều rộng hộp gốc).
+  width: number
+}
+
+// Chỉnh cỡ chữ + chiều cao hộp cho 1 ô chữ để chữ vừa khung, không tràn:
+// - Chữ 1 dòng (hộp cao khoảng 1 dòng): giữ 1 dòng — co chữ cho vừa chiều
+//   rộng hộp, rồi nới cao hộp = cỡ chữ × 1.4 + padding để chữ không bị kẹp,
+//   và nới rộng hộp nếu hộp hẹp hơn cả chữ + padding.
+// - Chữ nhiều dòng: giữ nguyên hộp, co chữ (tìm nhị phân) cho vừa chiều
+//   cao hộp. Không bao giờ phóng to quá cỡ chữ Gemini đưa (startSize).
+export const fitTextToBox = (
+  text: string,
+  font: string,
+  boxW: number,
+  boxH: number,
+  startSize: number,
+  bold: boolean,
+  measure: TextMeasure,
+): FittedText => {
+  const availW = Math.max(10, boxW - TEXT_INSET_PX * 2)
+  const availH = Math.max(10, boxH - TEXT_INSET_PX * 2)
+  const measureAt = (s: string, size: number) => measure(s, size, font, bold)
+  const heightAt = (size: number): number =>
+    wrapTextLines(text, availW, s => measureAt(s, size)).length * size * TEXT_LINE_HEIGHT
+  const singleLine = !text.includes('\n') && boxH <= startSize * 1.9
+  if (singleLine) {
+    let size = startSize
+    const oneLineWidth = measureAt(text, size)
+    if (oneLineWidth > availW) size = Math.max(10, Math.floor(size * availW / oneLineWidth))
+    while (size > 10 && measureAt(text, size) > availW) size--
+    return {
+      fontSize: size,
+      height: Math.max(boxH, Math.ceil(size * TEXT_LINE_HEIGHT + TEXT_INSET_PX * 2)),
+      width: Math.max(boxW, Math.ceil(measureAt(text, size) + TEXT_INSET_PX * 2)),
+    }
+  }
+  if (heightAt(startSize) <= availH) return { fontSize: startSize, height: boxH, width: boxW }
+  let lo = 10
+  let hi = startSize
+  while (hi - lo > 0.5) {
+    const mid = (lo + hi) / 2
+    if (heightAt(mid) <= availH) lo = mid
+    else hi = mid
+  }
+  return { fontSize: Math.max(10, Math.floor(lo)), height: boxH, width: boxW }
+}
+
 // Vừa ảnh vào slide giữ nguyên tỉ lệ (letterbox, căn giữa) — đây là rect
 // thật của phần tử hình sau khi chèn (Magic Layers: hình nằm đúng vị trí
 // trước rồi mới tách lớp).
@@ -252,6 +394,9 @@ export interface BuildSlideOptions {
   smallWidth: number
   // Cắt 1 vùng (hộp tuyệt đối 0-1000 theo toàn ảnh) từ ảnh GỐC.
   cropImage: (box: RelBox) => Promise<string>
+  // Hàm đo độ rộng chữ (mặc định đo thật bằng canvas; test truyền hàm ước
+  // lượng vì Node không có document).
+  measureText?: TextMeasure
 }
 
 export interface BuiltSlide {
@@ -286,15 +431,20 @@ export const buildSlideFromAnalysis = async (
     if (el.type === 'text') {
       const font = fontForText(el.text)
       const size = fontSizePx(el.fontSize, opts.slideSize.width, opts.smallWidth)
+      // Đo và chỉnh chữ cho vừa hộp trước khi dựng: hộp Gemini trả về ôm
+      // sát glyph nên chữ gốc luôn tràn — fitTextToBox co chữ (1 dòng: co
+      // theo chiều rộng rồi nới cao hộp; nhiều dòng: co theo chiều cao).
+      const measure = opts.measureText ?? measureTextWidthCanvas
+      const fitted = fitTextToBox(el.text, font, rect.width, rect.height, size, el.bold === true, measure)
       const textEl: PPTTextElement = {
         type: 'text',
         id: nanoid(10),
         left: rect.left,
         top: rect.top,
-        width: rect.width,
-        height: rect.height,
+        width: fitted.width,
+        height: fitted.height,
         rotate: 0,
-        content: buildTextContent(el.text, size, el.color || '#333333', font, el.bold === true, el.align || 'left'),
+        content: buildTextContent(el.text, fitted.fontSize, el.color || '#333333', font, el.bold === true, el.align || 'left'),
         defaultFontName: font,
         defaultColor: el.color || '#333333',
         lineHeight: 1.4,

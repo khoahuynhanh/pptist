@@ -1,0 +1,413 @@
+{
+  "background": "#ffffff",
+  "slideRegion": {
+    "x": 0,
+    "y": 0,
+    "w": 1000,
+    "h": 1000
+  },
+  "elements": [
+    {
+      "type": "photo",
+      "x": 23,
+      "y": 14,
+      "w": 107,
+      "h": 53,
+      "label": "logo"
+    },
+    {
+      "type": "text",
+      "x": 143,
+      "y": 17,
+      "w": 444,
+      "h": 50,
+      "text": "GENKI チーム – AI Genki Automation",
+      "fontSize": 28,
+      "bold": true,
+      "color": "#1f3864",
+      "align": "left"
+    },
+    {
+      "type": "text",
+      "x": 732,
+      "y": 14,
+      "w": 245,
+      "h": 22,
+      "text": "誰かのために、次代の先頭に立つ",
+      "fontSize": 12,
+      "bold": false,
+      "color": "#1f3864",
+      "align": "right"
+    },
+    {
+      "type": "text",
+      "x": 732,
+      "y": 38,
+      "w": 245,
+      "h": 22,
+      "text": "AGRI NEXT！「加速し突破し 未来を築く」",
+      "fontSize": 12,
+      "bold": true,
+      "color": "#008000",
+      "align": "right"
+    },
+    {
+      "type": "shape",
+      "x": 23,
+      "y": 87,
+      "w": 954,
+      "h": 4,
+      "fill": "#0052cc",
+      "rounded": false
+    },
+    {
+      "type": "shape",
+      "x": 23,
+      "y": 123,
+      "w": 12,
+      "h": 32,
+      "fill": "#0080ff",
+      "rounded": true
+    },
+    {
+      "type": "text",
+      "x": 48,
+      "y": 120,
+      "w": 218,
+      "h": 38,
+      "text": "Tổng quan dự án",
+      "fontSize": 26,
+      "bold": true,
+      "color": "#1f3864",
+      "align": "left"
+    },
+    {
+      "type": "shape",
+      "x": 37,
+      "y": 182,
+      "w": 213,
+      "h": 38,
+      "fill": "#1f569b",
+      "rounded": true
+    },
+    {
+      "type": "text",
+      "x": 77,
+      "y": 186,
+      "w": 156,
+      "h": 31,
+      "text": "【Tổng quan】",
+      "fontSize": 18,
+      "bold": true,
+      "color": "#ffffff",
+      "align": "left"
+    },
+    {
+      "type": "photo",
+      "x": 49,
+      "y": 185,
+      "w": 23,
+      "h": 25,
+      "label": "icon"
+    },
+    {
+      "type": "text",
+      "x": 37,
+      "y": 238,
+      "w": 491,
+      "h": 147,
+      "text": "Ứng dụng AI tự động hóa quy trình tổng hợp hình ảnh và tạo báo cáo Genki hàng tháng. Xây dựng workflow ứng dụng AI để tự động tổng hợp hình ảnh, thông tin các sự kiện và hoạt động của công ty trong tháng. AI sẽ phân loại sự kiện, lựa chọn hình ảnh tiêu biểu, biên soạn nội dung tiếng Nhật và tự động tạo file PowerPoint theo phong cách Genki hiện có. Sau đó, người phụ trách chỉ cần kiểm tra, điều chỉnh và hoàn thiện báo cáo trước khi gửi giám đốc.",
+      "fontSize": 13,
+      "bold": false,
+      "color": "#222222",
+      "align": "left"
+    },
+    {
+      "type": "shape",
+      "x": 37,
+      "y": 427,
+      "w": 204,
+      "h": 38,
+      "fill": "#1f569b",
+      "rounded": true
+    },
+    {
+      "type": "text",
+      "x": 77,
+      "y": 431,
+      "w": 147,
+      "h": 31,
+      "text": "【Mục tiêu】",
+      "fontSize": 18,
+      "bold": true,
+      "color": "#ffffff",
+      "align": "left"
+    },
+    {
+      "type": "photo",
+      "x": 47,
+      "y": 430,
+      "w": 26,
+      "h": 27,
+      "label": "icon"
+    },
+    {
+      "type": "text",
+      "x": 37,
+      "y": 482,
+      "w": 532,
+      "h": 25,
+      "text": "Giảm công việc thủ công, rút ngắn thời gian thực hiện và nâng cao chất lượng báo cáo.",
+      "fontSize": 13,
+      "bold": false,
+      "color": "#222222",
+      "align": "left"
+    },
+    {
+      "type": "photo",
+      "x": 537,
+      "y": 136,
+      "w": 439,
+      "h": 468,
+      "label": "illustration of workflow with AI and laptop"
+    },
+    {
+      "type": "photo",
+      "x": 23,
+      "y": 622,
+      "w": 41,
+      "h": 36,
+      "label": "icon"
+    },
+    {
+      "type": "text",
+      "x": 75,
+      "y": 622,
+      "w": 273,
+      "h": 38,
+      "text": "Thành viên nhóm",
+      "fontSize": 26,
+      "bold": true,
+      "color": "#1f3864",
+      "align": "left"
+    },
+    {
+      "shape": "roundedRect",
+      "type": "shape",
+      "x": 23,
+      "y": 673,
+      "w": 305,
+      "h": 218,
+      "fill": "#f2f8fc",
+      "rounded": true
+    },
+    {
+      "type": "photo",
+      "x": 25,
+      "y": 691,
+      "w": 154,
+      "h": 204,
+      "label": "Anh Khoa avatar"
+    },
+    {
+      "type": "photo",
+      "x": 171,
+      "y": 718,
+      "w": 42,
+      "h": 44,
+      "label": "icon"
+    },
+    {
+      "type": "text",
+      "x": 222,
+      "y": 724,
+      "w": 97,
+      "h": 31,
+      "text": "Anh Khoa",
+      "fontSize": 18,
+      "bold": true,
+      "color": "#1f3864",
+      "align": "left"
+    },
+    {
+      "type": "shape",
+      "x": 164,
+      "y": 802,
+      "w": 151,
+      "h": 32,
+      "fill": "#cfe2f3",
+      "rounded": true
+    },
+    {
+      "type": "text",
+      "x": 178,
+      "y": 808,
+      "w": 125,
+      "h": 22,
+      "text": "Phụ trách hình ảnh",
+      "fontSize": 12,
+      "bold": false,
+      "color": "#1f3864",
+      "align": "center"
+    },
+    {
+      "shape": "roundedRect",
+      "type": "shape",
+      "x": 348,
+      "y": 673,
+      "w": 304,
+      "h": 218,
+      "fill": "#f2f8fc",
+      "rounded": true
+    },
+    {
+      "type": "photo",
+      "x": 352,
+      "y": 691,
+      "w": 152,
+      "h": 204,
+      "label": "Gia Hân avatar"
+    },
+    {
+      "type": "photo",
+      "x": 489,
+      "y": 717,
+      "w": 49,
+      "h": 47,
+      "label": "icon"
+    },
+    {
+      "type": "text",
+      "x": 547,
+      "y": 724,
+      "w": 86,
+      "h": 31,
+      "text": "Gia Hân",
+      "fontSize": 18,
+      "bold": true,
+      "color": "#1f3864",
+      "align": "left"
+    },
+    {
+      "type": "shape",
+      "x": 487,
+      "y": 802,
+      "w": 151,
+      "h": 32,
+      "fill": "#cfe2f3",
+      "rounded": true
+    },
+    {
+      "type": "text",
+      "x": 501,
+      "y": 808,
+      "w": 125,
+      "h": 22,
+      "text": "Phụ trách tiếng Nhật",
+      "fontSize": 12,
+      "bold": false,
+      "color": "#1f3864",
+      "align": "center"
+    },
+    {
+      "shape": "roundedRect",
+      "type": "shape",
+      "x": 673,
+      "y": 673,
+      "w": 304,
+      "h": 218,
+      "fill": "#f2f8fc",
+      "rounded": true
+    },
+    {
+      "type": "photo",
+      "x": 671,
+      "y": 691,
+      "w": 153,
+      "h": 204,
+      "label": "Cảnh Nguyễn avatar"
+    },
+    {
+      "type": "photo",
+      "x": 816,
+      "y": 715,
+      "w": 46,
+      "h": 50,
+      "label": "icon"
+    },
+    {
+      "type": "text",
+      "x": 811,
+      "y": 724,
+      "w": 152,
+      "h": 31,
+      "text": "Cảnh Nguyễn",
+      "fontSize": 18,
+      "bold": true,
+      "color": "#1f3864",
+      "align": "left"
+    },
+    {
+      "type": "shape",
+      "x": 810,
+      "y": 802,
+      "w": 152,
+      "h": 32,
+      "fill": "#cfe2f3",
+      "rounded": true
+    },
+    {
+      "type": "text",
+      "x": 825,
+      "y": 808,
+      "w": 124,
+      "h": 22,
+      "text": "Phụ trách kỹ thuật",
+      "fontSize": 12,
+      "bold": false,
+      "color": "#1f3864",
+      "align": "center"
+    },
+    {
+      "type": "shape",
+      "x": 0,
+      "y": 948,
+      "w": 1000,
+      "h": 52,
+      "fill": "#f5f5f5",
+      "rounded": false
+    },
+    {
+      "type": "photo",
+      "x": 23,
+      "y": 956,
+      "w": 221,
+      "h": 36,
+      "label": "footer logo"
+    },
+    {
+      "type": "text",
+      "x": 435,
+      "y": 963,
+      "w": 169,
+      "h": 22,
+      "text": "© Sorimachi Tech Group",
+      "fontSize": 12,
+      "bold": false,
+      "color": "#222222",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "x": 971,
+      "y": 963,
+      "w": 14,
+      "h": 22,
+      "text": "1",
+      "fontSize": 12,
+      "bold": false,
+      "color": "#222222",
+      "align": "right"
+    }
+  ]
+}
