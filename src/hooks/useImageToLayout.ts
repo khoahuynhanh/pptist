@@ -88,7 +88,12 @@ const buildLayoutPrompt = (smallWidth: number, smallHeight: number) => `You are 
   ]
 }
 # Field notes
-- fontSize: a number = the font size in pixels as it appears in the image provided; or "S" (small caption), "M" (body text), "L" (title/heading).
+- fontSize: a NUMBER ONLY, never "S", "M" or "L". It is the font's em size in pixels as it appears in the image provided (the full point size, ascender to descender), NOT the visible glyph height. Estimate it from the visible glyph height: fontSize is roughly the glyph cap-height divided by 0.7 for Latin/Vietnamese text, and the glyph height divided by 0.85 for Japanese text. Typical values on a 1280 px wide slide image: slide title 28-32, section headings 22-28, body text 11-14, names 20-26, small captions and footer 10-14.
+- Text boxes are LINE boxes, not glyph boxes: h must be at least fontSize x 1.4 (the full line height), i.e. clearly taller than the visible glyphs — do NOT hug the glyphs tightly. If the text wraps to N lines, h must cover N x fontSize x 1.4. w must be wide enough that the text fits on the intended number of lines at fontSize.
+- Text on a colored panel (chip, button, role tag): the text box must sit INSIDE the panel and be vertically centered in it — set the text box y and h so its vertical center matches the panel's vertical center, and the text box must not extend below the panel's bottom edge.
+- Footer: the thin strip at the very bottom of the slide is usually a WHITE or very light band with a thin colored rule at its top. Report its dominant background color (the color covering most of the strip: white or near-white), NOT the color of the thin rule or of small logos inside it. Small footer text (copyright, page number) is dark (black/dark gray) on that light band — the text color you report must be readable against the strip color you report.
+- Photo boxes must hug the visible object tightly: a logo box covers the logo graphic only (not empty space around it); a small icon box covers only that one icon — do not merge two neighboring icons into one box, and do not include parts of adjacent text in a photo box.
+- Keep boxes of nearby elements separate with a clear gap: a name text box and the role line under it must not overlap, and an icon box must not overlap the name text box next to it.
 - align is "left", "center", or "right".
 - color/fill/background are 6-digit hex colors, e.g. "#1f3864".
 - List elements in reading order (top to bottom, left to right).`

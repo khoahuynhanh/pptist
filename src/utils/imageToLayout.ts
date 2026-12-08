@@ -158,7 +158,11 @@ export const measureTextWidthHeuristic = (text: string, fontSize: number, _fontF
     if (ch === ' ') w += 0.28
     else if (CJK_CHAR_RE.test(ch)) w += 1.0
     else if (/[.,:;!?'’"()[\]{}|/\\]/.test(ch)) w += 0.32
-    else if (/[A-ZÀ-Ỹ]/.test(ch)) w += 0.68
+    // Lớp chữ Latin: ký tự viết hoa thật (test case-aware) — KHÔNG dùng
+    // range literal À-Ỹ (ký tự Ỹ trong source là U+1EF8 nên range đó nuốt
+    // cả chữ thường có dấu â/ê/ô/ơ/ư, làm chữ Việt đo rộng hơn thật ~10%
+    // và khiến hiệu chỉnh glyph-height bỏ sót: v2 "Gia Hân" emW 4.11 → 3.94).
+    else if (ch === ch.toUpperCase() && ch !== ch.toLowerCase()) w += 0.68
     else w += 0.52
   }
   return w * fontSize * (bold ? 1.06 : 1)
@@ -225,20 +229,33 @@ const TEXT_INSET_PX = 10
 export interface FittedText {
   fontSize: number
   // Chiều cao hộp sau khi chỉnh (chữ 1 dòng được nới cao theo line-height,
-  // chữ nhiều dòng giữ nguyên chiều cao hộp gốc).
+  // chữ nhiều dòng giữ nguyên chiều cao hộp gốc — trừ khi co tới sàn mà
+  // vẫn không vừa thì nới cao hộp cho vừa).
   height: number
   // Chiều rộng hộp sau khi chỉnh (chữ 1 dòng hẹp hơn cả chữ + padding thì
   // nới rộng ra — vd số trang "1" Gemini chỉ cho hộp 13px; chữ nhiều dòng
   // giữ nguyên chiều rộng hộp gốc).
   width: number
+  // Vị trí trên/trái sau khi chỉnh. Hộp Gemini trả về ôm sát nét chữ nên
+  // tâm nét chữ ≈ tâm hộp cũ; khi nới cao hộp phải DỜI hộp sao cho tâm nét
+  // chữ giữ nguyên — giữ nguyên top như trước làm chữ tụt xuống ~20px,
+  // lệch khỏi chip/panel và tràn khỏi mép slide (vỡ layout vòng 2).
+  top: number
+  left: number
 }
 
-// Chỉnh cỡ chữ + chiều cao hộp cho 1 ô chữ để chữ vừa khung, không tràn:
+// Chỉnh cỡ chữ + hộp cho 1 ô chữ để chữ vừa khung, không tràn:
 // - Chữ 1 dòng (hộp cao khoảng 1 dòng): giữ 1 dòng — co chữ cho vừa chiều
-//   rộng hộp, rồi nới cao hộp = cỡ chữ × 1.4 + padding để chữ không bị kẹp,
-//   và nới rộng hộp nếu hộp hẹp hơn cả chữ + padding.
+//   rộng hộp, rồi nới cao hộp = cỡ chữ × 1.4 + padding. Tâm nét chữ giữ
+//   nguyên: hộp mới mọc đối xứng quanh tâm hộp cũ (đã trừ padding 10px và
+//   nửa line-height), không mọc xuống dưới như trước. Nới rộng hộp nếu hộp
+//   hẹp hơn cả chữ + padding (căn trái giữ nguyên left, căn giữa/right dời
+//   left cho tâm/cạnh phải giữ nguyên).
 // - Chữ nhiều dòng: giữ nguyên hộp, co chữ (tìm nhị phân) cho vừa chiều
-//   cao hộp. Không bao giờ phóng to quá cỡ chữ Gemini đưa (startSize).
+//   cao hộp, chỉ co tới 70% cỡ gốc; nếu co tới đó mà vẫn không vừa thì
+//   NỚI cao hộp cho vừa (mọc đối xứng quanh tâm hộp cũ) thay vì co chữ
+//   tới mức không đọc được như trước.
+// - Không bao giờ phóng to quá cỡ chữ Gemini đưa (startSize).
 export const fitTextToBox = (
   text: string,
   font: string,
@@ -247,33 +264,91 @@ export const fitTextToBox = (
   startSize: number,
   bold: boolean,
   measure: TextMeasure,
+  opts?: { top?: number; left?: number; align?: 'left' | 'center' | 'right'; slideHeight?: number; slideWidth?: number; trustSize?: boolean },
 ): FittedText => {
+  const top = opts?.top ?? 0
+  const left = opts?.left ?? 0
+  const align = opts?.align ?? 'left'
+  const slideHeight = opts?.slideHeight ?? Number.POSITIVE_INFINITY
+  const slideWidth = opts?.slideWidth ?? Number.POSITIVE_INFINITY
+  // trustSize: cỡ số Gemini đo thật (đã hiệu chỉnh glyph) thì tin được —
+  // hộp ôm sát glyph nên nới hộp cho vừa chữ thay vì co chữ. Bucket S/M/L
+  // là ước lượng thô (thường to hơn thật) nên KHÔNG tin: vẫn co chữ.
+  const trustSize = opts?.trustSize ?? false
   const availW = Math.max(10, boxW - TEXT_INSET_PX * 2)
   const availH = Math.max(10, boxH - TEXT_INSET_PX * 2)
   const measureAt = (s: string, size: number) => measure(s, size, font, bold)
   const heightAt = (size: number): number =>
     wrapTextLines(text, availW, s => measureAt(s, size)).length * size * TEXT_LINE_HEIGHT
+  // Tâm nét chữ trong hộp cũ ≈ tâm hộp (hộp Gemini ôm sát glyph, còn hộp
+  // nhiều dòng thì tâm hộp là tâm khối chữ). Trong hộp mới, nét chữ bắt
+  // đầu sau padding 10px và tâm nét trùng tâm hộp mới (hộp mới = khối dòng
+  // + padding 2 đầu). Giữ tâm hộp không đổi khi nới hộp: mọc đối xứng
+  // quanh tâm hộp cũ, không mọc xuống dưới như trước.
+  const centeredTop = (newH: number): number => {
+    const t = top + (boxH - newH) / 2
+    return Math.max(0, Math.min(t, Math.max(0, slideHeight - newH)))
+  }
   const singleLine = !text.includes('\n') && boxH <= startSize * 1.9
   if (singleLine) {
     let size = startSize
     const oneLineWidth = measureAt(text, size)
-    if (oneLineWidth > availW) size = Math.max(10, Math.floor(size * availW / oneLineWidth))
+    if (oneLineWidth > availW) {
+      // Cỡ tin được: nới rộng hộp (căn theo align, kẹp trong slide) cho
+      // vừa chữ ở đúng cỡ thay vì co chữ (v2 "Gia Hân" 18→23px bị co về
+      // 22px vì hộp ôm sát glyph + padding 20px). Không vừa slide mới co.
+      const needW = Math.ceil(oneLineWidth + TEXT_INSET_PX * 2)
+      const maxW = align === 'center'
+        ? Math.min(left, slideWidth - left - boxW) * 2 + boxW
+        : align === 'right'
+          ? left + boxW
+          : slideWidth - left
+      if (trustSize && needW > boxW && needW <= maxW) {
+        const width = needW
+        const height = Math.max(boxH, Math.ceil(size * TEXT_LINE_HEIGHT + TEXT_INSET_PX * 2))
+        const newTop = height > boxH ? centeredTop(height) : top
+        const growW = width - boxW
+        const newLeft = align === 'center' ? left - growW / 2 : align === 'right' ? left - growW : left
+        return { fontSize: size, height, width, top: newTop, left: newLeft }
+      }
+      size = Math.max(10, Math.floor(size * availW / oneLineWidth))
+    }
     while (size > 10 && measureAt(text, size) > availW) size--
-    return {
-      fontSize: size,
-      height: Math.max(boxH, Math.ceil(size * TEXT_LINE_HEIGHT + TEXT_INSET_PX * 2)),
-      width: Math.max(boxW, Math.ceil(measureAt(text, size) + TEXT_INSET_PX * 2)),
+    const height = Math.max(boxH, Math.ceil(size * TEXT_LINE_HEIGHT + TEXT_INSET_PX * 2))
+    const width = Math.max(boxW, Math.ceil(measureAt(text, size) + TEXT_INSET_PX * 2))
+    const newTop = height > boxH ? centeredTop(height) : top
+    const growW = width - boxW
+    const newLeft = growW > 0
+      ? (align === 'center' ? left - growW / 2 : align === 'right' ? left - growW : left)
+      : left
+    return { fontSize: size, height, width, top: newTop, left: newLeft }
+  }
+  if (heightAt(startSize) <= availH) return { fontSize: startSize, height: boxH, width: boxW, top, left }
+  // Cỡ tin được mà hộp ôm sát glyph quá ngắn: nới cao hộp ở đúng cỡ gốc
+  // thay vì co chữ xuống sàn (v3 body 12px → 10px, JP 14px → 10px vì hộp
+  // chỉ ôm glyph + padding 20px đã ăn hết hộp). Chỉ nới tới 2.5× hộp.
+  if (trustSize) {
+    const needH = Math.ceil(heightAt(startSize) + TEXT_INSET_PX * 2)
+    if (needH > boxH && needH <= boxH * 2.5) {
+      return { fontSize: startSize, height: needH, width: boxW, top: centeredTop(needH), left }
     }
   }
-  if (heightAt(startSize) <= availH) return { fontSize: startSize, height: boxH, width: boxW }
-  let lo = 10
+  // Chỉ co tới 70% cỡ gốc; co hơn nữa chữ sẽ quá nhỏ so với slide gốc.
+  const floorSize = Math.max(10, Math.floor(startSize * 0.7))
+  let lo = floorSize
   let hi = startSize
   while (hi - lo > 0.5) {
     const mid = (lo + hi) / 2
     if (heightAt(mid) <= availH) lo = mid
     else hi = mid
   }
-  return { fontSize: Math.max(10, Math.floor(lo)), height: boxH, width: boxW }
+  const size = Math.max(10, Math.floor(lo))
+  if (heightAt(size) <= availH) return { fontSize: size, height: boxH, width: boxW, top, left }
+  // Co tới sàn mà vẫn không vừa: nới cao hộp cho vừa (mọc đối xứng quanh
+  // tâm hộp cũ) thay vì co chữ tiếp.
+  const lines = wrapTextLines(text, availW, s => measureAt(s, size)).length
+  const height = Math.ceil(lines * size * TEXT_LINE_HEIGHT + TEXT_INSET_PX * 2)
+  return { fontSize: size, height, width: boxW, top: centeredTop(height), left }
 }
 
 // Vừa ảnh vào slide giữ nguyên tỉ lệ (letterbox, căn giữa) — đây là rect
@@ -323,7 +398,7 @@ const clampBox = (box: RelBox): RelBox | null => {
   const y = Math.max(0, Math.min(1000, box.y || 0))
   const w = Math.max(0, Math.min(1000 - x, box.w || 0))
   const h = Math.max(0, Math.min(1000 - y, box.h || 0))
-  if (w < 5 || h < 5) return null
+  if (w < 2 || h < 2) return null
   return { x, y, w, h }
 }
 
@@ -380,9 +455,25 @@ export const sanitizeAnalysis = (raw: unknown): LayoutAnalysis | null => {
   return {
     background: isValidHex(input.background) ? input.background.trim() : undefined,
     slideRegion: clampRegion(input.slideRegion) ?? FULL_FRAME,
-    elements,
+    elements: dropContainerPhotos(elements),
   }
 }
+
+// Ảnh chứa ≥2 phần tử khác là ảnh "nền thẻ" Gemini gom nhầm (vd cả thẻ
+// thành viên thành 1 ảnh, trong khi avatar/icon/tên đã có phần tử riêng):
+// giữ lại ảnh đó sẽ nhân đôi nội dung (chữ trong ảnh + ô chữ đè lên nhau,
+// lệch nhau vài px thành chữ bóng ma). Chỉ bỏ ảnh chứa, giữ nguyên các
+// phần tử con bên trong.
+const containsBox = (outer: RelBox, inner: RelBox): boolean =>
+  inner.x >= outer.x - 1 && inner.y >= outer.y - 1 &&
+  inner.x + inner.w <= outer.x + outer.w + 1 &&
+  inner.y + inner.h <= outer.y + outer.h + 1
+const dropContainerPhotos = (list: LayoutElement[]): LayoutElement[] =>
+  list.filter(el => {
+    if (el.type !== 'photo') return true
+    const innerCount = list.filter(o => o !== el && containsBox(el, o)).length
+    return innerCount < 2
+  })
 
 export interface BuildSlideOptions {
   // Rect thật của phần tử hình đã chèn trên slide (tọa độ thiết kế).
@@ -406,6 +497,75 @@ export interface BuiltSlide {
   lowDpiCrops: SharpnessWarning[]
 }
 
+// --- Hiệu chỉnh cỡ chữ số khi Gemini trả chiều cao glyph thay vì cỡ em --
+// Thí nghiệm thật (JSON Gemini của slide Genki 1): tên thành viên Gemini
+// trả fontSize 18 trong khi cỡ em thật đo bằng PIL là ~27 — đúng tỉ lệ
+// chiều cao cap-height ≈ 0.7 × em (chữ Nhật: glyph ≈ 0.85 × em). Prompt đã
+// dặn lấy cỡ em nhưng model vẫn trả glyph-height ở một số ô, không ổn
+// định theo từng phần tử nên phải hiệu chỉnh bằng số liệu:
+// - Chỉ áp cho chữ 1 dòng KHÔNG nằm trên panel nhỏ (chữ trên chip/tag có
+//   hộp chứa padding của panel nên không đo bằng chiều rộng hộp được).
+// - Chỉ khi hộp ôm sát glyph (cao < cỡ × 1.4, tức không phải hộp dòng) và
+//   cỡ Gemini đưa nhỏ hơn hẳn cỡ lấp đầy hộp (cỡ < 0.8 × cỡ lấp đầy):
+//   cỡ đúng = min(cỡ lấp đầy hộp, cỡ / 0.7 latin hoặc / 0.85 CJK).
+// - Cỡ S/M/L không hiệu chỉnh (bucket vốn đã là ước lượng cỡ em).
+export const correctGlyphHeightSize = (
+  text: string,
+  font: string,
+  boxW: number,
+  boxH: number,
+  size: number,
+  bold: boolean,
+  measure: TextMeasure,
+  onPanel: boolean,
+  singleLine: boolean,
+): number => {
+  if (onPanel || !singleLine || !Number.isFinite(size) || size <= 0) return size
+  const availW = Math.max(10, boxW - TEXT_INSET_PX * 2)
+  const emW = measure(text, 1, font, bold)
+  if (emW <= 0) return size
+  const fillSize = availW / emW
+  if (size >= 0.85 * fillSize) return size
+  if (boxH >= size * TEXT_LINE_HEIGHT - 0.5) return size
+  const factor = CJK_CHAR_RE.test(text) ? 0.85 : 0.7
+  return Math.max(size, Math.round(Math.min(fillSize, size / factor)))
+}
+
+// Chữ có nằm trên panel nhỏ không (chip/tag): shape chứa trọn hộp chữ và
+// shape chỉ lớn hơn hộp chữ một chút (panel ôm chữ). Chữ trên panel có hộp
+// chứa padding của panel nên không dùng chiều rộng hộp để hiệu chỉnh cỡ.
+const isOnSmallPanel = (rect: SlideRect, shapeRects: SlideRect[]): boolean =>
+  shapeRects.some(s =>
+    s.left <= rect.left + 1 && s.top <= rect.top + 1 &&
+    s.left + s.width >= rect.left + rect.width - 1 &&
+    s.top + s.height >= rect.top + rect.height - 1 &&
+    s.height < 2.5 * rect.height && s.width < 3 * rect.width)
+
+// --- Độ tương phản chữ trên nền (phát hiện màu nền shape bị đọc sai) ----
+const hexToRgb = (hex: string): [number, number, number] | null => {
+  const m = /^#([0-9a-fA-F]{6})$/.exec(hex.trim())
+  if (!m) return null
+  const n = parseInt(m[1], 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+const relativeLuminance = (hex: string): number => {
+  const rgb = hexToRgb(hex)
+  if (!rgb) return 1
+  const [r, g, b] = rgb.map(v => {
+    const c = v / 255
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+export const contrastRatio = (a: string, b: string): number => {
+  const l1 = relativeLuminance(a)
+  const l2 = relativeLuminance(b)
+  const [hi, lo] = l1 >= l2 ? [l1, l2] : [l2, l1]
+  return (hi + 0.05) / (lo + 0.05)
+}
+
 // Dựng các layer từ kết quả phân tích, thay thế hình đã chèn ngay tại chỗ.
 // cropImage nhận hộp tuyệt đối của vùng photo và trả về dataURL ảnh đã cắt
 // từ ảnh gốc (giữ đúng tỉ lệ, không méo).
@@ -423,6 +583,10 @@ export const buildSlideFromAnalysis = async (
     const order = { shape: 0, photo: 1, text: 2 } as const
     return order[a.type] - order[b.type]
   })
+  // Rect các shape trên slide (để biết chữ nào nằm trên panel nhỏ).
+  const shapeRects = sorted
+    .filter((el): el is LayoutShapeElement => el.type === 'shape')
+    .map(el => mapRelBoxToPictureRect(el, region, opts.picRect))
 
   for (const el of sorted) {
     const rect = mapRelBoxToPictureRect(el, region, opts.picRect)
@@ -430,17 +594,37 @@ export const buildSlideFromAnalysis = async (
 
     if (el.type === 'text') {
       const font = fontForText(el.text)
-      const size = fontSizePx(el.fontSize, opts.slideSize.width, opts.smallWidth)
+      const rawSize = fontSizePx(el.fontSize, opts.slideSize.width, opts.smallWidth)
+      const measure = opts.measureText ?? measureTextWidthCanvas
+      // Hiệu chỉnh cỡ số khi Gemini trả chiều cao glyph thay vì cỡ em
+      // (chỉ chữ 1 dòng, không nằm trên panel nhỏ). CHỈ áp cho cỡ số:
+      // bucket S/M/L (M=28...) đã là thang em — hiệu chỉnh sẽ thổi phồng
+      // (v1 tên M=28 → 36px, vượt thật 27px).
+      const singleLine = !el.text.includes('\n') && rect.height <= rawSize * 1.9
+      const isNumeric = typeof el.fontSize === 'number'
+      const size = isNumeric
+        ? correctGlyphHeightSize(
+            el.text, font, rect.width, rect.height, rawSize, el.bold === true, measure,
+            isOnSmallPanel(rect, shapeRects), singleLine,
+          )
+        : rawSize
       // Đo và chỉnh chữ cho vừa hộp trước khi dựng: hộp Gemini trả về ôm
       // sát glyph nên chữ gốc luôn tràn — fitTextToBox co chữ (1 dòng: co
-      // theo chiều rộng rồi nới cao hộp; nhiều dòng: co theo chiều cao).
-      const measure = opts.measureText ?? measureTextWidthCanvas
-      const fitted = fitTextToBox(el.text, font, rect.width, rect.height, size, el.bold === true, measure)
+      // theo chiều rộng rồi nới cao hộp; nhiều dòng: co theo chiều cao),
+      // giữ tâm nét chữ không đổi để không lệch khỏi panel/mép slide.
+      const fitted = fitTextToBox(el.text, font, rect.width, rect.height, size, el.bold === true, measure, {
+        top: rect.top,
+        left: rect.left,
+        align: el.align || 'left',
+        slideHeight: opts.slideSize.height,
+        slideWidth: opts.slideSize.width,
+        trustSize: isNumeric,
+      })
       const textEl: PPTTextElement = {
         type: 'text',
         id: nanoid(10),
-        left: rect.left,
-        top: rect.top,
+        left: fitted.left,
+        top: fitted.top,
         width: fitted.width,
         height: fitted.height,
         rotate: 0,
@@ -518,6 +702,33 @@ export const buildSlideFromAnalysis = async (
         fixedRatio: true,
       }
       elements.push(imgEl)
+    }
+  }
+
+  // Chữ tối trên nền tối là mâu thuẫn (slide thật luôn đọc được): màu nền
+  // shape chắc chắn bị Gemini đọc sai — vd dải footer trắng bị đọc thành
+  // thanh xanh đặc, chữ © đen chìm luôn trên nền xanh. Màu chữ đọc thẳng
+  // từ nét chữ nên đáng tin hơn màu nền → đưa shape về trắng để chữ đọc
+  // được. Chỉ sửa khi cả chữ lẫn nền đều tối (tương phản < 2.5).
+  for (const el of elements) {
+    if (el.type !== 'text') continue
+    const textEl = el as PPTTextElement
+    const cx = textEl.left + textEl.width / 2
+    const cy = textEl.top + textEl.height / 2
+    const under = elements.filter(
+      (e): e is PPTShapeElement =>
+        e.type === 'shape' && cx >= e.left && cx <= e.left + e.width &&
+        cy >= e.top && cy <= e.top + e.height,
+    )
+    const shape = under[under.length - 1]
+    if (!shape) continue
+    const fg = textEl.defaultColor || '#333333'
+    if (
+      contrastRatio(fg, shape.fill) < 3.5 &&
+      relativeLuminance(shape.fill) < 0.25 &&
+      relativeLuminance(fg) < 0.4
+    ) {
+      shape.fill = '#ffffff'
     }
   }
 
