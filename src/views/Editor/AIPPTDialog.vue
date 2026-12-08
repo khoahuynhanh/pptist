@@ -3,7 +3,6 @@
     <div class="header">
       <span class="title">AIPPT</span>
       <span class="subtite" v-if="step === 'outline'">Xác nhận dàn ý bên dưới (bấm để sửa nội dung, chuột phải để thêm/xóa mục dàn ý), rồi bấm Tạo để tạo PPT</span>
-      <span class="subtite" v-else>Nhập chủ đề PPT bên dưới và bổ sung thêm thông tin như ngành nghề, vị trí, môn học, mục đích sử dụng…</span>
     </div>
     
     <template v-if="step === 'setup'">
@@ -19,9 +18,6 @@
           <div class="submit" type="primary" @click="createOutline()"><i-icon-park-outline:send class="icon" /> Tạo bằng AI</div>
         </template>
       </Input>
-      <div class="recommends">
-        <div class="recommend" v-for="(item, index) in recommends" :key="index" @click="setKeyword(item)">{{ item }}</div>
-      </div>
     </template>
     <div class="preview" v-if="step === 'outline'">
       <pre ref="outlineRef" v-if="outlineCreating">{{ outline }}</pre>
@@ -75,29 +71,11 @@ const step = ref<'setup' | 'outline'>('setup')
 const outlineRef = useTemplateRef<HTMLElement>('outlineRef')
 const inputRef = useTemplateRef<InstanceType<typeof Input>>('inputRef')
 
-const recommends = ref([
-  'Xu hướng công nghệ mới nhất 2025',
-  'Dữ liệu lớn đang thay đổi thế giới như thế nào',
-  'Khảo sát và nghiên cứu thị trường ẩm thực',
-  'Ứng dụng AIGC trong lĩnh vực giáo dục',
-  'Mạng xã hội và marketing thương hiệu',
-  'Công nghệ 5G đang thay đổi cuộc sống như thế nào',
-  'Tổng kết công việc năm và định hướng',
-  'Công nghệ blockchain và ứng dụng',
-  'Lập kế hoạch nghề nghiệp cho sinh viên',
-  'Kế hoạch tổ chức tiệc tất niên công ty',
-]) 
-
 onMounted(() => {
   setTimeout(() => {
     inputRef.value!.focus()
   }, 500)
 })
-
-const setKeyword = (value: string) => {
-  keyword.value = value
-  inputRef.value!.focus()
-}
 
 const createOutline = async () => {
   if (!keyword.value) return message.error('Vui lòng nhập chủ đề PPT trước')
@@ -332,25 +310,6 @@ const uploadLocalTemplate = () => {
       flex: 0 0 auto;
       white-space: nowrap;
       margin: 0 5px;
-    }
-  }
-}
-.recommends {
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: 10px;
-
-  .recommend {
-    font-size: 12px;
-    background-color: #f1f1f1;
-    border-radius: $borderRadius;
-    padding: 3px 5px;
-    margin-right: 5px;
-    margin-top: 5px;
-    cursor: pointer;
-
-    &:hover {
-      color: $themeColor;
     }
   }
 }
