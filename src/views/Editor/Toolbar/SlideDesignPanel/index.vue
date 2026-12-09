@@ -1,9 +1,9 @@
 <template>
   <div class="slide-design-panel">
-    <!-- Bố cục gọn: nhãn + nút chung 1 hàng, bỏ divider thừa giữa các mục -->
-    <div class="row compact-row">
-      <div class="title compact-title">Bố cục slide</div>
-      <Button size="small" style="text-align: left;" :disabled="!currentSlide" @click="layoutSuggestVisible = true">Gợi ý bố cục</Button>
+    <!-- Bố cục slide: tiêu đề 1 dòng riêng, nút Gợi ý bố cục xuống dòng dưới, full-width canh trái cho cân với các nút khác -->
+    <div class="title compact-title">Bố cục slide</div>
+    <div class="row">
+      <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0; text-align: left;" :disabled="!currentSlide" @click="layoutSuggestVisible = true">Gợi ý bố cục</Button>
     </div>
 
     <div class="title compact-title">Tô nền</div>
