@@ -30,10 +30,11 @@ import Tabs from '@/components/Tabs.vue'
 const mainStore = useMainStore()
 const { activeElementIdList, activeElementList, activeGroupElementId, toolbarState } = storeToRefs(mainStore)
 
+// Bỏ tab Hiệu ứng khỏi sidebar khi chọn phần tử: bị trùng với icon
+// Hiệu ứng đã chuyển lên thanh trên cùng (CanvasTool + header).
 const elementTabs = [
   { label: 'Kiểu', key: ToolbarStates.EL_STYLE },
   { label: 'Vị trí', key: ToolbarStates.EL_POSITION },
-  { label: 'Hiệu ứng', key: ToolbarStates.EL_ANIMATION },
 ]
 const slideTabs = [
   { label: 'Thiết kế', key: ToolbarStates.SLIDE_DESIGN },
@@ -61,7 +62,10 @@ const currentTabs = computed(() => {
 
 watch(currentTabs, () => {
   const currentTabsValue: ToolbarStates[] = currentTabs.value.map(tab => tab.key)
-  if (!currentTabsValue.includes(toolbarState.value)) {
+  // Cho phép panel Hiệu ứng (mở từ icon trên thanh trên cùng) vẫn mở
+  // dù nó không còn là tab trong sidebar.
+  const allowed: ToolbarStates[] = [...currentTabsValue, ToolbarStates.SLIDE_ANIMATION, ToolbarStates.EL_ANIMATION]
+  if (!allowed.includes(toolbarState.value)) {
     mainStore.setToolbarState(currentTabsValue[0])
   }
 })
