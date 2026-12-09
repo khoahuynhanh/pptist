@@ -139,30 +139,6 @@
     </div>
 
     <div class="right-handler">
-      <Divider type="vertical" style="height: 20px; margin: 0 4px;" />
-      <Popover trigger="click" v-model:value="slideAnimationVisible" :offset="10">
-        <template #content>
-          <div class="animation-popover">
-            <div class="popover-title">Chuyển slide</div>
-            <SlideAnimationPanel />
-          </div>
-        </template>
-        <span class="handler-item viewport-size" :class="{ 'active': slideAnimationVisible }" v-tooltip="'Chuyển slide'">
-          <i-icon-park-outline:slide-two />
-        </span>
-      </Popover>
-      <Popover trigger="click" v-model:value="elementAnimationVisible" :offset="10">
-        <template #content>
-          <div class="animation-popover animation-popover--element">
-            <div class="popover-title">Hiệu ứng</div>
-            <ElementAnimationPanel compact />
-          </div>
-        </template>
-        <span class="handler-item viewport-size" :class="{ 'active': elementAnimationVisible }" v-tooltip="'Hiệu ứng'">
-          <i-icon-park-outline:effects />
-        </span>
-      </Popover>
-      <Divider type="vertical" style="height: 20px; margin: 0 4px;" />
       <span class="handler-item viewport-size" v-tooltip="'Thu nhỏ khung vẽ (Ctrl + -)'" @click="scaleCanvas('-')">
         <i-icon-park-outline:minus />
       </span>
@@ -235,8 +211,6 @@ import LinePool from './LinePool.vue'
 import ChartPool from './ChartPool.vue'
 import TableGenerator from './TableGenerator.vue'
 import MediaInput from './MediaInput.vue'
-import SlideAnimationPanel from '../Toolbar/SlideAnimationPanel.vue'
-import ElementAnimationPanel from '../Toolbar/ElementAnimationPanel.vue'
 import SVGPathEditor from './SVGPathEditor.vue'
 import TextDummyDialog from './TextDummyDialog.vue'
 import LaTeXEditor from '@/components/LaTeXEditor/index.vue'
@@ -263,8 +237,6 @@ const {
 
 const canvasScalePresetList = [200, 150, 125, 100, 75, 50]
 const canvasScaleVisible = ref(false)
-const slideAnimationVisible = ref(false)
-const elementAnimationVisible = ref(false)
 
 const applyCanvasPresetScale = (value: number) => {
   setCanvasScalePercentage(value)
@@ -554,23 +526,6 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
 .right-handler {
   display: flex;
   align-items: center;
-
-  .animation-popover {
-    width: 228px;
-    max-height: min(70vh, 640px);
-    overflow-y: auto;
-    overflow-x: hidden;
-    text-align: left;
-  }
-  .animation-popover--element {
-    max-height: min(70vh, 560px);
-  }
-  .popover-title {
-    font-size: 13px;
-    font-weight: 700;
-    text-align: left;
-    margin-bottom: 8px;
-  }
 
   .text {
     display: inline-block;

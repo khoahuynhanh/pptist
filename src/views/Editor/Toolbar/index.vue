@@ -23,6 +23,7 @@ import ElementPositionPanel from './ElementPositionPanel.vue'
 import ElementAnimationPanel from './ElementAnimationPanel.vue'
 import SlideDesignPanel from './SlideDesignPanel/index.vue'
 import SlideAnimationPanel from './SlideAnimationPanel.vue'
+import SlideLayoutPanel from './SlideLayoutPanel.vue'
 import MultiPositionPanel from './MultiPositionPanel.vue'
 import MultiStylePanel from './MultiStylePanel.vue'
 import Tabs from '@/components/Tabs.vue'
@@ -30,14 +31,18 @@ import Tabs from '@/components/Tabs.vue'
 const mainStore = useMainStore()
 const { activeElementIdList, activeElementList, activeGroupElementId, toolbarState } = storeToRefs(mainStore)
 
-// Bỏ tab Hiệu ứng khỏi sidebar khi chọn phần tử: bị trùng với icon
-// Hiệu ứng đã chuyển lên thanh trên cùng (CanvasTool + header).
+// Tab Hiệu ứng chỉ bỏ khỏi sidebar khi chọn phần tử (trùng icon trên);
+// ở chế độ slide, Chuyển slide + Hiệu ứng nằm chung với Thiết kế.
 const elementTabs = [
   { label: 'Kiểu', key: ToolbarStates.EL_STYLE },
   { label: 'Vị trí', key: ToolbarStates.EL_POSITION },
+  { label: 'Layout', key: ToolbarStates.LAYOUT },
 ]
 const slideTabs = [
   { label: 'Thiết kế', key: ToolbarStates.SLIDE_DESIGN },
+  { label: 'Chuyển slide', key: ToolbarStates.SLIDE_ANIMATION },
+  { label: 'Hiệu ứng', key: ToolbarStates.EL_ANIMATION },
+  { label: 'Layout', key: ToolbarStates.LAYOUT },
 ]
 const multiSelectTabs = [
   { label: 'Kiểu (chọn nhiều)', key: ToolbarStates.MULTI_STYLE },
@@ -62,10 +67,7 @@ const currentTabs = computed(() => {
 
 watch(currentTabs, () => {
   const currentTabsValue: ToolbarStates[] = currentTabs.value.map(tab => tab.key)
-  // Cho phép panel Hiệu ứng (mở từ icon trên thanh trên cùng) vẫn mở
-  // dù nó không còn là tab trong sidebar.
-  const allowed: ToolbarStates[] = [...currentTabsValue, ToolbarStates.SLIDE_ANIMATION, ToolbarStates.EL_ANIMATION]
-  if (!allowed.includes(toolbarState.value)) {
+  if (!currentTabsValue.includes(toolbarState.value)) {
     mainStore.setToolbarState(currentTabsValue[0])
   }
 })
@@ -77,6 +79,7 @@ const currentPanelComponent = computed(() => {
     [ToolbarStates.EL_ANIMATION]: ElementAnimationPanel,
     [ToolbarStates.SLIDE_DESIGN]: SlideDesignPanel,
     [ToolbarStates.SLIDE_ANIMATION]: SlideAnimationPanel,
+    [ToolbarStates.LAYOUT]: SlideLayoutPanel,
     [ToolbarStates.MULTI_STYLE]: MultiStylePanel,
     [ToolbarStates.MULTI_POSITION]: MultiPositionPanel,
   }
