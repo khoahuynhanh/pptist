@@ -252,11 +252,22 @@ export type SmoothResult =
   | { ok: true, path: string }
   | { ok: false, reason: 'too-few-points' | 'bad-path' | 'unchanged' }
 
+/** Khoảng cách từ điểm tới đoạn thẳng (dùng khi lược bỏ điểm neo thừa). */
+const pointToSegmentDistance = (p: { x: number, y: number }, a: { x: number, y: number }, b: { x: number, y: number }) => {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const len2 = dx * dx + dy * dy
+  if (len2 === 0) return Math.hypot(p.x - a.x, p.y - a.y)
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+}
+
 /**
- * Làm mượt kiểu Illustrator Smooth: lọc bớt điểm neo thừa gây răng cưa
- * (trung bình có trọng số với 2 điểm kề), rồi simplify + bo tròn góc,
- * giữ nguyên viewBox/khung — chỉ đổi dữ liệu path. Cuối cùng co/giãn đều
- * về đúng khung gốc để hình không bị co nhỏ lại khi lọc.
+ * Làm mượt kiểu Illustrator Smooth, CHỈ chạm vùng răng cưa: điểm neo nào
+ * rẽ gấp (>30°) và đổi chiều liên tục (dấu rẽ xen kẽ — dấu hiệu răng cưa)
+ * mới được lọc + lược bỏ; góc nhọn có chủ đích (rẽ cùng chiều) và vùng
+ * vốn mượt giữ nguyên tuyệt đối. Sau đó bo tròn toàn path và co/giãn đều
+ * về đúng khung gốc. Giữ nguyên viewBox/khung — chỉ đổi dữ liệu path.
  */
 export const smoothShapePath = async (el: PPTShapeElement): Promise<SmoothResult> => {
   const { path } = resolveShapePath(el)
@@ -283,31 +294,72 @@ export const smoothShapePath = async (el: PPTShapeElement): Promise<SmoothResult
   const origW = origBounds?.width ?? 0
   const origH = origBounds?.height ?? 0
   if (!(origW > 0) || !(origH > 0)) return { ok: false, reason: 'bad-path' }
-  // 1) Lọc điểm neo: mỗi điểm về trung bình có trọng số với 2 điểm kề
-  // (0.25/0.5/0.25) — triệt răng cưa tần số cao, giữ dáng tổng thể.
+  const tolerance = Math.max(origW, origH) * 0.01
+  let jaggedCount = 0
   paths.forEach(p => {
     const segs = p.segments ?? []
     const n = segs.length
     if (n < 3) return
-    const pts = segs.map((s: any) => s.point.clone())
     const closed = !!p.closed
+    const pts = segs.map((s: any) => s.point.clone())
+    // Góc rẽ + dấu rẽ tại mỗi điểm neo.
+    const angles: number[] = []
+    const signs: number[] = []
+    for (let i = 0; i < n; i++) {
+      if (!closed && (i === 0 || i === n - 1)) { angles.push(0); signs.push(0); continue }
+      const p0 = pts[(i - 1 + n) % n]
+      const p1 = pts[i]
+      const p2 = pts[(i + 1) % n]
+      const v1x = p1.x - p0.x, v1y = p1.y - p0.y
+      const v2x = p2.x - p1.x, v2y = p2.y - p1.y
+      const cross = v1x * v2y - v1y * v2x
+      const dot = v1x * v2x + v1y * v2y
+      angles.push(Math.atan2(Math.abs(cross), dot) * 180 / Math.PI)
+      signs.push(cross >= 0 ? 1 : -1)
+    }
+    // Răng cưa = rẽ gấp (>30°) và đổi chiều so với điểm kề.
+    const jagged = angles.map((a, i) => {
+      if (a <= 30) return false
+      const prev = signs[(i - 1 + n) % n]
+      const next = signs[(i + 1) % n]
+      return signs[i] !== prev || signs[i] !== next
+    })
+    jaggedCount += jagged.filter(Boolean).length
+    if (!jagged.some(Boolean)) return
+    // 1) Lọc điểm neo răng cưa: trung bình có trọng số với 2 điểm kề
+    // (0.25/0.5/0.25) — triệt răng cưa tần số cao, giữ dáng tổng thể.
     segs.forEach((s: any, i: number) => {
-      const prev = pts[closed ? (i - 1 + n) % n : Math.max(i - 1, 0)]
-      const next = pts[closed ? (i + 1) % n : Math.min(i + 1, n - 1)]
+      if (!jagged[i]) return
+      const prev = pts[(i - 1 + n) % n]
       const cur = pts[i]
+      const next = pts[(i + 1) % n]
       s.point = new scope.Point(
         0.25 * prev.x + 0.5 * cur.x + 0.25 * next.x,
         0.25 * prev.y + 0.5 * cur.y + 0.25 * next.y,
       )
     })
-  })
-  // 2) Bớt node thừa rồi bo tròn góc.
-  const tolerance = Math.max(origW, origH) * 0.01
-  paths.forEach(p => {
-    if (tolerance > 0) p.simplify(tolerance)
+    // 2) Lược bỏ CHỈ điểm răng cưa nằm gần đường nối 2 điểm kề.
+    let changed = true
+    while (changed) {
+      changed = false
+      const cur = p.segments ?? []
+      for (let i = 0; i < cur.length; i++) {
+        if (!jagged[i]) continue
+        const prev = cur[(i - 1 + cur.length) % cur.length].point
+        const next = cur[(i + 1) % cur.length].point
+        if (pointToSegmentDistance(cur[i].point, prev, next) < tolerance) {
+          cur[i].remove()
+          jagged.splice(i, 1)
+          changed = true
+          break
+        }
+      }
+    }
+    // 3) Bo tròn góc.
     p.smooth({ type: 'continuous' })
   })
-  // 3) Co/giãn đều về đúng khung gốc (bù phần hình bị co lại khi lọc).
+  if (jaggedCount === 0) return { ok: false, reason: 'unchanged' }
+  // 4) Co/giãn đều về đúng khung gốc (bù phần hình bị co lại khi lọc).
   // Lấy min để không méo hình: chỉ phóng to theo chiều co nhiều nhất.
   const newBounds = item.bounds
   if (newBounds && newBounds.width > 0 && newBounds.height > 0) {
