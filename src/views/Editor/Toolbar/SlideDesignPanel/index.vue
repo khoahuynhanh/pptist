@@ -321,41 +321,40 @@
 
     <Divider />
 
-    <div class="title">Đổi cỡ chữ</div>
-    <div class="desc">Đổi mọi đoạn chữ đang dùng một cỡ chữ sang cỡ mới.</div>
+    <div class="font-size-compact">
+      <div class="title">Đổi cỡ chữ</div>
+      <div class="font-size-row">
+        <label class="font-size-field">
+          <span>Cỡ cũ</span>
+          <NumberInput
+            :value="oldFontSize"
+            :min="0"
+            :max="500"
+            :step="0.5"
+            @update:value="value => oldFontSize = value"
+          />
+        </label>
+        <div class="font-size-arrow">→</div>
+        <label class="font-size-field">
+          <span>Cỡ mới</span>
+          <NumberInput
+            :value="newFontSize"
+            :min="0"
+            :max="500"
+            :step="0.5"
+            @update:value="value => newFontSize = value"
+          />
+        </label>
+      </div>
 
-    <div class="row">
-      <div style="width: 40%;">Cỡ chữ cũ:</div>
-      <NumberInput
-        :value="oldFontSize"
-        :min="0"
-        :max="500"
-        :step="0.5"
-        style="width: 60%;"
-        @update:value="value => oldFontSize = value"
-      />
-    </div>
+      <div class="font-size-foot">
+        <Checkbox :value="applyFontSizeAllSlides" @update:value="value => applyFontSizeAllSlides = value">Tất cả slide</Checkbox>
+        <span class="info-inline" v-if="oldFontSize > 0">{{ replaceFontSizePreviewText }}</span>
+      </div>
 
-    <div class="row">
-      <div style="width: 40%;">Cỡ chữ mới:</div>
-      <NumberInput
-        :value="newFontSize"
-        :min="0"
-        :max="500"
-        :step="0.5"
-        style="width: 60%;"
-        @update:value="value => newFontSize = value"
-      />
-    </div>
-
-    <div class="row">
-      <Checkbox :value="applyFontSizeAllSlides" @update:value="value => applyFontSizeAllSlides = value">Áp dụng cho tất cả các slide</Checkbox>
-    </div>
-
-    <div class="info" v-if="oldFontSize > 0">{{ replaceFontSizePreviewText }}</div>
-
-    <div class="row">
-      <Button style="flex: 1;" type="primary" :disabled="!canReplaceFontSize" @click="applyFontSizeReplaceAll()"><i-icon-park-outline:check /> Đổi cỡ chữ</Button>
+      <div class="row">
+        <Button style="flex: 1;" type="primary" :disabled="!canReplaceFontSize" @click="applyFontSizeReplaceAll()"><i-icon-park-outline:check /> Đổi cỡ chữ</Button>
+      </div>
     </div>
   </div>
 
@@ -770,6 +769,45 @@ const updateViewportRatio = (value: string | number) => {
   line-height: 1.5;
 }
 
+// Đổi cỡ chữ gọn lại: cỡ cũ / mới nằm chung 1 hàng, checkbox và
+// dòng thông báo nằm chung 1 hàng, bỏ dòng mô tả thừa.
+.font-size-compact .title {
+  margin-bottom: 6px;
+}
+.font-size-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.font-size-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: #888;
+}
+.font-size-field .number-input {
+  width: 100%;
+}
+.font-size-arrow {
+  padding-bottom: 7px;
+  color: #999;
+}
+.font-size-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.font-size-foot .info-inline {
+  font-size: 12px;
+  color: #666;
+  line-height: 1.4;
+  text-align: right;
+}
 .info {
   margin-bottom: 10px;
   font-size: 12px;
