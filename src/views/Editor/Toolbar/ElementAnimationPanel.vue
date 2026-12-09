@@ -1,5 +1,5 @@
 <template>
-  <div class="element-animation-panel">
+  <div class="element-animation-panel" :class="{ 'compact': compact }">
     <div class="element-animation" v-if="handleElement">
       <Popover 
         trigger="click" 
@@ -42,13 +42,13 @@
             </div>
           </template>
         </template>
-        <Button class="element-animation-btn" style="height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; text-align: left;" @click="handleAnimationId = ''">
+        <Button class="element-animation-btn" @click="handleAnimationId = ''">
           <i-icon-park-outline:effects /> Thêm hiệu ứng
         </Button>
       </Popover>
     </div>
 
-    <div class="tip" v-else><i-icon-park-outline:click style="margin-right: 5px;" /> Chọn phần tử</div>
+    <div class="tip" v-else><i-icon-park-outline:click style="margin-right: 5px;" /> Chọn phần tử để thêm hiệu ứng</div>
     
     <Divider />
 
@@ -74,7 +74,7 @@
           </div>
 
           <div class="configs" v-if="handleElementAnimation[0]?.elId === element.elId">
-            <Divider :margin="8" />
+            <Divider :margin="16" />
 
             <div class="config-item">
               <div style="width: 35%;">Thời lượng:</div>
@@ -101,7 +101,7 @@
               />
             </div>
             <div class="config-item">
-              <Button style="width: 100%; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; text-align: left;" @click="openAnimationPool(element.id)"><i-icon-park-outline:switch /> Đổi hiệu ứng</Button>
+              <Button style="width: 100%;" @click="openAnimationPool(element.id)"><i-icon-park-outline:switch /> Đổi hiệu ứng</Button>
             </div>
           </div>
         </div>
@@ -110,8 +110,8 @@
 
     <template v-if="animationSequence.length >= 2">
       <Divider />
-      <Button style="width: 100%; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; text-align: left;" @click="runAllAnimation()">
-        <i-icon-park-outline:pause v-if="animateIn" /><i-icon-park-outline:play-one v-else /> {{ animateIn ? 'Dừng' : 'Xem trước'}}
+      <Button @click="runAllAnimation()">
+        <i-icon-park-outline:pause v-if="animateIn" /><i-icon-park-outline:play-one v-else /> {{ animateIn ? 'Dừng xem trước' : (compact ? 'Xem trước' : 'Xem trước tất cả')}}
       </Button>
     </template>
   </div>
@@ -142,6 +142,14 @@ import Draggable from '@/components/Draggable.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import Select from '@/components/Select.vue'
 import Popover from '@/components/Popover.vue'
+
+// Bản gọn dùng trong popover trên thanh công cụ: kho hiệu ứng hẹp lại,
+// ô hiệu ứng 3 cột thay vì 4, chữ ngắn gọn hơn.
+withDefaults(defineProps<{
+  compact?: boolean
+}>(), {
+  compact: false,
+})
 
 const animationEffects: Record<string, string> = {}
 for (const effect of ENTER_ANIMATIONS) {
@@ -373,14 +381,13 @@ $attentionColor: #e8b76a;
 }
 .element-animation-btn {
   width: 100%;
-  text-align: left;
 }
 .config-item {
   display: flex;
   align-items: center;
 
   & + .config-item {
-    margin-top: 8px;
+    margin-top: 5px;
   }
 }
 .tip {
@@ -438,7 +445,7 @@ $attentionColor: #e8b76a;
 .type-title {
   width: 100%;
   font-size: 13px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   border-left: 4px solid #aaa;
   background-color: #eee;
   padding: 4px 0 4px 10px;
@@ -452,7 +459,7 @@ $attentionColor: #e8b76a;
 }
 .pool-item {
   min-width: 0;
-  height: 40px;
+  height: 56px;
   padding: 3px;
   border: 1px solid $borderColor;
   border-radius: $borderRadius;
@@ -491,6 +498,17 @@ $attentionColor: #e8b76a;
   margin-right: -12px;
 
   @include overflow-overlay();
+}
+// Bản gọn trong popover trên thanh công cụ: kho hiệu ứng hẹp lại, 3 cột.
+.compact .animation-pool {
+  width: 300px;
+  height: 420px;
+}
+.compact .pool-item-wrapper {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.compact .pool-item {
+  height: 48px;
 }
 .sequence-item {
   border: 1px solid $borderColor;
