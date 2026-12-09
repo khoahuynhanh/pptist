@@ -1,17 +1,16 @@
 <template>
   <div class="slide-design-panel">
-    <div class="title">Bố cục slide</div>
-    <div class="row">
-      <Button style="flex: 1;" :disabled="!currentSlide" @click="layoutSuggestVisible = true">Gợi ý bố cục</Button>
+    <!-- Bố cục gọn: nhãn + nút chung 1 hàng, bỏ divider thừa giữa các mục -->
+    <div class="row compact-row">
+      <div class="title compact-title">Bố cục slide</div>
+      <Button size="small" :disabled="!currentSlide" @click="layoutSuggestVisible = true">Gợi ý bố cục</Button>
     </div>
 
-    <Divider />
-
-    <div class="title">Tô nền</div>
-    <div class="row">
-      <Select 
-        style="flex: 1;" 
-        :value="background.type" 
+    <div class="title compact-title">Tô nền</div>
+    <div class="row compact-row">
+      <Select
+        style="flex: 1;"
+        :value="background.type"
         @update:value="value => updateBackgroundType(value as 'gradient' | 'image' | 'solid')"
         :options="[
           { label: 'Màu', value: 'solid' },
@@ -31,9 +30,9 @@
         <ColorButton :color="background.color || '#fff'" />
       </Popover>
 
-      <Select 
-        style="flex: 1;" 
-        :value="background.image?.size || 'cover'" 
+      <Select
+        style="flex: 1;"
+        :value="background.image?.size || 'cover'"
         @update:value="value => updateImageBackground({ size: value as SlideBackgroundImageSize })"
         v-else-if="background.type === 'image'"
         :options="[
@@ -43,9 +42,9 @@
         ]"
       />
 
-      <Select 
-        style="flex: 1;" 
-        :value="background.gradient?.type || ''" 
+      <Select
+        style="flex: 1;"
+        :value="background.gradient?.type || ''"
         @update:value="value => updateGradientBackground({ type: value as GradientType })"
         v-else
         :options="[
@@ -99,17 +98,16 @@
       </div>
     </div>
 
-    <div class="row">
-      <Button style="flex: 1;" @click="applyBackgroundAllSlide()"><i-icon-park-outline:check /> Áp dụng nền cho tất cả</Button>
+    <!-- Checkbox một lần: bấm để áp dụng nền cho tất cả slide, không giữ trạng thái -->
+    <div class="row compact-row">
+      <Checkbox :value="false" @update:value="() => applyBackgroundAllSlide()">Áp dụng nền cho tất cả</Checkbox>
     </div>
 
-    <Divider />
-
-    <div class="row">
-      <Select 
-        style="width: 100%;" 
+    <div class="row compact-row">
+      <Select
+        style="flex: 1;"
         defaultLabel="Tùy chỉnh"
-        :value="viewportRatio" 
+        :value="viewportRatio"
         @update:value="value => updateViewportRatio(value)"
         :options="[
           { label: 'Màn rộng 16 : 9', value: 0.5625 },
@@ -120,14 +118,11 @@
           { label: 'Tùy chỉnh', value: 'custom' },
         ]"
       />
+      <span class="canvas-size-inline">{{ viewportSize }} × {{ toFixed(viewportSize * viewportRatio) }}</span>
     </div>
 
-    <div class="row">
-      <div class="canvas-size">Kích thước khung vẽ:{{  viewportSize  }} × {{ toFixed(viewportSize * viewportRatio) }}</div>
-    </div>
-
-    <div class="row" v-if="masterLine">
-      <div class="master-name">{{ masterLine.text }}<span v-if="masterLine.isDefault"> (Mặc định)</span></div>
+    <div class="row compact-row" v-if="masterLine">
+      <div class="master-name compact-master">{{ masterLine.text }}<span v-if="masterLine.isDefault"> • Mặc định</span></div>
     </div>
 
     <div class="row" v-if="hasMaster">
@@ -185,7 +180,7 @@
       <div style="width: 40%;">Màu chủ đề:</div>
       <ColorListButton style="width: 60%;" :colors="theme.themeColors" @click="themeColorsSettingVisible = true" />
     </div>
-    
+
     <template v-if="moreThemeConfigsVisible">
       <div class="row">
         <div style="width: 40%;">Kiểu viền:</div>
@@ -214,20 +209,20 @@
       </div>
       <div class="row">
         <div style="width: 40%;">Độ dày viền:</div>
-        <NumberInput 
-          :value="theme.outline.width || 0" 
-          @update:value="value => updateTheme({ outline: { ...theme.outline, width: value } })" 
-          style="width: 60%;" 
+        <NumberInput
+          :value="theme.outline.width || 0"
+          @update:value="value => updateTheme({ outline: { ...theme.outline, width: value } })"
+          style="width: 60%;"
         />
       </div>
       <div class="row" style="height: 30px;">
         <div style="width: 40%;">Bóng ngang:</div>
-        <Slider 
+        <Slider
           style="width: 60%;"
-          :min="-20" 
-          :max="20" 
-          :step="1" 
-          :value="theme.shadow.h" 
+          :min="-20"
+          :max="20"
+          :step="1"
+          :value="theme.shadow.h"
           @update:value="value => updateTheme({ shadow: { ...theme.shadow, h: value as number } })"
         />
       </div>
@@ -365,7 +360,7 @@
   </div>
 
   <Modal
-    v-model:visible="themeColorsSettingVisible" 
+    v-model:visible="themeColorsSettingVisible"
     :width="310"
     @closed="themeColorsSettingVisible = false"
   >
@@ -373,7 +368,7 @@
   </Modal>
 
   <Modal
-    v-model:visible="customViewportSizeVisible" 
+    v-model:visible="customViewportSizeVisible"
     :width="300"
     @closed="customViewportSizeVisible = false"
   >
@@ -402,7 +397,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import tinycolor from 'tinycolor2'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
-import type { 
+import type {
   Gradient,
   GradientType,
   SlideBackground,
@@ -566,20 +561,20 @@ const currentLayoutInfo = computed(() => {
   return null
 })
 
-// Dòng chữ trên công tắc ẩn master: "Layout: <tên layout> (Master: <tên master>)",
-// riêng khi đang sửa master cha thì chỉ "Master: <tên>"; huy hiệu "(Mặc định)"
-// so sánh theo id như trước (giờ so theo layoutId mặc định)
+// Dòng thông tin layout gọn: "<tên layout> • <tên master>", riêng khi đang sửa
+// master cha thì chỉ "<tên master>"; huy hiệu "• Mặc định" so sánh theo id
+// như trước (giờ so theo layoutId mặc định)
 const masterLine = computed(() => {
   const info = currentLayoutInfo.value
   if (!info) return null
   if (info.kind === 'master') {
     return {
-      text: `Master: ${info.master.name}`,
+      text: `${info.master.name}`,
       isDefault: (info.master.layouts || []).some(layout => layout.id === defaultLayoutId.value),
     }
   }
   return {
-    text: `Layout: ${info.layout.name} (Master: ${info.master.name})`,
+    text: `${info.layout.name} • ${info.master.name}`,
     isDefault: info.layout.id === defaultLayoutId.value,
   }
 })
@@ -705,21 +700,46 @@ const updateViewportRatio = (value: string | number) => {
 .slide-design-panel {
   user-select: none;
 }
+
 .row {
   width: 100%;
   display: flex;
   align-items: center;
   margin-bottom: 10px;
 }
+
+// Bố cục gọn (đầu panel Thiết kế): giảm khoảng cách dọc, xếp nhãn + điều khiển chung 1 hàng
+.compact-row {
+  margin-bottom: 6px;
+}
+.compact-title {
+  margin-bottom: 6px;
+}
+.compact-row .compact-title {
+  margin-bottom: 0;
+}
+.canvas-size-inline {
+  color: #888;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.compact-master {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 // Hàng font chủ đề: nhãn lên trên, Select full-width để tên font dài
 // (vd "Franklin Gothic Medium") hiện đủ, không bị cắt như ô 60%.
 .theme-font-row {
   flex-direction: column;
   align-items: stretch;
 }
+
 .theme-font-label {
   margin-bottom: 6px;
 }
+
 .title {
   display: flex;
   justify-content: space-between;
@@ -738,27 +758,32 @@ const updateViewportRatio = (value: string | number) => {
     }
   }
 }
+
 .background-image-wrapper {
   margin-bottom: 10px;
 }
+
 .desc {
   margin-bottom: 10px;
   font-size: 12px;
   color: #888;
   line-height: 1.5;
 }
+
 .info {
   margin-bottom: 10px;
   font-size: 12px;
   color: #666;
   line-height: 1.5;
 }
+
 .no-color {
   flex: 1;
   margin-right: 8px;
   font-size: 13px;
   color: #999;
 }
+
 .background-image {
   height: 0;
   padding-bottom: 56.25%;
@@ -784,12 +809,7 @@ const updateViewportRatio = (value: string | number) => {
     cursor: pointer;
   }
 }
-.canvas-size {
-  width: 100%;
-  color: #888;
-  font-size: 12px;
-  text-align: center;
-}
+
 .master-name {
   width: 100%;
   color: #888;
