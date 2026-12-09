@@ -3,7 +3,7 @@
     <!-- Bố cục gọn: nhãn + nút chung 1 hàng, bỏ divider thừa giữa các mục -->
     <div class="row compact-row">
       <div class="title compact-title">Bố cục slide</div>
-      <Button size="small" :disabled="!currentSlide" @click="layoutSuggestVisible = true">Gợi ý bố cục</Button>
+      <Button size="small" style="text-align: left;" :disabled="!currentSlide" @click="layoutSuggestVisible = true">Gợi ý bố cục</Button>
     </div>
 
     <div class="title compact-title">Tô nền</div>
@@ -263,21 +263,20 @@
     </template>
 
     <div class="row">
-      <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0;" @click="applyThemeToAllSlides(moreThemeConfigsVisible)"><i-icon-park-outline:check /> Áp dụng chủ đề cho tất cả</Button>
+      <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0; text-align: left;" @click="applyThemeToAllSlides(moreThemeConfigsVisible)"><i-icon-park-outline:check /> Áp dụng chủ đề cho tất cả</Button>
     </div>
 
     <div class="row">
-      <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0;" @click="applyFontToAllSlides(theme.fontName)"><i-icon-park-outline:check /> Đồng nhất font chữ toàn cục</Button>
+      <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0; text-align: left;" @click="applyFontToAllSlides(theme.fontName)"><i-icon-park-outline:check /> Đồng nhất font chữ toàn cục</Button>
     </div>
 
     <div class="row">
-      <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0;" @click="fontColorDialogVisible = true"><i-icon-park-outline:check /> Đổi font & màu toàn bài</Button>
+      <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0; text-align: left;" @click="fontColorDialogVisible = true"><i-icon-park-outline:check /> Đổi font & màu toàn bài</Button>
     </div>
 
     <Divider />
 
     <div class="title">Đổi màu đồng loạt</div>
-    <div class="desc">Đổi mọi đối tượng đang dùng một màu sang màu mới, trên toàn bộ bài.</div>
 
     <div class="row">
       <div style="width: 40%;">Màu cũ:</div>
@@ -313,10 +312,8 @@
       </Popover>
     </div>
 
-    <div class="info" v-if="sourceColor">{{ replacePreviewText }}</div>
-
     <div class="row">
-      <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0;" type="primary" :disabled="!canReplaceColor" @click="applyColorReplaceAll()"><i-icon-park-outline:check /> Đổi đồng loạt</Button>
+      <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0; text-align: left;" type="primary" :disabled="!canReplaceColor" @click="applyColorReplaceAll()"><i-icon-park-outline:check /> Đổi đồng loạt</Button>
     </div>
 
     <Divider />
@@ -349,11 +346,10 @@
 
       <div class="font-size-foot">
         <Checkbox :value="applyFontSizeAllSlides" @update:value="value => applyFontSizeAllSlides = value">Tất cả slide</Checkbox>
-        <span class="info-inline" v-if="oldFontSize > 0">{{ replaceFontSizePreviewText }}</span>
       </div>
 
       <div class="row">
-        <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0;" type="primary" :disabled="!canReplaceFontSize" @click="applyFontSizeReplaceAll()"><i-icon-park-outline:check /> Đổi cỡ chữ</Button>
+        <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0; text-align: left;" type="primary" :disabled="!canReplaceFontSize" @click="applyFontSizeReplaceAll()"><i-icon-park-outline:check /> Đổi cỡ chữ</Button>
       </div>
     </div>
   </div>
@@ -702,6 +698,15 @@ const updateViewportRatio = (value: string | number) => {
   min-width: 0;
   overflow-x: hidden;
   box-sizing: border-box;
+  text-align: left;
+}
+
+// Nội dung canh trái: hàng + tiêu đề + nút trong panel đều canh trái.
+.row {
+  justify-content: flex-start;
+}
+.slide-design-panel :deep(.button) {
+  text-align: left;
 }
 
 .row {
@@ -709,7 +714,7 @@ const updateViewportRatio = (value: string | number) => {
   min-width: 0;
   display: flex;
   align-items: center;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 // Chống text/box tràn khỏi panel 228px: mọi con trực tiếp của .row
@@ -767,13 +772,8 @@ const updateViewportRatio = (value: string | number) => {
   white-space: normal;
   line-height: 1.4;
 }
-// Dòng thông báo cỡ chữ xuống dòng riêng, không chen với checkbox.
 .font-size-foot {
-  flex-wrap: wrap;
-}
-.font-size-foot .info-inline {
-  flex: 1 1 100%;
-  text-align: left;
+  margin-bottom: 8px;
 }
 // Mô tả / thông báo được ngắt từ thay vì tràn ngang.
 .desc,
@@ -783,10 +783,10 @@ const updateViewportRatio = (value: string | number) => {
 
 // Bố cục gọn (đầu panel Thiết kế): giảm khoảng cách dọc, xếp nhãn + điều khiển chung 1 hàng
 .compact-row {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .compact-title {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .compact-row .compact-title {
   margin-bottom: 0;
@@ -816,7 +816,7 @@ const updateViewportRatio = (value: string | number) => {
 .title {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   font-weight: 700;
   text-transform: uppercase;
 
