@@ -31,8 +31,8 @@ import Tabs from '@/components/Tabs.vue'
 const mainStore = useMainStore()
 const { activeElementIdList, activeElementList, activeGroupElementId, toolbarState } = storeToRefs(mainStore)
 
-// Tab Hiệu ứng chỉ bỏ khỏi sidebar khi chọn phần tử (trùng icon trên);
-// ở chế độ slide, Chuyển slide + Hiệu ứng nằm chung với Thiết kế.
+// Navi bên phải chỉ có 4 tab: Thiết kế, Kiểu, Vị trí, Layout.
+// Chuyển slide + Hiệu ứng không còn là tab, chỉ mở bằng icon trên thanh trên.
 const elementTabs = [
   { label: 'Kiểu', key: ToolbarStates.EL_STYLE },
   { label: 'Vị trí', key: ToolbarStates.EL_POSITION },
@@ -40,13 +40,12 @@ const elementTabs = [
 ]
 const slideTabs = [
   { label: 'Thiết kế', key: ToolbarStates.SLIDE_DESIGN },
-  { label: 'Chuyển slide', key: ToolbarStates.SLIDE_ANIMATION },
-  { label: 'Hiệu ứng', key: ToolbarStates.EL_ANIMATION },
   { label: 'Layout', key: ToolbarStates.LAYOUT },
 ]
 const multiSelectTabs = [
   { label: 'Kiểu (chọn nhiều)', key: ToolbarStates.MULTI_STYLE },
   { label: 'Vị trí (chọn nhiều)', key: ToolbarStates.MULTI_POSITION },
+  { label: 'Layout', key: ToolbarStates.LAYOUT },
 ]
 
 const setToolbarState = (value: ToolbarStates) => {
