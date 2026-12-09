@@ -7,13 +7,14 @@
       @update:value="key => setToolbarState(key as ToolbarStates)"
     />
     <div class="content">
-      <component :is="currentPanelComponent"></component>
+      <div class="no-element-tip" v-if="needsElement && !activeElementIdList.length">Chọn phần tử</div>
+      <component v-else :is="currentPanelComponent"></component>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore } from '@/store'
 import { ToolbarStates } from '@/types/toolbar'
@@ -29,58 +30,37 @@ import MultiStylePanel from './MultiStylePanel.vue'
 import Tabs from '@/components/Tabs.vue'
 
 const mainStore = useMainStore()
-const { activeElementIdList, activeElementList, activeGroupElementId, toolbarState } = storeToRefs(mainStore)
+const { activeElementIdList, activeGroupElementId, toolbarState } = storeToRefs(mainStore)
+const { setToolbarState } = mainStore
 
-// Navi bên phải chỉ có 4 tab: Thiết kế, Kiểu, Vị trí, Layout.
-// Chuyển slide + Hiệu ứng không còn là tab, chỉ mở bằng icon trên thanh trên.
-const elementTabs = [
+// Navi bên phải chỉ có 4 tab chung 1 hàng: Thiết kế, Kiểu, Vị trí, Layout.
+// Tab Layout chỉ xuất hiện 1 lần (không trùng). Chuyển slide + Hiệu ứng chỉ
+// mở bằng icon trên thanh trên. Kiểu / Vị trí cần chọn phần tử trước.
+const allTabs = [
+  { label: 'Thiết kế', key: ToolbarStates.SLIDE_DESIGN },
   { label: 'Kiểu', key: ToolbarStates.EL_STYLE },
   { label: 'Vị trí', key: ToolbarStates.EL_POSITION },
   { label: 'Layout', key: ToolbarStates.LAYOUT },
 ]
-const slideTabs = [
-  { label: 'Thiết kế', key: ToolbarStates.SLIDE_DESIGN },
-  { label: 'Layout', key: ToolbarStates.LAYOUT },
-]
-const multiSelectTabs = [
-  { label: 'Kiểu (chọn nhiều)', key: ToolbarStates.MULTI_STYLE },
-  { label: 'Vị trí (chọn nhiều)', key: ToolbarStates.MULTI_POSITION },
-  { label: 'Layout', key: ToolbarStates.LAYOUT },
-]
 
-const setToolbarState = (value: ToolbarStates) => {
-  mainStore.setToolbarState(value)
-}
+const currentTabs = computed(() => allTabs)
 
-const currentTabs = computed(() => {
-  if (!activeElementIdList.value.length) return slideTabs
-  else if (activeElementIdList.value.length > 1) {
-    if (!activeGroupElementId.value) return multiSelectTabs
-
-    const activeGroupElement = activeElementList.value.find(item => item.id === activeGroupElementId.value)
-    if (activeGroupElement) return elementTabs
-    return multiSelectTabs
-  }
-  return elementTabs
-})
-
-watch(currentTabs, () => {
-  const currentTabsValue: ToolbarStates[] = currentTabs.value.map(tab => tab.key)
-  if (!currentTabsValue.includes(toolbarState.value)) {
-    mainStore.setToolbarState(currentTabsValue[0])
-  }
+// Kiểu / Vị trí cần có phần tử đang chọn, chưa chọn thì hiện gợi ý thay vì panel.
+const needsElement = computed(() => {
+  return toolbarState.value === ToolbarStates.EL_STYLE
+    || toolbarState.value === ToolbarStates.EL_POSITION
 })
 
 const currentPanelComponent = computed(() => {
-  const panelMap = {
-    [ToolbarStates.EL_STYLE]: ElementStylePanel,
-    [ToolbarStates.EL_POSITION]: ElementPositionPanel,
+  // Chọn nhiều phần tử (không phải nhóm) thì Kiểu / Vị trí dùng panel chọn nhiều.
+  const isMulti = activeElementIdList.value.length > 1 && !activeGroupElementId.value
+  if (toolbarState.value === ToolbarStates.EL_STYLE) return isMulti ? MultiStylePanel : ElementStylePanel
+  if (toolbarState.value === ToolbarStates.EL_POSITION) return isMulti ? MultiPositionPanel : ElementPositionPanel
+  const panelMap: Partial<Record<ToolbarStates, unknown>> = {
     [ToolbarStates.EL_ANIMATION]: ElementAnimationPanel,
     [ToolbarStates.SLIDE_DESIGN]: SlideDesignPanel,
     [ToolbarStates.SLIDE_ANIMATION]: SlideAnimationPanel,
     [ToolbarStates.LAYOUT]: SlideLayoutPanel,
-    [ToolbarStates.MULTI_STYLE]: MultiStylePanel,
-    [ToolbarStates.MULTI_POSITION]: MultiPositionPanel,
   }
   return panelMap[toolbarState.value] || null
 })
@@ -98,5 +78,11 @@ const currentPanelComponent = computed(() => {
   font-size: 13px;
 
   @include overflow-overlay();
+}
+.no-element-tip {
+  padding: 16px 0;
+  text-align: center;
+  font-size: 12px;
+  color: $textColorSecondary;
 }
 </style>
