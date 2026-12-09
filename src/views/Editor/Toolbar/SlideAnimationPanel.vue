@@ -16,7 +16,7 @@
         <span :class="['animation-block', item.value]" :data-label="item.label">{{item.label}}</span>
       </button>
     </div>
-    <Button style="width: 100%;" @click="applyAllSlide()"><i-icon-park-outline:check /> Áp dụng cho tất cả</Button>
+    <Button style="width: 100%; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; text-align: left;" @click="applyAllSlide()"><i-icon-park-outline:check /> Áp dụng tất cả</Button>
   </div>
 </template>
 
@@ -65,11 +65,11 @@ const applyAllSlide = () => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 .animation-item {
   min-width: 0;
-  height: 56px;
+  height: 40px;
   padding: 4px;
   border: 1px solid $borderColor;
   border-radius: $borderRadius;
@@ -79,7 +79,8 @@ const applyAllSlide = () => {
   position: relative;
   font: inherit;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.2;
+  overflow: hidden;
   color: $textColor;
   text-align: center;
   outline: 0;
@@ -109,7 +110,7 @@ const applyAllSlide = () => {
 .animation-block {
   width: 100%;
   height: 100%;
-  padding: 4px;
+  padding: 2px;
   border-radius: $borderRadius;
   background-color: $lightGray;
   position: relative;

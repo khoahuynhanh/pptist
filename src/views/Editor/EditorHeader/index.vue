@@ -143,6 +143,12 @@
           <div class="arrow-btn"><i-icon-park-outline:down class="arrow" /></div>
         </Popover>
       </div>
+      <div class="menu-item" :class="{ active: toolbarState === ToolbarStates.SLIDE_ANIMATION }" v-tooltip="'Chuyển slide'" @click="toggleSlideAnimation">
+        <i-icon-park-outline:slide-two class="icon" />
+      </div>
+      <div class="menu-item" :class="{ active: toolbarState === ToolbarStates.EL_ANIMATION }" v-tooltip="'Hiệu ứng'" @click="toggleEffect">
+        <i-icon-park-outline:effects class="icon" />
+      </div>
       <div class="menu-item" v-tooltip="'Cài đặt'" @click="settingsDrawerVisible = true">
         <i-icon-park-outline:setting class="icon" />
       </div>
@@ -199,6 +205,7 @@ import useConvertImagesToGray from '@/hooks/useConvertImagesToGray'
 import useTranslate, { type TranslateDirection } from '@/hooks/useTranslate'
 import useImageToLayout from '@/hooks/useImageToLayout'
 import type { DialogForExportTypes } from '@/types/export'
+import { ToolbarStates } from '@/types/toolbar'
 
 import HotkeyDoc from './HotkeyDoc.vue'
 import SettingsPanel from '../SettingsPanel.vue'
@@ -219,6 +226,7 @@ const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
 const decksStore = useDecksStore()
 const { title } = storeToRefs(slidesStore)
+const { toolbarState, activeElementIdList } = storeToRefs(mainStore)
 const { enterScreening, enterScreeningFromStart } = useScreening()
 const { importPPTXFile, exporting } = useImport()
 const { resetSlides } = useSlideHandler()
@@ -302,6 +310,24 @@ const openMarkupPanel = () => {
 
 const openAIPPTDialog = () => {
   mainStore.setAIPPTDialogState(true)
+}
+
+// 2 tab ít dùng (Chuyển slide, Hiệu ứng) đã chuyển lên header thành icon:
+// bấm icon để mở panel bên phải, bấm lại để về tab Thiết kế.
+const toggleSlideAnimation = () => {
+  if (toolbarState.value === ToolbarStates.SLIDE_ANIMATION) {
+    mainStore.setToolbarState(ToolbarStates.SLIDE_DESIGN)
+    return
+  }
+  mainStore.setActiveElementIdList([])
+  mainStore.setToolbarState(ToolbarStates.SLIDE_ANIMATION)
+}
+const toggleEffect = () => {
+  if (toolbarState.value === ToolbarStates.EL_ANIMATION) {
+    mainStore.setToolbarState(activeElementIdList.value.length ? ToolbarStates.EL_STYLE : ToolbarStates.SLIDE_DESIGN)
+    return
+  }
+  mainStore.setToolbarState(ToolbarStates.EL_ANIMATION)
 }
 
 // Mở chế độ sửa Slide Master: xóa lựa chọn hiện tại, nếu mục đang sửa
@@ -427,6 +453,13 @@ const disconnectDrive = () => {
   }
 
   &:hover {
+    background-color: rgba(37, 99, 235, .08);
+
+    .icon {
+      color: $themeColor;
+    }
+  }
+  &.active {
     background-color: rgba(37, 99, 235, .08);
 
     .icon {

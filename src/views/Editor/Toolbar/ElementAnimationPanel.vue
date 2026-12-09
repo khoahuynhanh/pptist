@@ -42,13 +42,13 @@
             </div>
           </template>
         </template>
-        <Button class="element-animation-btn" @click="handleAnimationId = ''">
+        <Button class="element-animation-btn" style="height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; text-align: left;" @click="handleAnimationId = ''">
           <i-icon-park-outline:effects /> Thêm hiệu ứng
         </Button>
       </Popover>
     </div>
 
-    <div class="tip" v-else><i-icon-park-outline:click style="margin-right: 5px;" /> Chọn phần tử để thêm hiệu ứng</div>
+    <div class="tip" v-else><i-icon-park-outline:click style="margin-right: 5px;" /> Chọn phần tử</div>
     
     <Divider />
 
@@ -74,7 +74,7 @@
           </div>
 
           <div class="configs" v-if="handleElementAnimation[0]?.elId === element.elId">
-            <Divider :margin="16" />
+            <Divider :margin="8" />
 
             <div class="config-item">
               <div style="width: 35%;">Thời lượng:</div>
@@ -101,7 +101,7 @@
               />
             </div>
             <div class="config-item">
-              <Button style="width: 100%;" @click="openAnimationPool(element.id)"><i-icon-park-outline:switch /> Đổi hiệu ứng</Button>
+              <Button style="width: 100%; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; text-align: left;" @click="openAnimationPool(element.id)"><i-icon-park-outline:switch /> Đổi hiệu ứng</Button>
             </div>
           </div>
         </div>
@@ -110,8 +110,8 @@
 
     <template v-if="animationSequence.length >= 2">
       <Divider />
-      <Button @click="runAllAnimation()">
-        <i-icon-park-outline:pause v-if="animateIn" /><i-icon-park-outline:play-one v-else /> {{ animateIn ? 'Dừng xem trước' : 'Xem trước tất cả'}}
+      <Button style="width: 100%; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; text-align: left;" @click="runAllAnimation()">
+        <i-icon-park-outline:pause v-if="animateIn" /><i-icon-park-outline:play-one v-else /> {{ animateIn ? 'Dừng' : 'Xem trước'}}
       </Button>
     </template>
   </div>
@@ -373,13 +373,14 @@ $attentionColor: #e8b76a;
 }
 .element-animation-btn {
   width: 100%;
+  text-align: left;
 }
 .config-item {
   display: flex;
   align-items: center;
 
   & + .config-item {
-    margin-top: 5px;
+    margin-top: 8px;
   }
 }
 .tip {
@@ -437,7 +438,7 @@ $attentionColor: #e8b76a;
 .type-title {
   width: 100%;
   font-size: 13px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   border-left: 4px solid #aaa;
   background-color: #eee;
   padding: 4px 0 4px 10px;
@@ -451,7 +452,7 @@ $attentionColor: #e8b76a;
 }
 .pool-item {
   min-width: 0;
-  height: 56px;
+  height: 40px;
   padding: 3px;
   border: 1px solid $borderColor;
   border-radius: $borderRadius;
