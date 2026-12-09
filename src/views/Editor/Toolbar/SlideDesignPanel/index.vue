@@ -99,13 +99,13 @@
     </div>
 
     <!-- Checkbox một lần: bấm để áp dụng nền cho tất cả slide, không giữ trạng thái -->
-    <div class="row compact-row">
+    <div class="row compact-row check-row">
       <Checkbox :value="false" @update:value="() => applyBackgroundAllSlide()">Áp dụng nền cho tất cả</Checkbox>
     </div>
 
-    <div class="row compact-row">
+    <div class="row compact-row viewport-row">
       <Select
-        style="flex: 1;"
+        style="flex: 1 1 120px; min-width: 0;"
         defaultLabel="Tùy chỉnh"
         :value="viewportRatio"
         @update:value="value => updateViewportRatio(value)"
@@ -263,15 +263,15 @@
     </template>
 
     <div class="row">
-      <Button style="flex: 1;" @click="applyThemeToAllSlides(moreThemeConfigsVisible)"><i-icon-park-outline:check /> Áp dụng chủ đề cho tất cả</Button>
+      <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0;" @click="applyThemeToAllSlides(moreThemeConfigsVisible)"><i-icon-park-outline:check /> Áp dụng chủ đề cho tất cả</Button>
     </div>
 
     <div class="row">
-      <Button style="flex: 1;" @click="applyFontToAllSlides(theme.fontName)"><i-icon-park-outline:check /> Đồng nhất font chữ toàn cục</Button>
+      <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0;" @click="applyFontToAllSlides(theme.fontName)"><i-icon-park-outline:check /> Đồng nhất font chữ toàn cục</Button>
     </div>
 
     <div class="row">
-      <Button style="flex: 1;" @click="fontColorDialogVisible = true"><i-icon-park-outline:check /> Đổi font & màu toàn bài</Button>
+      <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0;" @click="fontColorDialogVisible = true"><i-icon-park-outline:check /> Đổi font & màu toàn bài</Button>
     </div>
 
     <Divider />
@@ -316,7 +316,7 @@
     <div class="info" v-if="sourceColor">{{ replacePreviewText }}</div>
 
     <div class="row">
-      <Button style="flex: 1;" type="primary" :disabled="!canReplaceColor" @click="applyColorReplaceAll()"><i-icon-park-outline:check /> Đổi đồng loạt</Button>
+      <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0;" type="primary" :disabled="!canReplaceColor" @click="applyColorReplaceAll()"><i-icon-park-outline:check /> Đổi đồng loạt</Button>
     </div>
 
     <Divider />
@@ -353,7 +353,7 @@
       </div>
 
       <div class="row">
-        <Button style="flex: 1;" type="primary" :disabled="!canReplaceFontSize" @click="applyFontSizeReplaceAll()"><i-icon-park-outline:check /> Đổi cỡ chữ</Button>
+        <Button style="flex: 1; height: auto; min-height: 32px; line-height: 1.4; white-space: normal; padding: 6px 8px; letter-spacing: 0;" type="primary" :disabled="!canReplaceFontSize" @click="applyFontSizeReplaceAll()"><i-icon-park-outline:check /> Đổi cỡ chữ</Button>
       </div>
     </div>
   </div>
@@ -698,13 +698,87 @@ const updateViewportRatio = (value: string | number) => {
 <style lang="scss" scoped>
 .slide-design-panel {
   user-select: none;
+  width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+  box-sizing: border-box;
 }
 
 .row {
   width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
   margin-bottom: 10px;
+}
+
+// Chống text/box tràn khỏi panel 228px: mọi con trực tiếp của .row
+// đều được phép co lại dưới kích thước nội dung của nó.
+.row > * {
+  min-width: 0;
+}
+// Nhãn 40% không được dính vào ô điều khiển, và không được đẩy ô tràn ra ngoài.
+.row > div:first-child {
+  flex-shrink: 0;
+}
+// Tiêu đề không được đẩy nút ra ngoài panel: co lại + ... khi quá dài.
+.title {
+  min-width: 0;
+  gap: 8px;
+}
+.title > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compact-row .compact-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compact-row .button {
+  flex-shrink: 0;
+}
+// Hàng kích thước khung vẽ: Select co lại được, số kích thước không bị dính vào Select.
+.viewport-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.viewport-row .canvas-size-inline {
+  flex-shrink: 0;
+}
+// Checkbox: nhãn được xuống dòng thay vì tràn/cắt, ô tick không bị méo.
+.check-row :deep(.checkbox),
+.font-size-foot :deep(.checkbox) {
+  height: auto;
+  min-height: 20px;
+  align-items: flex-start;
+}
+.check-row :deep(.checkbox-input),
+.font-size-foot :deep(.checkbox-input) {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.check-row :deep(.checkbox-label),
+.font-size-foot :deep(.checkbox-label) {
+  white-space: normal;
+  line-height: 1.4;
+}
+// Dòng thông báo cỡ chữ xuống dòng riêng, không chen với checkbox.
+.font-size-foot {
+  flex-wrap: wrap;
+}
+.font-size-foot .info-inline {
+  flex: 1 1 100%;
+  text-align: left;
+}
+// Mô tả / thông báo được ngắt từ thay vì tràn ngang.
+.desc,
+.info {
+  overflow-wrap: break-word;
 }
 
 // Bố cục gọn (đầu panel Thiết kế): giảm khoảng cách dọc, xếp nhãn + điều khiển chung 1 hàng
@@ -771,29 +845,31 @@ const updateViewportRatio = (value: string | number) => {
 
 // Đổi cỡ chữ gọn lại: cỡ cũ / mới nằm chung 1 hàng, checkbox và
 // dòng thông báo nằm chung 1 hàng, bỏ dòng mô tả thừa.
+// Unslop: khoảng cách theo lưới 4px, chữ phụ dùng token $textColorSecondary
+// (#64748B, đủ tương phản AA trên nền trắng) thay cho #888/#999.
 .font-size-compact .title {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .font-size-row {
   display: flex;
   align-items: flex-end;
-  gap: 6px;
-  margin-bottom: 6px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 .font-size-field {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   font-size: 12px;
-  color: #888;
+  color: $textColorSecondary;
 }
 .font-size-field .number-input {
   width: 100%;
 }
 .font-size-arrow {
-  padding-bottom: 7px;
-  color: #999;
+  padding-bottom: 8px;
+  color: $textColorSecondary;
 }
 .font-size-foot {
   display: flex;
