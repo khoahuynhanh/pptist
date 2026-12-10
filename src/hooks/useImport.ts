@@ -18,7 +18,6 @@ import { collectUsedFonts, estimateTextHeightPt, extractTextParagraphs, mapTable
 import { recoverSvgOnlyImages } from '@/utils/pptxSvg'
 import { normalizePptxNamespaces } from '@/utils/pptxNamespace'
 import { compressImageDataUrl } from '@/utils/imageCompress'
-import { parseMarkdown, buildSlidesFromMarkdown } from '@/utils/markdown'
 import mammoth from 'mammoth'
 import { parseWord, buildSlidesFromWord } from '@/utils/word'
 import type {
@@ -540,34 +539,6 @@ export default () => {
       }
     })
     reader.readAsText(file)
-  }
-
-  // 导入Markdown文本：luôn mở tab mới, không nối vào deck đang mở nữa.
-  // Title tab lấy từ tiêu đề đầu tiên trong Markdown.
-  const importMarkdown = (text: string) => {
-    const mdSlides = parseMarkdown(text)
-    if (!mdSlides.length) {
-      message.error('Không có nội dung để nhập — dán Markdown có tiêu đề # hoặc gạch đầu dòng -')
-      return 0
-    }
-
-    const width = viewportSize.value
-    const slides = buildSlidesFromMarkdown(mdSlides, {
-      width,
-      height: Math.round(width * viewportRatio.value),
-      fontName: theme.value.fontName,
-      fontColor: theme.value.fontColor,
-      backgroundColor: theme.value.backgroundColor,
-    })
-
-    decksStore.createDeck({
-      title: mdSlides[0]?.title?.trim() || 'Markdown đã nhập',
-      slides,
-    })
-    slidesStore.updateSlideIndex(0)
-    addHistorySnapshot()
-    message.success(`Đã nhập ${slides.length} slide từ Markdown (tab mới)`)
-    return slides.length
   }
 
   // 导入Word文件 (.docx)：按一级标题分页面，luôn mở tab mới.
@@ -1757,7 +1728,6 @@ export default () => {
     importSpecificFile,
     importJSON,
     importPPTXFile,
-    importMarkdown,
     importWord,
     exporting,
   }

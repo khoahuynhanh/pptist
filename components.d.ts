@@ -12,7 +12,6 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     'ICustom:fileJpg': typeof import('~icons/custom/file-jpg')['default']
-    'ICustom:fileMd': typeof import('~icons/custom/file-md')['default']
     'ICustom:filePpt': typeof import('~icons/custom/file-ppt')['default']
     'ICustom:filePptist': typeof import('~icons/custom/file-pptist')['default']
     'ICustom:fileWord': typeof import('~icons/custom/file-word')['default']

@@ -2,7 +2,7 @@ import { nanoid } from 'nanoid'
 import type { PPTElement, Slide, SlideBackground } from '@/types/slides'
 
 /**
- * Nhập Word (.docx) → slide, theo cùng pattern với src/utils/markdown.ts.
+ * Nhập Word (.docx) → slide.
  * Luồng: mammoth.convertToHtml({ arrayBuffer }) → parseWord(html) → buildSlidesFromWord(...)
  * - <h1> bắt đầu slide mới (làm tiêu đề)
  * - <h2> thành dòng phụ đề đậm trong slide

@@ -23,11 +23,6 @@
                 <span class="label">PPTIST</span>
                 <span class="sub-label">(Định dạng riêng)</span>
               </div>
-              <div class="import-block" @click="mainMenuVisible = false; markdownImportDialogVisible = true">
-                <span class="icon"><i-custom:file-md /></span>
-                <span class="label">Markdown</span>
-                <span class="sub-label">(Dán văn bản)</span>
-              </div>
               <div class="import-block import-block--disabled" aria-disabled="true" title="Tạm vô hiệu hóa">
                 <span class="icon"><i-custom:file-word /></span>
                 <span class="label">Word</span>
@@ -60,15 +55,6 @@
       <!-- Hộp chọn file ẩn của "Ảnh → Layout": chỉ mở khi bấm menu mà
       không có ảnh nào đang được chọn trên slide (xem onImageToLayoutClick). -->
       <FileInput ref="imageFileInputRef" class="hidden-file-input" accept="image/*" :multiple="true" @change="files => imageToLayoutFiles(files)" />
-
-      <Modal
-        :visible="markdownImportDialogVisible"
-        :width="640"
-        closeButton
-        @update:visible="(visible) => markdownImportDialogVisible = visible"
-      >
-        <MarkdownImportDialog @close="markdownImportDialogVisible = false" />
-      </Modal>
 
       <Modal
         :visible="designQADialogVisible"
@@ -215,7 +201,6 @@ import type { DialogForExportTypes } from '@/types/export'
 
 import HotkeyDoc from './HotkeyDoc.vue'
 import SettingsPanel from '../SettingsPanel.vue'
-import MarkdownImportDialog from '../MarkdownImportDialog.vue'
 import CloudDecksDialog from '../CloudDecksDialog.vue'
 import VersionHistoryDialog from '../VersionHistoryDialog.vue'
 import TranslateDialog from '../TranslateDialog.vue'
@@ -280,7 +265,6 @@ const imageToLayoutFiles = (files: FileList) => {
 const mainMenuVisible = ref(false)
 const hotkeyDrawerVisible = ref(false)
 const settingsDrawerVisible = ref(false)
-const markdownImportDialogVisible = ref(false)
 const designQADialogVisible = ref(false)
 const cloudDecksDialogVisible = ref(false)
 const versionHistoryVisible = ref(false)
