@@ -247,6 +247,66 @@ export const fragmentShapes = async (shapes: PPTShapeElement[]): Promise<Boolean
   return pieces
 }
 
+/** Dựng operand paper.js cho 1 path: path nhiều subpath (hình có lỗ) phải
+ *  dùng CompoundPath — paper.js boolean trên Path nhiều subpath cho kết
+ *  quả sai (probe donut: intersect lệch 417, subtract vỡ thành 2 mảnh
+ *  nhỏ thay vì 1 hình chữ C). Path 1 subpath thì dùng Path thường. */
+const toPaperPath = (scope: any, d: string): any => {
+  let commands: EditCommand[]
+  try {
+    commands = normalizePathToEditCommands(d)
+  }
+  catch {
+    return new scope.Path(d)
+  }
+  const groups: EditCommand[][] = []
+  for (const cmd of commands) {
+    if (cmd.type === 'M' || groups.length === 0) groups.push([])
+    groups[groups.length - 1].push(cmd)
+  }
+  if (groups.length <= 1) return new scope.Path(d)
+  return new scope.CompoundPath({
+    children: groups.map(g => new scope.Path(encodeEditCommands(g))),
+  })
+}
+
+/**
+ * Tách 1 shape theo vùng lasso (đa giác kín, tọa độ slide): trả về các
+ * mảnh nằm trong vùng và các mảnh nằm ngoài vùng. Đường cong được giữ
+ * nguyên (boolean trên path thật bằng paper.js, như hợp nhất/chia nhỏ).
+ * Mảnh trả về dạng BooleanPiece, sourceIndex = 0 (chỉ có 1 shape gốc).
+ */
+export const splitShapeByRegion = async (
+  el: PPTShapeElement,
+  region: Array<{ x: number, y: number }>,
+): Promise<{ inside: BooleanPiece[], outside: BooleanPiece[] }> => {
+  if (isStrokeOnlyShape(el)) throw new Error('Chưa tách được hình chỉ có viền (không có màu nền)')
+  if (region.length < 3) throw new Error('Vùng chọn cần ít nhất 3 điểm.')
+  // Diện tích vùng (công thức dây giày) ~0 → lasso quá nhỏ, không cắt được.
+  let area2 = 0
+  for (let i = 0; i < region.length; i++) {
+    const a = region[i]
+    const b = region[(i + 1) % region.length]
+    area2 += a.x * b.y - b.x * a.y
+  }
+  if (Math.abs(area2) / 2 < 0.5) throw new Error('Vùng chọn quá nhỏ, hãy vẽ vùng lớn hơn.')
+
+  const scope = await createScope()
+  const shapePath = toPaperPath(scope, toSlideSpacePath(el))
+  const lassoPath = new scope.Path({
+    segments: region.map(p => [p.x, p.y]),
+    closed: true,
+  })
+  const toPieces = (result: any): BooleanPiece[] =>
+    splitComponents(scope, result)
+      .map(piece => resultToPiece(piece, 0))
+      .filter((piece): piece is BooleanPiece => piece !== null)
+  return {
+    inside: toPieces(shapePath.intersect(lassoPath)),
+    outside: toPieces(shapePath.subtract(lassoPath)),
+  }
+}
+
 /** Kết quả làm mượt: ok + path mới, hoặc không ok + lý do để báo rõ. */
 export type SmoothResult =
   | { ok: true, path: string }

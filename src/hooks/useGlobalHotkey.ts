@@ -15,6 +15,7 @@ import useOrderElement from './useOrderElement'
 import useHistorySnapshot from './useHistorySnapshot'
 import useScreening from './useScreening'
 import useScaleCanvas from './useScaleCanvas'
+import useSplitShape from './useSplitShape'
 import { deleteSelectedEditPoint } from '@/views/Editor/Canvas/hooks/useEditShapePoints'
 
 export default () => {
@@ -28,6 +29,7 @@ export default () => {
     editorAreaFocus,
     thumbnailsFocus,
     showSearchPanel,
+    splitRegion,
     isEditingMaster,
   } = storeToRefs(mainStore)
   const { currentSlide, masterElements } = storeToRefs(useSlidesStore())
@@ -53,6 +55,7 @@ export default () => {
   const { redo, undo } = useHistorySnapshot()
   const { enterScreening, enterScreeningFromStart } = useScreening()
   const { scaleCanvas, resetCanvas } = useScaleCanvas()
+  const { splitCopy, splitCut } = useSplitShape()
 
   const copy = () => {
     if (activeElementIdList.value.length) copyElement()
@@ -177,6 +180,14 @@ export default () => {
       return
     }
     
+    // Esc hủy vùng chọn để tách shape (nếu có); chạy cả khi focus đang ở
+    // panel phải, chỉ bị chặn khi đang gõ chữ (disableHotkeys=true).
+    if (key === KEYS.ESC && !disableHotkeys.value && splitRegion.value) {
+      e.preventDefault()
+      mainStore.setSplitRegion(null)
+      return
+    }
+
     // Hoàn tác/làm lại chạy được cả khi focus đang ở panel phải (vừa bấm
     // nút/slider xong) — chỉ bị chặn khi đang gõ chữ (disableHotkeys=true:
     // hộp chữ ProseMirror, bảng, hộp thoại link, ghi chú...), để Ctrl+Z
@@ -200,11 +211,21 @@ export default () => {
     if (ctrlOrMetaKeyActive && key === KEYS.C) {
       if (disableHotkeys.value) return
       e.preventDefault()
+      // Có vùng chọn tách shape: Ctrl+C chỉ copy phần trong vùng.
+      if (splitRegion.value) {
+        splitCopy()
+        return
+      }
       copy()
     }
     if (ctrlOrMetaKeyActive && key === KEYS.X) {
       if (disableHotkeys.value) return
       e.preventDefault()
+      // Có vùng chọn tách shape: Ctrl+X cắt phần trong vùng ra khỏi shape.
+      if (splitRegion.value) {
+        splitCut()
+        return
+      }
       cut()
     }
     if (ctrlOrMetaKeyActive && key === KEYS.D) {

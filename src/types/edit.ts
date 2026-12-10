@@ -126,3 +126,9 @@ export interface ShapeFormatPainter {
   opacity?: number
   shadow?: PPTElementShadow
 }
+
+/** Vùng chọn để tách shape: đa giác kín (tọa độ slide) vẽ đè lên 1 shape. */
+export interface SplitRegion {
+  elementId: string
+  points: [number, number][]
+}
