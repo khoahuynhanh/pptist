@@ -30,7 +30,7 @@
   <NotesPanel v-if="showNotesPanel" />
   <MarkupPanel v-if="showMarkupPanel" />
   <SymbolPanel v-if="showSymbolPanel" />
-  <ImageLibPanel v-if="showImageLibPanel" />
+  <ImageLibPanel v-show="showImageLibPanel" />
   <IconLibPanel v-if="showIconLibPanel" />
   <ChartDataEditorDialog />
   <LatexEditorDialog />

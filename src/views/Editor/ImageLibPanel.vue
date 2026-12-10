@@ -43,7 +43,12 @@
         </Input>
       </div>
 
-      <div class="empty-tip" v-if="!loading && imgs.length === 0">
+      <div class="error-tip" v-if="!loading && loadError">
+        {{ loadError }}
+        <Button type="primary" size="small" @click="retrySearch()">Thử lại</Button>
+      </div>
+
+      <div class="empty-tip" v-else-if="!loading && imgs.length === 0">
         Không tìm thấy ảnh nào, thử từ khóa khác
       </div>
 
@@ -57,7 +62,7 @@
       >
         <template v-slot:default="props">
           <div class="img-item">
-            <img :src="props.src">
+            <img :src="props.src" :style="{ aspectRatio: props.width && props.height ? `${props.width} / ${props.height}` : undefined }">
             <div class="mask">
               <Button type="primary" size="small" @click="insertImage(props.src)">Chèn</Button>
             </div>
@@ -147,6 +152,9 @@ const perPage = ref(50)
 const total = ref(0)
 const max = ref(500)
 const orientation = ref<Orientation>('all')
+const loadError = ref('')
+const lastQuery = ref('')
+const searchSeq = ref(0)
 
 // --- Tạo ảnh AI bằng Gemini (Nano Banana) ---
 const activeTab = ref<'search' | 'ai'>(mainStore.imageLibPanelTab)
@@ -228,12 +236,15 @@ onMounted(() => {
   search('phong cảnh')
 })
 
-const search = (q?: string) => {  
-  const query = q || searchWord.value
+const search = (q?: string) => {
+  const query = (q || searchWord.value).trim()
   if (!query) return message.error('Vui lòng nhập từ khóa tìm kiếm')
 
   loading.value = true
+  loadError.value = ''
+  lastQuery.value = query
   page.value = 1
+  const seq = ++searchSeq.value
 
   api.searchImage({
     query,
@@ -241,14 +252,21 @@ const search = (q?: string) => {
     page: page.value,
     orientation: orientation.value,
   }).then(ret => {
+    if (seq !== searchSeq.value) return
     imgs.value = ret.data
     total.value = ret.total
 
     loading.value = false
   }).catch((err) => {
+    if (seq !== searchSeq.value) return
     loading.value = false
+    loadError.value = getErrorMessage(err)
     message.error(getErrorMessage(err))
   })
+}
+
+const retrySearch = () => {
+  if (lastQuery.value) search(lastQuery.value)
 }
 
 const setOrientation = (value: Orientation) => {
@@ -264,16 +282,19 @@ const loadMore = () => {
   
   loading.value = true
   page.value += 1
+  const seq = ++searchSeq.value
 
   api.searchImage({
-    query: searchWord.value || 'phong cảnh',
+    query: lastQuery.value || searchWord.value || 'phong cảnh',
     per_page: perPage.value,
     page: page.value,
     orientation: orientation.value,
   }).then(ret => {
+    if (seq !== searchSeq.value) return
     imgs.value = [...imgs.value, ...ret.data]
     loading.value = false
   }).catch((err) => {
+    if (seq !== searchSeq.value) return
     page.value -= 1
     loading.value = false
     message.error(getErrorMessage(err))
@@ -421,10 +442,23 @@ const loadMore = () => {
   font-size: 13px;
   text-align: center;
 }
+.error-tip {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 20px 40px;
+  color: #999;
+  font-size: 13px;
+  text-align: center;
+}
 .img-item {
   border-radius: $borderRadius;
   overflow: hidden;
   position: relative;
+  background: #f5f5f5;
 
   &:hover .mask {
     display: flex;

@@ -11,7 +11,8 @@
 import { computed, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
 import { debounce } from 'lodash'
 import { storeToRefs } from 'pinia'
-import { useKeyboardStore, useMainStore } from '@/store'
+import { useKeyboardStore, useMainStore, useSlidesStore } from '@/store'
+import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import type { EditorView } from 'prosemirror-view'
 import { TextSelection } from 'prosemirror-state'
 import { toggleMark, wrapIn, lift } from 'prosemirror-commands'
@@ -91,6 +92,25 @@ const handleBlur = () => {
   emit('blur')
 }
 
+const slidesStore = useSlidesStore()
+const { undo: globalHistoryUndo, redo: globalHistoryRedo } = useHistorySnapshot()
+
+// Chọn lại element sau undo/redo toàn cục (chỉ khi element vẫn còn trên slide).
+const reselectAfterGlobalHistory = () => {
+  const exists = slidesStore.slides.some(slide => slide.elements.some(el => el.id === props.elementId))
+  if (exists) mainStore.setHandleElementId(props.elementId)
+}
+
+const globalUndo = async () => {
+  await globalHistoryUndo()
+  reselectAfterGlobalHistory()
+}
+
+const globalRedo = async () => {
+  await globalHistoryRedo()
+  reselectAfterGlobalHistory()
+}
+
 const handleClick = debounce(function() {
   const attrs = getTextAttrs(editorView, {
     color: props.defaultColor,
@@ -130,6 +150,7 @@ watch(textContent, () => {
   // vào doc mới (không dùng tr.mapping vì nó chính là thứ làm collapse).
   const { from: oldFrom, to: oldTo } = selection
   const tr = editorView.state.tr
+  tr.setMeta('addToHistory', false)
   tr.replaceRangeWith(0, doc.content.size, createDocument(textContent.value))
   const newSize = tr.doc.content.size
   const clamp = (pos: number) => Math.max(0, Math.min(pos, newSize))
@@ -432,6 +453,9 @@ onMounted(() => {
       mouseup: handleMouseup,
     },
     editable: () => props.editable,
+  }, {
+    onUndoExhausted: globalUndo,
+    onRedoExhausted: globalRedo,
   })
   if (props.autoFocus) editorView.focus()
 })

@@ -425,6 +425,7 @@ export default {
         action: 'query', format: 'json', list: 'search',
         srsearch: searchText, srnamespace: 6, srlimit: 1, origin: '*',
       },
+      timeout: 15000,
     }).then((res: any) => res?.query?.searchinfo?.totalhits || 0)
 
     // Bước 2: lấy 1 trang ảnh kèm kích thước + ảnh thu nhỏ 800px (thumburl).
@@ -435,6 +436,7 @@ export default {
         gsrlimit: pageSize, gsroffset: offset,
         prop: 'imageinfo', iiprop: 'url|size', iiurlwidth: 800, origin: '*',
       },
+      timeout: 15000,
     }).then((res: any) => {
       if (res?.error) {
         throw new Error('Wikimedia Commons báo lỗi, thử lại sau')

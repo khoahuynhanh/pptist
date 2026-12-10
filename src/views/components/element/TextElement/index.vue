@@ -294,7 +294,7 @@ const checkEmptyText = debounce(function() {
 
 const isHandleElement = computed(() => handleElementId.value === props.elementInfo.id)
 watch(isHandleElement, () => {
-  if (!isHandleElement.value) checkEmptyText()
+  if (!isHandleElement.value && !editing.value) checkEmptyText()
 })
 </script>
 

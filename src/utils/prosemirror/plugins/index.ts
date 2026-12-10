@@ -5,11 +5,11 @@ import { baseKeymap } from 'prosemirror-commands'
 import { dropCursor } from 'prosemirror-dropcursor'
 import { gapCursor } from 'prosemirror-gapcursor'
 
-import { buildKeymap } from './keymap'
+import { buildKeymap, type KeymapOptions } from './keymap'
 import { buildInputRules } from './inputrules'
 import { placeholderPlugin } from './placeholder'
 
-export interface PluginOptions {
+export interface PluginOptions extends KeymapOptions {
   placeholder?: string
 }
 
@@ -18,7 +18,7 @@ export const buildPlugins = (schema: Schema, options?: PluginOptions) => {
 
   const plugins = [
     buildInputRules(schema),
-    keymap(buildKeymap(schema)),
+    keymap(buildKeymap(schema, options)),
     keymap(baseKeymap),
     dropCursor(),
     gapCursor(),

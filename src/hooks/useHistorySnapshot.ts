@@ -53,13 +53,13 @@ export default () => {
   // 重做 — ghi lại snapshot đang chờ trước khi làm lại.
   const redo = throttle(async function() {
     await flushHistorySnapshots()
-    snapshotStore.reDo()
+    await snapshotStore.reDo()
   }, 100, { leading: true, trailing: false })
 
   // 撤销 — ghi lại snapshot đang chờ trước khi hoàn tác.
   const undo = throttle(async function() {
     await flushHistorySnapshots()
-    snapshotStore.unDo()
+    await snapshotStore.unDo()
   }, 100, { leading: true, trailing: false })
 
   return {

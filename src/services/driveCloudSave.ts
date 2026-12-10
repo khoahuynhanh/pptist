@@ -373,6 +373,7 @@ export async function saveDeckToDriveNow(interactive: boolean): Promise<void> {
   try {
     const deckId = getActiveDeckId()
     if (!deckId) throw new DriveError('Chưa có bài nào đang mở.', 'driveapi')
+    await getDriveAccessToken(interactive)
     const plaintext = buildSpecificFileJson(getSlidesStore().slides)
     const hash = hashPlaintext(plaintext)
     const content = encrypt(plaintext)

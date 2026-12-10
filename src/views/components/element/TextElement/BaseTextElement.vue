@@ -130,6 +130,7 @@ watch(() => props.elementInfo.content, (content) => {
 
     &.thumbnail {
       pointer-events: none;
+      font-size: 48px;
     }
   }
 }

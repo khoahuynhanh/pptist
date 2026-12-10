@@ -278,7 +278,7 @@ function settleToken(err: Error | null, token = '') {
 function gisErrorToMessage(err: TokenError): DriveError {
   const type = err?.type || ''
   if (type === 'popup_failed_to_open') {
-    return new DriveError('Trình duyệt đã chặn cửa sổ đăng nhập Google. Hãy cho phép cửa sổ bật lên (popup) cho trang này rồi thử lại.', 'popupblocked')
+    return new DriveError('Không mở được cửa sổ đăng nhập Google. Bấm lại nút vừa rồi để đăng nhập — nếu vẫn không mở được thì trình duyệt đang chặn popup cho trang này, hãy cho phép popup rồi bấm lại.', 'popupblocked')
   }
   if (type === 'popup_closed_by_user') {
     return new DriveError('Bạn đã đóng cửa sổ đăng nhập — bấm Kết nối để thử lại.', 'popupclosed')
@@ -350,25 +350,25 @@ function getAccessToken(interactive: boolean): Promise<string> {
   return promise
 }
 
-// Đảm bảo có token còn hạn: thử xin im lặng trước, thất bại mới mở popup
-// (chỉ khi interactive = true).
+// Đảm bảo có token còn hạn: interactive = true thì mở popup đăng nhập ngay;
+// interactive = false (lưu tự động) thì chỉ thử im lặng, không mở popup.
 export async function ensureDriveAuth(interactive: boolean): Promise<boolean> {
-  if (tokenValid()) return true
-  try {
-    await getAccessToken(false)
-  }
-  catch {
-    // Im lặng không lấy lại được token thì xuống đường tương tác bên dưới.
-  }
   if (tokenValid()) return true
   if (interactive) {
     await getAccessToken(true)
     return tokenValid()
   }
+  try {
+    await getAccessToken(false)
+  }
+  catch {
+    // Im lặng không lấy lại được token thì thôi, không mở popup.
+  }
   return tokenValid()
 }
 
-// Lấy access token còn hạn (xin im lặng trước, mở popup chỉ khi interactive).
+// Lấy access token còn hạn: interactive = true thì mở popup đăng nhập ngay;
+// interactive = false (lưu tự động) thì chỉ thử im lặng, không mở popup.
 // Dùng cho module lưu đám mây.
 export async function getDriveAccessToken(interactive: boolean): Promise<string> {
   const ok = await ensureDriveAuth(interactive)
