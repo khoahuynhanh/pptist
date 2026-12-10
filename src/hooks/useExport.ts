@@ -895,6 +895,10 @@ export default () => {
             if (isBase64Image(el.pattern)) options.data = el.pattern
             else options.path = el.pattern
 
+            // Giữ độ đậm của ảnh pattern lúc xuất (vd ảnh nhập từ PPTX có
+            // alphaModFix amt="0" thì xuất ra cũng trong suốt, khỏi che shape).
+            if (el.patternOpacity !== undefined) options.transparency = (1 - el.patternOpacity) * 100
+
             // Crop vùng ảnh đang hiển thị trên canvas (true-cover): tính luôn
             // cả khi patternScale = 1 / offset = 0 — trước đây trường hợp mặc
             // định không đặt sizing nên ảnh bị kéo dãn đầy khung thay vì crop

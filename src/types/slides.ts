@@ -422,6 +422,9 @@ export interface PPTShapeElement extends PPTBaseElement {
   patternKeepSize?: boolean
   // Tỉ lệ iw/ih của ảnh pattern, chỉ để tính bù khi patternKeepSize bật (không hiện UI)
   patternImageAspect?: number
+  // Độ đậm của ảnh pattern (0–1, từ alphaModFix của <a:blip> lúc nhập PPTX;
+  // thiếu thì coi như 1). 0 = ảnh trong suốt hoàn toàn, shape chỉ còn viền/fill.
+  patternOpacity?: number
   outline?: PPTElementOutline
   opacity?: number
   flipH?: boolean

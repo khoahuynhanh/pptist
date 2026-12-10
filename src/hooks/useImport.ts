@@ -1346,6 +1346,16 @@ export default () => {
 
                 const pattern: string | undefined = el.fill?.type === 'image' ? el.fill.value.base64 : undefined
 
+                // Độ đậm của ảnh fill (alphaModFix trong <a:blip>): pptxtojson
+                // đã trích ra el.fill.value.opacity (0–1). Trước đây bỏ qua
+                // nên ảnh alpha=0 vẫn vẽ đậm 100%, che mất shape bên dưới
+                // (vd shape Freeform 121 trong Group 120 của file Genki:
+                // blipFill image7.jpeg có alphaModFix amt="0"). Dùng cast vì
+                // .d.ts của pptxtojson có thể không khai opacity.
+                const patternOpacity: number | undefined = el.fill?.type === 'image'
+                  ? (el.fill.value as { opacity?: number }).opacity
+                  : undefined
+
                 // Fill pattern (không vẽ được hoa văn): giữ màu nền pattern.
                 const fill = !el.strokeOnly
                   ? el.fill?.type === 'color'
@@ -1375,6 +1385,7 @@ export default () => {
                   fill,
                   gradient,
                   pattern,
+                  patternOpacity,
                   fixedRatio: false,
                   rotate: el.rotate,
                   outline: {

@@ -9,7 +9,7 @@
          vào đó chỉ dịch ~0,2–2px nên hình đứng yên, còn scale() thì phóng
          về góc trên-trái của shape (gốc user). Đây là nguyên nhân gốc khiến
          đổi offset/scale mà hình không theo ở bản ?v=17. -->
-    <image :href="src" :x="imageRect.x" :y="imageRect.y" :width="imageRect.width" :height="imageRect.height" :preserveAspectRatio="hasAspect ? 'none' : 'xMidYMid slice'" />
+    <image :href="src" :opacity="opacity" :x="imageRect.x" :y="imageRect.y" :width="imageRect.width" :height="imageRect.height" :preserveAspectRatio="hasAspect ? 'none' : 'xMidYMid slice'" />
   </pattern>
 </template>
 
@@ -27,10 +27,13 @@ const props = withDefaults(defineProps<{
   shapeHeight?: number
   /** Tỉ lệ iw/ih của ảnh pattern; thiếu/không hợp lệ thì fallback slice cũ. */
   imageAspect?: number
+  /** Độ đậm của ảnh (0–1); mặc định 1. */
+  opacity?: number
 }>(), {
   offsetX: 0,
   offsetY: 0,
   scale: 1,
+  opacity: 1,
 })
 
 // True cover chỉ tính được khi có đủ kích thước shape + tỉ lệ ảnh hợp lệ.

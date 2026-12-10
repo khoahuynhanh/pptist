@@ -43,6 +43,7 @@
               v-if="elementInfo.pattern"
               :id="`editable-pattern-${elementInfo.id}`" 
               :src="elementInfo.pattern"
+              :opacity="elementInfo.patternOpacity ?? 1"
               :offset-x="elementInfo.patternOffsetX ?? 0"
               :offset-y="elementInfo.patternOffsetY ?? 0"
               :scale="elementInfo.patternScale ?? 1"
