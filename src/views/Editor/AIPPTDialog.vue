@@ -6,7 +6,12 @@
     </div>
     
     <template v-if="step === 'setup'">
+      <div class="mode-switch">
+        <Button size="small" :type="inputMode === 'topic' ? 'primary' : 'default'" @click="inputMode = 'topic'">Nhập chủ đề</Button>
+        <Button size="small" :type="inputMode === 'longtext' ? 'primary' : 'default'" @click="inputMode = 'longtext'">Dán văn bản dài</Button>
+      </div>
       <Input class="input" 
+        v-if="inputMode === 'topic'"
         ref="inputRef"
         v-model:value="keyword" 
         :maxlength="50" 
@@ -18,6 +23,17 @@
           <div class="submit" type="primary" @click="createOutline()"><i-icon-park-outline:send class="icon" /> Tạo bằng AI</div>
         </template>
       </Input>
+      <template v-else>
+        <TextArea
+          class="longtext-input"
+          v-model:value="longText"
+          :rows="8"
+          placeholder="Dán văn bản dài vào đây (bài viết, tài liệu, ghi chú...) — AI sẽ rút thành dàn ý rồi tạo slide"
+        />
+        <div class="longtext-btns">
+          <Button type="primary" @click="createOutline()">Tạo dàn ý từ văn bản</Button>
+        </div>
+      </template>
     </template>
     <div class="preview" v-if="step === 'outline'">
       <template v-if="outlineCreating">
@@ -59,6 +75,7 @@ import { translateKeywordViToEn, translateKeywordViToEnStrict } from '@/utils/vi
 import { createDefaultAIPPTTemplate } from '@/utils/defaultAipptTemplate'
 import { useMainStore, useSlidesStore, useAIPPTSettingsStore } from '@/store'
 import Input from '@/components/Input.vue'
+import TextArea from '@/components/TextArea.vue'
 import Button from '@/components/Button.vue'
 import FullscreenSpin from '@/components/FullscreenSpin.vue'
 import OutlineEditor from '@/components/OutlineEditor.vue'
@@ -75,6 +92,10 @@ const { AIPPT, presetImgPool, getMdContent } = useAIPPT()
 const { importPPTXFile } = useImport()
 
 const keyword = ref('')
+const longText = ref('')
+// Chế độ nhập ở bước 1: gõ chủ đề ngắn (như cũ) hoặc dán văn bản dài
+// để AI rút thành dàn ý.
+const inputMode = ref<'topic' | 'longtext'>('topic')
 const outline = ref('')
 const loading = ref(false)
 const outlineCreating = ref(false)
@@ -89,7 +110,10 @@ onMounted(() => {
 })
 
 const createOutline = async () => {
-  if (!keyword.value) return message.error('Vui lòng nhập chủ đề PPT trước')
+  if (inputMode.value === 'longtext') {
+    if (!longText.value.trim()) return message.error('Vui lòng dán văn bản dài vào trước')
+  }
+  else if (!keyword.value) return message.error('Vui lòng nhập chủ đề PPT trước')
   if (!getGeminiApiKey()) return message.error('Chưa nhập key Gemini — bấm nút Cài đặt (bánh răng) trên thanh công cụ để nhập key')
 
   loading.value = true
@@ -97,11 +121,17 @@ const createOutline = async () => {
 
   let stream
   try {
-    stream = await api.AIPPT_Outline({
-      content: keyword.value,
-      language: settings.language,
-      model: settings.model,
-    })
+    stream = inputMode.value === 'longtext'
+      ? await api.AIPPT_OutlineFromText({
+          content: longText.value.trim(),
+          language: settings.language,
+          model: settings.model,
+        })
+      : await api.AIPPT_Outline({
+          content: keyword.value,
+          language: settings.language,
+          model: settings.model,
+        })
   }
   catch (err: any) {
     loading.value = false
@@ -173,9 +203,12 @@ const createPPT = async (template?: { slides: Slide[], theme: SlideTheme }) => {
     // khung hình, không làm hỏng luồng tạo slide.
     try {
       const deadline = Date.now() + 8000
-      const strict = translateKeywordViToEnStrict(keyword.value)
+      // Dán văn bản dài thì không có chủ đề ngắn: lấy tiêu đề bài từ dàn ý
+      // (dòng "# ...") làm từ khóa tìm ảnh minh họa.
+      const imgKeyword = keyword.value || outline.value.match(/^#\s+(.+)$/m)?.[1]?.trim() || ''
+      const strict = translateKeywordViToEnStrict(imgKeyword)
       const candidates = [
-        translateKeywordViToEn(keyword.value),
+        translateKeywordViToEn(imgKeyword),
         strict,
         strict.split(' ').slice(0, 2).join(' ') || 'students',
       ].map(q => q.trim()).filter((q, i, arr) => q && arr.indexOf(q) === i)
@@ -353,6 +386,19 @@ const uploadLocalTemplate = () => {
   font-size: 12px;
   color: #999;
   margin-right: 10px;
+}
+.mode-switch {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.longtext-input {
+  width: 100%;
+}
+.longtext-btns {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
 }
 .submit {
   height: 20px;

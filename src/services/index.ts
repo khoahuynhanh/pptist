@@ -322,6 +322,35 @@ Quy tắc dàn ý:
 - Mỗi ý chính là một câu ngắn (dưới 20 từ), diễn đạt một khẳng định cụ thể, không phải câu đệm.`
 }
 
+// Lập dàn ý từ văn bản dài người dùng dán vào (bài viết, tài liệu, ghi
+// chú): đọc kỹ văn bản, rút ý chính rồi xếp thành dàn ý đúng cấu trúc
+// như lập dàn ý từ chủ đề. Chỉ dùng thông tin có trong văn bản, không
+// bịa thêm số liệu hay chi tiết.
+const buildOutlineFromTextPrompt = (content: string, language: string): string => {
+  const langName = LANGUAGE_NAMES[language] || language
+  return `Đọc kỹ văn bản dưới đây, rút ra ý chính rồi lập dàn ý cho bài thuyết trình.
+Viết TOÀN BỘ nội dung bằng ${langName}.
+Chỉ trả về dàn ý dạng markdown, đúng cấu trúc sau, KHÔNG thêm lời giải thích, KHÔNG bọc trong code block:
+# {Tiêu đề bài thuyết trình}
+## {Tên chương 1}
+### {Tên mục 1.1}
+- {Ý chính ngắn gọn}
+- {Ý chính ngắn gọn}
+### {Tên mục 1.2}
+- {Ý chính ngắn gọn}
+## {Tên chương 2}
+...
+Quy tắc dàn ý:
+- Mạch bài: mở đầu thu hút -> vấn đề/bối cảnh -> nội dung chính -> hành động/kết luận.
+- Gồm 4-5 chương, mỗi chương 2-3 mục, mỗi mục 2-4 ý chính.
+- Tiêu đề bài và tên chương/mục ngắn gọn (dưới 12 từ), cụ thể và có quan điểm — tránh tên chung chung kiểu "Giới thiệu chung", "Tổng quan", "Kết luận".
+- Mỗi ý chính là một câu ngắn (dưới 20 từ), diễn đạt một khẳng định cụ thể, không phải câu đệm.
+- Chỉ dùng thông tin có trong văn bản dưới đây, không bịa thêm số liệu, ngày tháng, tên riêng hay trích dẫn.
+
+VĂN BẢN:
+${content}`
+}
+
 const buildSlidesPrompt = (outline: string, language: string, style: string): string => {
   const langName = LANGUAGE_NAMES[language] || language
   const styleName = STYLE_NAMES[style] || style
@@ -371,6 +400,12 @@ interface ImageSearchPayload {
 }
 
 interface AIPPTOutlinePayload {
+  content: string
+  language: string
+  model: string
+}
+
+interface AIPPTOutlineFromTextPayload {
   content: string
   language: string
   model: string
@@ -498,6 +533,18 @@ export default {
   }: AIPPTOutlinePayload): Promise<any> {
     const apiKey = requireApiKey()
     const prompt = buildOutlinePrompt(content, language)
+    return geminiGenerateText(prompt, apiKey, model, { systemInstruction: AIPPT_SYSTEM_PROMPT, temperature: 0.7 }).then(textToStreamResponse)
+  },
+
+  // Lập dàn ý từ văn bản dài dán vào: cắt tối đa 15000 ký tự để prompt
+  // không quá dài, rồi rút thành dàn ý bằng cùng cấu trúc như từ chủ đề.
+  AIPPT_OutlineFromText({
+    content,
+    language,
+    model,
+  }: AIPPTOutlineFromTextPayload): Promise<any> {
+    const apiKey = requireApiKey()
+    const prompt = buildOutlineFromTextPrompt(content.slice(0, 15000), language)
     return geminiGenerateText(prompt, apiKey, model, { systemInstruction: AIPPT_SYSTEM_PROMPT, temperature: 0.7 }).then(textToStreamResponse)
   },
 
