@@ -103,6 +103,11 @@ onMounted(() => {
 const handleFocus = (id: string) => {
   activeItemId.value = id
 
+  // Xóa vùng chọn văn bản còn sót trên trang (do kéo chuột trước đó):
+  // nếu không, khi bấm vào một dòng để sửa, cả hộp thoại vẫn bị bôi xanh
+  // như bị chọn hết.
+  window.getSelection()?.removeAllRanges()
+
   nextTick(() => {
     const editableRef = editorRef.value?.querySelector('.editable-text input') as HTMLInputElement | null
     editableRef?.focus()
@@ -317,6 +322,9 @@ const contextmenus = (el: HTMLElement): ContextmenuItem[] => {
     border-radius: $borderRadius;
     transition: background-color .2s;
     cursor: pointer;
+    // Dòng dàn ý chỉ để bấm vào sửa, không phải văn bản để kéo chọn:
+    // chặn kéo chuột bôi xanh cả hộp thoại.
+    user-select: none;
     @include ellipsis-oneline();
 
     &:hover {

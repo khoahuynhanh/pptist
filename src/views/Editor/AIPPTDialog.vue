@@ -322,6 +322,8 @@ const uploadLocalTemplate = () => {
 }
 .header {
   margin-bottom: 12px;
+  // Chữ tĩnh ở đầu hộp thoại, không cho kéo chuột bôi xanh.
+  user-select: none;
 
   .title {
     font-weight: 700;
@@ -344,6 +346,7 @@ const uploadLocalTemplate = () => {
     align-items: baseline;
     gap: 8px;
     margin-bottom: 8px;
+    user-select: none;
 
     .outline-title {
       font-weight: 700;
@@ -354,6 +357,7 @@ const uploadLocalTemplate = () => {
     color: #888;
     font-size: 12px;
     margin-bottom: 15px;
+    user-select: none;
   }
   pre {
     max-height: 450px;
