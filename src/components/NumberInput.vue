@@ -66,8 +66,15 @@ const emit = defineEmits<{
 const number = ref(0)
 const focused = ref(false)
 
+// Đồng bộ từ prop (do đổi lựa chọn/đổi cạnh nên giá trị hiển thị thay đổi) thì
+// chỉ hiển thị, KHÔNG phát lại update:value — nếu không, mỗi lần đổi lựa chọn
+// là panel tự áp độ dày đang hiển thị vào các ô đang chọn (viền tự dày lên,
+// ví dụ double-click vào ô bảng rồi viền dày ra mà không ai chỉnh).
+let syncingFromProp = false
+
 watch(() => props.value, () => {
   if (props.value !== number.value) {
+    syncingFromProp = true
     number.value = props.value
   }
 }, {
@@ -75,6 +82,10 @@ watch(() => props.value, () => {
 })
 
 watch(number, () => {
+  if (syncingFromProp) {
+    syncingFromProp = false
+    return
+  }
   const value = +number.value
   if (isNaN(value)) return
   else if (value > props.max) return
