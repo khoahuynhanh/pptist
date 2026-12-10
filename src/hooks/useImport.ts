@@ -23,6 +23,9 @@ import { parseWord, buildSlidesFromWord } from '@/utils/word'
 import type {
   Slide,
   SlideTheme,
+  PPTElement,
+  SlideType,
+  TextType,
   TableCellStyle,
   TableCell,
   ChartType,
@@ -453,6 +456,69 @@ const getParagraphMetrics = (html: string, ratio: number) => {
     lineHeight,
     margin: margin ? +(margin * ratio).toFixed(1) : null,
   }
+}
+
+// Phân loại slide nhập từ PPTX để dùng làm mẫu AIPPT: AIPPT() lọc mẫu
+// theo slide.type (cover/contents/transition/content/end) và chèn nội dung
+// theo textType của ô chữ (title/content/item/itemTitle/itemNumber), mà
+// slide nhập từ PPTX vốn không có 2 thứ này. Gán theo vị trí: slide đầu
+// -> bìa, slide cuối -> kết, slide thứ 2 -> mục lục, 1 slide giữa ->
+// chuyển mục, còn lại -> nội dung; file ít slide thì nhân bản slide để
+// đủ 5 loại. Ô chữ lớn nhất trên slide -> 'title', các ô còn lại ->
+// 'item' (mục lục / nội dung) hoặc 'content' (bìa / chuyển mục).
+const classifyImportedSlidesForAIPPT = (slides: Slide[]): Slide[] => {
+  if (!slides.length) return slides
+
+  const cloneSlide = (src: Slide): Slide => ({
+    ...src,
+    id: nanoid(10),
+    elements: src.elements.map(el => {
+      const copy = { ...el, id: nanoid(10) } as PPTElement
+      if (copy.type === 'shape' && (copy as PPTShapeElement).text) {
+        (copy as PPTShapeElement).text = { ...(copy as PPTShapeElement).text! }
+      }
+      return copy
+    }),
+  })
+
+  const textOf = (el: PPTElement): string => {
+    if (el.type === 'text') return el.content
+    if (el.type === 'shape' && el.text) return el.text.content
+    return ''
+  }
+
+  const typed = (slide: Slide, type: SlideType, kind: 'title-content' | 'title-item' | 'item' | 'none'): Slide => {
+    slide.type = type
+    if (kind === 'none') return slide
+    const textEls = slide.elements.filter(el => (el.type === 'text' || el.type === 'shape') && hasImportedText(textOf(el)))
+    const sorted = textEls
+      .map(el => ({ el, size: getMaxFontSize(textOf(el)) }))
+      .sort((a, b) => b.size - a.size || (a.el.top - b.el.top) || (a.el.left - b.el.left))
+    sorted.forEach(({ el }, index) => {
+      const textType: TextType | undefined = kind === 'item'
+        ? 'item'
+        : index === 0
+          ? 'title'
+          : kind === 'title-item' ? 'item' : 'content'
+      if (!textType) return
+      if (el.type === 'text') el.textType = textType
+      else if (el.type === 'shape' && el.text) el.text.type = textType
+    })
+    return slide
+  }
+
+  const n = slides.length
+  const pick = (i: number) => cloneSlide(slides[Math.max(0, Math.min(n - 1, i))])
+  const result: Slide[] = [
+    typed(pick(0), 'cover', 'title-content'),
+    typed(pick(n >= 3 ? 1 : 0), 'contents', 'item'),
+    typed(pick(n >= 4 ? 2 : n >= 3 ? 1 : 0), 'transition', 'title-content'),
+  ]
+  const middleIdxs = slides.map((_, i) => i).filter(i => i !== 0 && i !== n - 1)
+  if (middleIdxs.length) middleIdxs.forEach(i => result.push(typed(pick(i), 'content', 'title-item')))
+  else result.push(typed(pick(n - 1), 'content', 'title-item'))
+  result.push(typed(pick(n - 1), 'end', 'none'))
+  return result
 }
 
 export default () => {
@@ -886,12 +952,12 @@ export default () => {
   // 导入PPTX文件：luôn mở tab mới, không đè / nối vào deck đang mở nữa.
   // Tham số `cover` giữ lại cho tương thích caller cũ nhưng không còn đè nữa;
   // `fixedViewport` giữ nguyên: co/giãn phần tử nhập theo bề rộng 1000.
-  const importPPTXFile = (files: FileList | File[], options?: { cover?: boolean; fixedViewport?: boolean }) => {
+  const importPPTXFile = (files: FileList | File[], options?: { cover?: boolean; fixedViewport?: boolean; onTemplate?: (template: { slides: Slide[]; theme: SlideTheme }) => void }) => {
     const defaultOptions = {
       cover: false,
-      fixedViewport: false, 
+      fixedViewport: false,
     }
-    const { fixedViewport } = { ...defaultOptions, ...options }
+    const { fixedViewport, onTemplate } = { ...defaultOptions, ...options }
 
     const file = files[0]
     if (!file) return
@@ -1688,6 +1754,19 @@ export default () => {
         parseElements(prunedText.kept)
         if (hasLayoutElements) blankLayoutSlideIds.push(slide.id)
         slides.push(slide)
+      }
+
+      // Dùng làm mẫu AIPPT: trả slide đã phân loại + theme về cho caller,
+      // không mở tab mới, không đụng deck đang mở.
+      if (onTemplate) {
+        if (!slides.length) {
+          exporting.value = false
+          message.error('File PowerPoint không có slide nào để làm mẫu')
+          return
+        }
+        onTemplate({ slides: classifyImportedSlidesForAIPPT(slides), theme: { ...theme.value, themeColors: importedThemeColors } })
+        exporting.value = false
+        return
       }
 
       decksStore.createDeck({

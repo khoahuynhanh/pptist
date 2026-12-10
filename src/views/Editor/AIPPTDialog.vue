@@ -35,7 +35,7 @@
       </div>
       <div class="btns" v-if="!outlineCreating">
         <Button class="btn" type="primary" @click="createPPT()">Tạo PPT từ dàn ý này</Button>
-        <Button class="btn" title="Tải lên tệp mẫu định dạng .pptist" @click="uploadLocalTemplate()">Dùng mẫu trên máy</Button>
+        <Button class="btn" title="Tải lên tệp mẫu định dạng .pptist hoặc .pptx" @click="uploadLocalTemplate()">Dùng mẫu trên máy</Button>
         <Button class="btn" @click="outline = ''; step = 'setup'">Quay lại tạo lại</Button>
       </div>
     </div>
@@ -49,6 +49,7 @@ import { ref, onMounted, useTemplateRef } from 'vue'
 import { jsonrepair } from 'jsonrepair'
 import api, { getGeminiApiKey } from '@/services'
 import useAIPPT from '@/hooks/useAIPPT'
+import useImport from '@/hooks/useImport'
 import useSlideHandler from '@/hooks/useSlideHandler'
 import type { AIPPTSlide } from '@/types/AIPPT'
 import type { Slide, SlideTheme } from '@/types/slides'
@@ -71,6 +72,7 @@ const settings = useAIPPTSettingsStore()
 
 const { resetSlides } = useSlideHandler()
 const { AIPPT, presetImgPool, getMdContent } = useAIPPT()
+const { importPPTXFile } = useImport()
 
 const keyword = ref('')
 const outline = ref('')
@@ -250,23 +252,32 @@ const createPPT = async (template?: { slides: Slide[], theme: SlideTheme }) => {
 const uploadLocalTemplate = () => {
   const input = document.createElement('input')
   input.type = 'file'
-  input.accept = '.pptist'
+  input.accept = '.pptist,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation'
   input.click()
   input.addEventListener('change', e => {
     const file = (e.target as HTMLInputElement).files?.[0]
-    if (file) {
-      const reader = new FileReader()
-      reader.addEventListener('load', () => {
-        try {
-          const { slides, theme } = JSON.parse(decrypt(reader.result as string))
-          createPPT({ slides, theme })
-        }
-        catch {
-          message.error('Dữ liệu tệp mẫu tải lên không hợp lệ, vui lòng tải lại tệp khác')
-        }
+    if (!file) return
+    // File PowerPoint của Office: đọc bằng đường nhập PPTX có sẵn
+    // (pptxtojson), phân loại slide làm mẫu rồi mới tạo PPT — co/giãn
+    // về bề rộng chuẩn 1000px để khớp khung slide; không mở tab mới.
+    if (/\.pptx$/i.test(file.name) || file.type === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') {
+      importPPTXFile([file], {
+        fixedViewport: true,
+        onTemplate: template => createPPT(template),
       })
-      reader.readAsText(file)
+      return
     }
+    const reader = new FileReader()
+    reader.addEventListener('load', () => {
+      try {
+        const { slides, theme } = JSON.parse(decrypt(reader.result as string))
+        createPPT({ slides, theme })
+      }
+      catch {
+        message.error('Dữ liệu tệp mẫu tải lên không hợp lệ, vui lòng tải lại tệp .pptist hoặc .pptx khác')
+      }
+    })
+    reader.readAsText(file)
   })
 }
 </script>
