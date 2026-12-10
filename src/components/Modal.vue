@@ -42,7 +42,7 @@ const emit = defineEmits<{
   (event: 'closed'): void
 }>()
 
-const contentVisible = ref(false)
+const contentVisible = ref(props.visible)
 
 const contentStyle = computed(() => {
   return {
