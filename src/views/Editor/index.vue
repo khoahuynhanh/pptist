@@ -165,7 +165,7 @@ const insertMasterField = (kind: 'page' | 'date') => {
   addHistorySnapshot()
 }
 
-const remarkHeight = ref(40)
+const remarkHeight = ref(120)
 
 useGlobalHotkey()
 usePasteEvent()

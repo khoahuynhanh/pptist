@@ -388,6 +388,10 @@ interface AIWritingPayload {
   command: string
 }
 
+interface AIRemarkPayload {
+  content: string
+}
+
 interface GenerateImagePayload {
   prompt: string
   model: string
@@ -516,6 +520,17 @@ export default {
     const instruction = AI_WRITING_COMMANDS[command] || 'Viết lại đoạn văn sau cho hay hơn, giữ nguyên ý chính.'
     const prompt = `${instruction}\n\nĐoạn văn:\n${content}\n\nChỉ trả về đoạn văn đã viết lại, không thêm lời giải thích, tiêu đề hay dấu ngoặc. Viết bằng cùng ngôn ngữ với đoạn gốc.`
     return geminiGenerateText(prompt, apiKey, GEMINI_DEFAULT_MODEL).then(textToStreamResponse)
+  },
+
+  // Viết ghi chú thuyết trình bằng AI: từ nội dung chữ trên slide, sinh
+  // 3-5 ý ngắn để người thuyết trình nói, mỗi ý một dòng. Chỉ dùng thông
+  // tin có trong nội dung slide, không bịa thêm.
+  AI_Remark({
+    content,
+  }: AIRemarkPayload): Promise<any> {
+    const apiKey = requireApiKey()
+    const prompt = `Bạn là người viết ghi chú thuyết trình. Dựa vào nội dung slide dưới đây, viết ghi chú cho người thuyết trình: 3-5 ý ngắn, mỗi ý một dòng, diễn đạt bằng lời tự nhiên như đang nói trước khán giả, chỉ dùng thông tin có trong nội dung slide, không bịa thêm số liệu hay chi tiết.\n\nNội dung slide:\n${content}\n\nChỉ trả về các ý ghi chú, mỗi ý một dòng, không thêm tiêu đề, lời giải thích hay dấu ngoặc. Viết bằng cùng ngôn ngữ với nội dung slide.`
+    return geminiGenerateText(prompt, apiKey, GEMINI_DEFAULT_MODEL, { temperature: 0.5 }).then(textToStreamResponse)
   },
 
   // Tạo ảnh AI bằng Gemini (Nano Banana): trả về data URL để chèn vào slide.
