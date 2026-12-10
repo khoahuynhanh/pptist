@@ -115,9 +115,54 @@
     <Divider />
 
     <div class="row">
+      <div style="width: 40%;">Viền ô:</div>
+      <Select
+        style="width: 60%;"
+        :value="borderSide"
+        :options="borderSideOptions"
+        @update:value="value => borderSide = value as BorderSideOption"
+      />
+    </div>
+    <div class="row">
+      <div style="width: 40%;">Kiểu viền ô:</div>
+      <SelectCustom style="width: 60%;">
+        <template #options>
+          <div class="option" v-for="item in lineStyleOptions" :key="item" @click="updateCellBorder({ style: item })">
+            <SVGLine :type="item" />
+          </div>
+        </template>
+        <template #label>
+          <SVGLine :type="cellBorderAttrs.style" />
+        </template>
+      </SelectCustom>
+    </div>
+    <div class="row">
+      <div style="width: 40%;">Màu viền ô:</div>
+      <Popover trigger="click" style="width: 60%;">
+        <template #content>
+          <ColorPicker
+            :modelValue="cellBorderAttrs.color"
+            @update:modelValue="value => updateCellBorder({ color: value })"
+          />
+        </template>
+        <ColorButton :color="cellBorderAttrs.color || '#000'" />
+      </Popover>
+    </div>
+    <div class="row">
+      <div style="width: 40%;">Độ dày viền ô:</div>
+      <NumberInput
+        :value="cellBorderAttrs.width"
+        @update:value="value => updateCellBorder({ width: value })"
+        style="width: 60%;"
+      />
+    </div>
+
+    <Divider />
+
+    <div class="row">
       <div style="width: 40%;">Hàng:</div>
       <ButtonGroup style="width: 60%;" passive>
-        <Button first style="flex: 1;" @click="emitTableCommand('insert-row', 'after')">Thêm hàng</Button>
+        <Button first class="row-col-btn" style="flex: 1;" @click="emitTableCommand('insert-row', 'after')">Thêm hàng</Button>
         <Popover trigger="click">
           <template #content>
             <PopoverMenuItem center @click="emitTableCommand('insert-row', 'before')">Thêm phía trên</PopoverMenuItem>
@@ -131,7 +176,7 @@
     <div class="row">
       <div style="width: 40%;">Cột:</div>
       <ButtonGroup style="width: 60%;" passive>
-        <Button first style="flex: 1;" @click="emitTableCommand('insert-col', 'after')">Thêm cột</Button>
+        <Button first class="row-col-btn" style="flex: 1;" @click="emitTableCommand('insert-col', 'after')">Thêm cột</Button>
         <Popover trigger="click">
           <template #content>
             <PopoverMenuItem center @click="emitTableCommand('insert-col', 'before')">Thêm bên trái</PopoverMenuItem>
@@ -200,7 +245,7 @@
 import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
-import type { PPTTableElement, TableCell, TableCellStyle, TableTheme, TextAlign, TextAlignVertical } from '@/types/slides'
+import type { PPTTableElement, TableCell, TableCellStyle, TableTheme, TextAlign, TextAlignVertical, PPTElementOutline, TableCellBorders, LineStyleType } from '@/types/slides'
 import { FONTS } from '@/configs/font'
 import emitter, { EmitterEvents, type TableCommand } from '@/utils/emitter'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
@@ -221,6 +266,9 @@ import Select from '@/components/Select.vue'
 import SelectGroup from '@/components/SelectGroup.vue'
 import Popover from '@/components/Popover.vue'
 import PopoverMenuItem from '@/components/PopoverMenuItem.vue'
+import SVGLine from '../common/SVGLine.vue'
+import NumberInput from '@/components/NumberInput.vue'
+import SelectCustom from '@/components/SelectCustom.vue'
 
 const slidesStore = useSlidesStore()
 const { handleElement, handleElementId, tableTextAttrs, selectedTableCells: selectedCells } = storeToRefs(useMainStore())
@@ -240,6 +288,57 @@ const cellAttrs = computed(() => {
     vAlign: style?.vAlign || 'top',
   }
 })
+
+// Viền từng ô: chọn cạnh rồi đổi kiểu/màu/độ dày, chỉ áp cho các ô đang chọn
+// (không chọn ô nào thì áp cho cả bảng, giống nút "Tô ô").
+type BorderSideOption = 'all' | 'top' | 'bottom' | 'left' | 'right'
+const borderSide = ref<BorderSideOption>('all')
+const borderSideOptions = [
+  { label: 'Tất cả các cạnh', value: 'all' },
+  { label: 'Cạnh trên', value: 'top' },
+  { label: 'Cạnh dưới', value: 'bottom' },
+  { label: 'Cạnh trái', value: 'left' },
+  { label: 'Cạnh phải', value: 'right' },
+]
+const lineStyleOptions: LineStyleType[] = ['solid', 'dashed', 'dotted']
+
+const cellBorderAttrs = computed(() => {
+  const [row, col] = (selectedCells.value[0] || '0_0').split('_').map(Number)
+  const cell = handleElement.value?.type === 'table' ? handleElement.value.data[row]?.[col] : undefined
+  const border = cell?.style?.border
+  const target = borderSide.value
+  const side = target === 'all'
+    ? (border?.top || border?.bottom || border?.left || border?.right)
+    : border?.[target]
+  return {
+    style: side?.style || 'solid',
+    color: side?.color || '#000000',
+    width: side?.width ?? 1,
+  }
+})
+
+const updateCellBorder = (borderProp: Partial<PPTElementOutline>) => {
+  const _handleElement = handleElement.value as PPTTableElement
+  const sides: ('top' | 'bottom' | 'left' | 'right')[] = borderSide.value === 'all'
+    ? ['top', 'bottom', 'left', 'right']
+    : [borderSide.value]
+
+  const data: TableCell[][] = JSON.parse(JSON.stringify(_handleElement.data))
+
+  for (let i = 0; i < data.length; i++) {
+    for (let j = 0; j < data[i].length; j++) {
+      if (!selectedCells.value.length || selectedCells.value.includes(`${i}_${j}`)) {
+        const style = data[i][j].style || {}
+        const border: TableCellBorders = { ...(style.border || {}) }
+        for (const side of sides) {
+          border[side] = { ...(border[side] || {}), ...borderProp }
+        }
+        data[i][j].style = { ...style, border }
+      }
+    }
+  }
+  updateElement({ data })
+}
 
 const theme = ref<TableTheme>()
 const hasTheme = ref(false)
@@ -331,5 +430,24 @@ const emitTableCommand = (command: TableCommand['command'], position?: TableComm
 .popover-btn {
   width: 32px;
   padding: 0 3px;
+}
+// Nút "Thêm hàng"/"Thêm cột" hẹp: không cho chữ xuống dòng (rớt chữ khỏi nút
+// khi rê vào) — theo cách đã sửa cho 3 nút Vị trí viền trong ElementOutline.
+.row-col-btn {
+  min-width: 0;
+  padding: 0 6px;
+  letter-spacing: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.option {
+  height: 32px;
+  padding: 0 5px;
+  border-radius: $borderRadius;
+
+  &:hover {
+    background-color: rgba($color: $themeColor, $alpha: .05);
+    cursor: pointer;
+  }
 }
 </style>

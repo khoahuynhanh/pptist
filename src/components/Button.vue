@@ -49,6 +49,7 @@ const handleClick = () => {
 .button {
   height: 32px;
   line-height: 32px;
+  white-space: nowrap;
   outline: 0;
   font-size: 13px;
   padding: 0 15px;

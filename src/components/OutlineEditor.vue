@@ -20,9 +20,6 @@
 
       <div class="flag"></div>
     </div>
-    <div class="add-item">
-      <Button @click="handleAddItem">+ Thêm mục</Button>
-    </div>
   </div>
 </template>
 
@@ -31,7 +28,6 @@ import { ref, nextTick, onMounted, watch } from 'vue'
 import { nanoid } from 'nanoid'
 import type { ContextmenuItem } from '@/components/Contextmenu/types'
 import Input from './Input.vue'
-import Button from './Button.vue'
 
 interface OutlineItem {
   id: string
@@ -106,8 +102,8 @@ const handleFocus = (id: string) => {
   activeItemId.value = id
 
   nextTick(() => {
-    const editableRef = document.querySelector(`.outline-editor .item[data-id="${id}"] .editable-text input`) as HTMLInputElement | null
-    if (editableRef) editableRef.focus()
+    const editableRef = document.querySelector('.editable-text input') as HTMLInputElement
+    editableRef.focus()
   })
 }
 
@@ -126,16 +122,7 @@ const handleEnter = (e: Event, item: OutlineItem) => {
 
   activeItemId.value = ''
 
-  if (item.title) {
-    // Enter trên tiêu đề: thêm 1 mục con bên dưới nó rồi focus vào ô mới
-    const newItemId = addItem(item.id, 'next', '')
-    if (newItemId) {
-      nextTick(() => {
-        handleFocus(newItemId)
-      })
-    }
-  }
-  else {
+  if (!item.title) {
     const index = data.value.findIndex(_item => _item.id === item.id)
     const newItemId = nanoid()
     data.value.splice(index + 1, 0, { id: newItemId, content: '', lv: 4 })
@@ -153,26 +140,10 @@ const handleBackspace = (e: Event, item: OutlineItem) => {
   }
 }
 
-const handleAddItem = () => {
-  if (!data.value.length) {
-    // Chưa có mục nào: thêm 1 chương mới (tiêu đề lv-2)
-    const id = nanoid()
-    data.value.push({ id, content: '', lv: 2, title: true })
-    nextTick(() => handleFocus(id))
-    return
-  }
-  const last = data.value[data.value.length - 1]
-  if (!last) return
-  const newId = addItem(last.id, 'next', '')
-  if (newId) {
-    nextTick(() => handleFocus(newId))
-  }
-}
-
-const addItem = (itemId: string, pos: 'next' | 'prev', content: string): string => {
+const addItem = (itemId: string, pos: 'next' | 'prev', content: string) => {
   const index = data.value.findIndex(_item => _item.id === itemId)
   const item = data.value[index]
-  if (!item) return ''
+  if (!item) return
 
   const id = nanoid()
   let lv = 4
@@ -196,7 +167,6 @@ const addItem = (itemId: string, pos: 'next' | 'prev', content: string): string 
   if (lv < 4) title = true
 
   data.value.splice(i, 0, { id, content, lv, title })
-  return id
 }
 
 const deleteItem = (itemId: string, isTitle?: boolean) => {
@@ -377,9 +347,6 @@ const contextmenus = (el: HTMLElement): ContextmenuItem[] => {
   }
   .item.lv-4 .flag::after {
     opacity: 0;
-  }
-  .add-item {
-    margin-top: 8px;
   }
 }
 </style>

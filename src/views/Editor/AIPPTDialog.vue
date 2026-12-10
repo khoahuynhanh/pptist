@@ -20,7 +20,6 @@
       </Input>
     </template>
     <div class="preview" v-if="step === 'outline'">
-      <div class="outline-title">Dàn ý</div>
       <pre ref="outlineRef" v-if="outlineCreating">{{ outline }}</pre>
        <div class="outline-view" v-else>
          <OutlineEditor v-model:value="outline" />
@@ -287,11 +286,6 @@ const uploadLocalTemplate = () => {
   }
 }
 .preview {
-  .outline-title {
-    font-size: 16px;
-    font-weight: 700;
-    margin-bottom: 10px;
-  }
   pre {
     max-height: 450px;
     padding: 10px;
