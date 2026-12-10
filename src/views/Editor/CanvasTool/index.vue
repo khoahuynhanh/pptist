@@ -15,7 +15,7 @@
             <PopoverMenuItem class="popover-menu-item" @click="toggleSelectPanel(); moreVisible = false"><i-icon-park-outline:move-one class="icon" />Ngăn chọn</PopoverMenuItem>
             <PopoverMenuItem class="popover-menu-item" @click="toggleSraechPanel(); moreVisible = false"><i-icon-park-outline:search class="icon" />Tìm và thay thế</PopoverMenuItem>
           </template>
-          <span class="handler-item">
+          <span class="handler-item" v-tooltip="'Thêm công cụ'">
             <i-icon-park-outline:more />
           </span>
         </Popover>
@@ -33,7 +33,7 @@
 
     <div class="add-element-handler">
       <div class="insert-handler-item group-btn" :class="{ 'active': creatingElement?.type === 'text' }" v-tooltip="'Chèn chữ'">
-        <div class="group-btn-main" @click="drawText()"><i-icon-park-outline:font-size class="icon" /></div>
+        <div class="group-btn-main" @click="drawText()"><i-icon-park-outline:font-size class="icon" /><span class="tool-label">Hộp chữ</span></div>
         
         <Popover trigger="click" v-model:value="textTypeSelectVisible" style="height: 100%;" :offset="10">
           <template #content>
@@ -49,7 +49,7 @@
           <template #content>
             <ShapePool @select="shape => drawShape(shape)" />
           </template>
-          <div class="group-btn-main"><i-icon-park-outline:graphic-design class="icon" /></div>
+          <div class="group-btn-main"><i-icon-park-outline:graphic-design class="icon" /><span class="tool-label">Hình</span></div>
         </Popover>
         
         <Popover trigger="click" v-model:value="shapeMenuVisible" style="height: 100%;" :offset="10">
@@ -64,10 +64,12 @@
       <div class="insert-handler-item" :class="{ 'active': splittingShape }" v-tooltip="'Vẽ vùng chọn (tách hình)'" @click="startSplitShape()">
         <i-icon-park-outline:tailoring class="icon" />
       </div>
+      <!-- Bấm thẳng icon Ảnh thì mở menu lựa chọn chèn (Tải ảnh lên / Thư viện
+           / Tạo ảnh AI) thay vì mở ngay hộp chọn file — trước đây bấm icon là
+           mở thẳng hộp chọn file, còn các lựa chọn khác giấu sau mũi tên nhỏ
+           nên người mới không tìm thấy. -->
       <div class="insert-handler-item group-btn" v-tooltip="'Chèn ảnh'">
-        <FileInput style="height: 100%;" @change="files => insertImageElement(files)">
-          <div class="group-btn-main"><i-icon-park-outline:picture class="icon" /></div>
-        </FileInput>
+        <div class="group-btn-main" @click="imageMenuVisible = true"><i-icon-park-outline:picture class="icon" /><span class="tool-label">Ảnh</span></div>
         
         <Popover trigger="click" v-model:value="imageMenuVisible" style="height: 100%;" :offset="10">
           <template #content>
@@ -81,6 +83,7 @@
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
       </div>
+      <Divider type="vertical" class="group-divider" />
       <Popover trigger="click" v-model:value="linePoolVisible" :offset="10">
         <template #content>
           <LinePool @select="line => drawLine(line)" />
@@ -126,6 +129,7 @@
       <div class="insert-handler-item" :class="{ 'active': showSymbolPanel }" v-tooltip="'Chèn ký tự'" @click="toggleSymbolPanel()">
         <i-icon-park-outline:symbol class="icon" />
       </div>
+      <Divider type="vertical" class="group-divider" />
       <div class="insert-handler-item group-btn" v-tooltip="'Hợp nhất hình dạng'">
         <div class="group-btn-main" @click="canMergeShapes && mergeShapes()"><i-icon-park-outline:union-selection class="icon" /></div>
         <Popover trigger="click" v-model:value="mergeMenuVisible" style="height: 100%;" :offset="10">
@@ -150,8 +154,9 @@
             <SlideAnimationPanel />
           </div>
         </template>
-        <span class="handler-item viewport-size" :class="{ 'active': slideAnimationVisible }" v-tooltip="'Chuyển slide'">
+        <span class="handler-item viewport-size anim-btn" :class="{ 'active': slideAnimationVisible }" v-tooltip="'Chuyển slide — hiệu ứng chuyển cảnh giữa các slide'">
           <i-icon-park-outline:slide-two />
+          <span class="anim-label">Chuyển slide</span>
         </span>
       </Popover>
       <Popover trigger="click" v-model:value="elementAnimationVisible" :offset="10">
@@ -161,8 +166,9 @@
             <ElementAnimationPanel compact />
           </div>
         </template>
-        <span class="handler-item viewport-size" :class="{ 'active': elementAnimationVisible }" v-tooltip="'Hiệu ứng'">
+        <span class="handler-item viewport-size anim-btn" :class="{ 'active': elementAnimationVisible }" v-tooltip="'Hiệu ứng — hiệu ứng xuất hiện của phần tử đang chọn'">
           <i-icon-park-outline:effects />
+          <span class="anim-label">Hiệu ứng</span>
         </span>
       </Popover>
       <Divider type="vertical" style="height: 20px; margin: 0 4px;" />
@@ -221,7 +227,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, nextTick } from 'vue'
+import { ref, nextTick, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore, useSnapshotStore } from '@/store'
 import { compressImageFile } from '@/utils/imageCompress'
@@ -253,7 +259,7 @@ import PopoverMenuItem from '@/components/PopoverMenuItem.vue'
 
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
-const { creatingElement, creatingCustomShape, splittingShape, showSelectPanel, showSearchPanel, showNotesPanel, showSymbolPanel, showImageLibPanel } = storeToRefs(mainStore)
+const { creatingElement, creatingCustomShape, splittingShape, showSelectPanel, showSearchPanel, showNotesPanel, showSymbolPanel, showImageLibPanel, animationPanelRequest } = storeToRefs(mainStore)
 const { canUndo, canRedo } = storeToRefs(useSnapshotStore())
 const { theme, viewportRatio, viewportSize } = storeToRefs(slidesStore)
 
@@ -270,6 +276,15 @@ const canvasScalePresetList = [200, 150, 125, 100, 75, 50]
 const canvasScaleVisible = ref(false)
 const slideAnimationVisible = ref(false)
 const elementAnimationVisible = ref(false)
+
+// Menu chuột phải nhờ mở panel Chuyển slide / Hiệu ứng: popover nằm ở
+// đây nên đọc yêu cầu từ store rồi mở, xong xóa yêu cầu.
+watch(animationPanelRequest, kind => {
+  if (!kind) return
+  if (kind === 'slide') slideAnimationVisible.value = true
+  else elementAnimationVisible.value = true
+  mainStore.clearAnimationPanelRequest()
+})
 
 const applyCanvasPresetScale = (value: number) => {
   setCanvasScalePercentage(value)
@@ -493,6 +508,15 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
     overflow: hidden;
     cursor: pointer;
 
+    // Nhãn chữ cho công cụ chính (Hộp chữ / Hình / Ảnh) để người mới
+    // biết icon nào làm gì mà không cần chờ tooltip; màn hẹp thì ẩn
+    // nhãn để khỏi chật thanh công cụ.
+    .tool-label {
+      font-size: 12px;
+      margin-left: 4px;
+      white-space: nowrap;
+    }
+
     &:not(.group-btn):hover {
       background-color: rgba(37, 99, 235, .08);
     }
@@ -540,6 +564,13 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
         }
       }
     }
+  }
+  // Vạch phân nhóm chức năng trong cụm chèn: [Hộp chữ/Hình/Ảnh] |
+  // [Đường/Biểu đồ/Bảng/Công thức/Media/Ký tự] | [Hợp nhất/Làm mượt].
+  .group-divider {
+    align-self: center;
+    height: 20px;
+    margin: 0 4px;
   }
 }
 .handler-item {
@@ -601,6 +632,15 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
   .viewport-size {
     font-size: 13px;
   }
+
+  // Nhãn chữ cạnh 2 icon Chuyển slide / Hiệu ứng để người mới biết đó
+  // là gì (trước đây chỉ có icon không chữ). Màn hẹp thì ẩn nhãn, chỉ
+  // giữ icon + tooltip như cũ để khỏi tràn thanh công cụ.
+  .anim-btn .anim-label {
+    font-size: 12px;
+    margin-left: 5px;
+    white-space: nowrap;
+  }
 }
 
 @media screen and (width <= 1366px) {
@@ -608,10 +648,17 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
     .insert-handler-item {
       padding: 0 6px;
     }
+    // Màn hẹp: ẩn nhãn chữ, chỉ giữ icon + tooltip để khỏi chật.
+    .tool-label {
+      display: none;
+    }
   }
 }
 @media screen and (width <= 1200px) {
   .right-handler .text {
+    display: none;
+  }
+  .right-handler .anim-label {
     display: none;
   }
   .more > .handler-item {

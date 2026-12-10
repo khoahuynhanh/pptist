@@ -46,6 +46,7 @@
       <div class="empty-tip" v-if="!loading && imgs.length === 0">
         Không tìm thấy ảnh nào, thử từ khóa khác
       </div>
+      <div class="lib-hint" v-if="!loading && imgs.length">Bấm vào ảnh để chọn trước, rồi bấm nút Chèn — ảnh sẽ vào slide và thư viện tự đóng.</div>
 
       <ImageWaterfallViewer 
         v-else
@@ -56,10 +57,13 @@
         @scrollToBottom="loadMore()"
       >
         <template v-slot:default="props">
-          <div class="img-item">
+          <!-- Bấm vào ảnh chỉ chọn trước (viền xanh + hiện nút Chèn), bấm Chèn
+               mới chèn vào slide rồi tự đóng thư viện — trước đây bấm 1 lần
+               là chèn ngay mà cửa sổ vẫn mở, dễ bấm thêm gây chèn trùng. -->
+          <div class="img-item" :class="{ 'selected': selectedImg === props.src }" @click="selectedImg = props.src">
             <img :src="props.src">
             <div class="mask">
-              <Button type="primary" size="small" @click="insertImage(props.src)">Chèn</Button>
+              <Button type="primary" size="small" @click.stop="insertImage(props.src)">Chèn</Button>
             </div>
           </div>
         </template>
@@ -133,15 +137,21 @@ const { createImageElement } = useCreateElement()
 
 // Chèn ảnh từ kho Wikimedia: props.src là thumburl 800px (ảnh gốc nhỏ hơn
 // 800px thì là url gốc) — tải về nén rồi chèn; fetch/nén lỗi thì chèn thẳng
-// URL gốc như cũ, không chặn user.
+// URL gốc như cũ, không chặn user. Chèn xong tự đóng thư viện để khỏi bấm
+// thêm gây chèn trùng.
 const insertImage = (src: string) => {
-  compressImageUrl(src).then(({ dataUrl }) => createImageElement(dataUrl))
+  compressImageUrl(src).then(({ dataUrl }) => {
+    createImageElement(dataUrl)
+    close()
+  })
 }
 
 const imgs = ref<ImageItem[]>([])
 const loading = ref(false)
 const orientationVisible = ref(false)
 const searchWord = ref('')
+// Ảnh đang được chọn trước trong thư viện (bấm ảnh chỉ chọn, chưa chèn).
+const selectedImg = ref('')
 const page = ref(1)
 const perPage = ref(50)
 const total = ref(0)
@@ -192,9 +202,11 @@ const generateAiImage = () => {
 
 // Ảnh AI chèn to hơn ảnh tìm được (tối đa 1/2 slide) vì thường là ảnh
 // chính của slide; createImageElement tự căn giữa và giữ tỉ lệ.
+// Chèn xong tự đóng thư viện như ảnh tìm được.
 const insertAiImage = () => {
   if (!aiImage.value) return
   createImageElement(aiImage.value, 1 / 2)
+  close()
 }
 const orientationOptions: {
   key: Orientation
@@ -234,6 +246,7 @@ const search = (q?: string) => {
 
   loading.value = true
   page.value = 1
+  selectedImg.value = ''
 
   api.searchImage({
     query,
@@ -411,6 +424,13 @@ const loadMore = () => {
 .imgs-wrap {
   flex: 1;
 }
+.lib-hint {
+  flex-shrink: 0;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #999;
+  line-height: 1.5;
+}
 .empty-tip {
   flex: 1;
   display: flex;
@@ -425,9 +445,17 @@ const loadMore = () => {
   border-radius: $borderRadius;
   overflow: hidden;
   position: relative;
+  cursor: pointer;
 
-  &:hover .mask {
+  &:hover .mask,
+  &.selected .mask {
     display: flex;
+  }
+
+  // Ảnh đang chọn trước: viền xanh để biết ảnh nào sẽ chèn.
+  &.selected {
+    outline: 2px solid $themeColor;
+    outline-offset: -2px;
   }
 
   .mask {

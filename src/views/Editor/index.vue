@@ -3,8 +3,13 @@
     <EditorHeader class="layout-header" />
     <DeckTabs class="layout-tabs" />
     <div class="layout-content">
-      <Thumbnails class="layout-content-left" />
-      <div class="layout-content-center">
+      <Thumbnails
+        class="layout-content-left"
+        :style="{ width: leftPanelWidth + 'px' }"
+        :panel-width="leftPanelWidth"
+        @update:panel-width="value => leftPanelWidth = value"
+      />
+      <div class="layout-content-center" :style="{ width: `calc(100% - ${leftPanelWidth}px - 260px)` }">
         <CanvasTool class="center-top" />
         <div class="master-banner" v-if="isEditingMaster">
           <span class="master-banner-text">{{ editingTargetText }}</span>
@@ -166,6 +171,9 @@ const insertMasterField = (kind: 'page' | 'date') => {
 }
 
 const remarkHeight = ref(40)
+
+// Rộng panel slide trái (mặc định 160px, kéo mép phải đổi 140–320px).
+const leftPanelWidth = ref(160)
 
 useGlobalHotkey()
 usePasteEvent()
