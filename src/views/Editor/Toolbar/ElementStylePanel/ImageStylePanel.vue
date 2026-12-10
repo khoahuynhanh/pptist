@@ -60,6 +60,9 @@
       />
     </div>
     <div class="alt-hint">Trình đọc màn hình sẽ đọc đoạn này thay cho ảnh. Để trống nếu ảnh chỉ để trang trí.</div>
+    <Button class="full-width-btn" :disabled="isGeneratingAltText" @click="generateAltText()">
+      {{ isGeneratingAltText ? 'Đang tạo alt text…' : 'Tạo alt text bằng AI' }}
+    </Button>
 
     <Divider />
     <ElementColorMask />
@@ -91,6 +94,8 @@ import { CLIPPATHS } from '@/configs/imageClip'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useImageHandler from '@/hooks/useImageHandler'
 import message from '@/utils/message'
+import { geminiAnalyzeImage, getGeminiApiKey, mapGeminiTextError } from '@/services'
+import { prepareImageDataUrl } from '@/utils/imageToLayout'
 
 import ElementOutline from '../common/ElementOutline.vue'
 import ElementShadow from '../common/ElementShadow.vue'
@@ -150,6 +155,71 @@ const clipPanelVisible = ref(false)
 
 const isRemovingBackground = ref(false)
 const removeBgProgress = ref<number | null>(null)
+
+// Tạo alt text bằng AI: Gemini vision đọc ảnh đang chọn rồi mô tả ngắn
+// bằng tiếng Việt, điền vào ô "Văn bản thay thế". Ảnh ngoài (URL) thì tải
+// về trước như luồng Ảnh → Layout; máy chủ chặn CORS thì báo rõ.
+const isGeneratingAltText = ref(false)
+
+const loadImageForAltText = async (src: string) => {
+  if (src.startsWith('data:')) return prepareImageDataUrl(src)
+  try {
+    const res = await fetch(src)
+    if (!res.ok) throw new Error(`Không tải được ảnh từ đường dẫn ngoài (máy chủ trả lỗi ${res.status}). Hãy tải ảnh về máy rồi chèn lại.`)
+    const blob = await res.blob()
+    if (!blob.type.startsWith('image/')) throw new Error('Đường dẫn đang chọn không phải file ảnh. Hãy chọn lại ảnh khác.')
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = () => reject(new Error('Không đọc được ảnh đã tải về. Hãy tải ảnh về máy rồi chèn lại.'))
+      reader.readAsDataURL(blob)
+    })
+    return prepareImageDataUrl(dataUrl)
+  }
+  catch (err: any) {
+    const msg = err instanceof Error ? err.message : ''
+    if (msg.startsWith('Không tải được ảnh') || msg.startsWith('Đường dẫn') || msg.startsWith('Không đọc được ảnh')) throw err
+    throw new Error('Không tải được ảnh từ đường dẫn ngoài — máy chủ ảnh có thể chặn truy cập (CORS). Hãy tải ảnh về máy rồi chèn lại.')
+  }
+}
+
+const generateAltText = async () => {
+  if (isGeneratingAltText.value) return
+  const elementId = handleElementId.value
+  const src = handleElement.value ? (handleElement.value as PPTImageElement).src : ''
+  if (!src) return message.error('Không tìm thấy ảnh để tạo alt text')
+  const apiKey = getGeminiApiKey()
+  if (!apiKey) return message.error('Chưa nhập key Gemini. Mở menu ☰ → AIPPT để nhập key.')
+
+  isGeneratingAltText.value = true
+  try {
+    const loaded = await loadImageForAltText(src)
+    const altText = (await geminiAnalyzeImage(
+      loaded.smallBase64,
+      loaded.smallMimeType,
+      'Mô tả ngắn gọn ảnh này trong MỘT câu tiếng Việt (dưới 25 từ) để dùng làm văn bản thay thế (alt text) cho trình đọc màn hình. Chỉ trả về câu mô tả, không thêm lời giải thích, tiêu đề hay dấu ngoặc.',
+      apiKey,
+      { temperature: 0.2 },
+    )).replace(/^["“]|["”]$/g, '').trim()
+    if (!altText) throw new Error('Gemini không trả về mô tả, vui lòng thử lại')
+    if (handleElementId.value !== elementId) {
+      message.error('Bạn đã đổi sang phần tử khác, alt text giữ nguyên')
+      return
+    }
+    updateImage({ altText })
+    message.success('Đã tạo alt text bằng AI')
+  }
+  catch (err: any) {
+    message.error(mapGeminiTextError(err))
+  }
+  finally {
+    isGeneratingAltText.value = false
+    // Như nút "Xóa nền": nhả focus khỏi nút và trả focus về vùng soạn
+    // thảo để Ctrl+Z chạy ngay sau khi tạo alt text xong.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    mainStore.setEditorareaFocus(true)
+  }
+}
 
 const { addHistorySnapshot } = useHistorySnapshot()
 const { replaceImage } = useImageHandler()
