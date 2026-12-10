@@ -190,13 +190,12 @@
             <path d="M4 19.5 H16" />
           </svg>
         </span>
-        <!-- Đang chọn hộp chữ thì hiện luôn thông tin Text (font, cỡ, đậm/
-        nghiêng, hoa/thường, màu, căn lề) ngay tại chỗ để chỉnh trực quan,
-        khỏi phải sang panel phải. -->
-        <template v-if="handleElement?.type === 'text'">
-          <Divider type="vertical" style="height: 20px;" />
-          <TextQuickBar />
-        </template>
+        <!-- Thông tin Text (font, cỡ, đậm/nghiêng, hoa/thường, màu, căn lề)
+        luôn hiện ở đây khi mở hàng Chèn chữ — kể cả khi chưa chọn hộp chữ
+        nào (lúc đó hiện kiểu mặc định; chọn hộp chữ xong là chỉnh được
+        ngay tại chỗ, khỏi sang panel phải). -->
+        <Divider type="vertical" style="height: 20px;" />
+        <TextQuickBar />
       </template>
       <template v-if="activeSubTool === 'shape'">
         <span class="sub-tool-item" @click="shapePoolVisible = true; closeSubTool()"><i-icon-park-outline:graphic-design class="icon" />Hình có sẵn</span>
