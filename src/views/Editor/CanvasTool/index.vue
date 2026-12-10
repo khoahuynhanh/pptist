@@ -160,6 +160,13 @@
         <span class="sub-tool-item" @click="drawText(); closeSubTool()"><i-icon-park-outline:text-rotation-none class="icon" />Hộp văn bản ngang</span>
         <span class="sub-tool-item" @click="drawText(true); closeSubTool()"><i-icon-park-outline:text-rotation-down class="icon" />Hộp văn bản dọc</span>
         <span class="sub-tool-item" @click="textDummyVisible = true; closeSubTool()"><i-icon-park-outline:align-text-left class="icon" />Text dummy</span>
+        <!-- Đang chọn hộp chữ thì hiện luôn thông tin Text (font, cỡ, đậm/
+        nghiêng, hoa/thường, màu, căn lề) ngay tại chỗ để chỉnh trực quan,
+        khỏi phải sang panel phải. -->
+        <template v-if="handleElement?.type === 'text'">
+          <Divider type="vertical" style="height: 20px;" />
+          <TextQuickBar />
+        </template>
       </template>
       <template v-if="activeSubTool === 'shape'">
         <span class="sub-tool-item" @click="shapePoolVisible = true; closeSubTool()"><i-icon-park-outline:graphic-design class="icon" />Hình có sẵn</span>
@@ -237,6 +244,7 @@ import LinePool from './LinePool.vue'
 import ChartPool from './ChartPool.vue'
 import TableGenerator from './TableGenerator.vue'
 import MediaInput from './MediaInput.vue'
+import TextQuickBar from './TextQuickBar.vue'
 import SlideAnimationPanel from '../Toolbar/SlideAnimationPanel.vue'
 import ElementAnimationPanel from '../Toolbar/ElementAnimationPanel.vue'
 import SVGPathEditor from './SVGPathEditor.vue'
@@ -250,7 +258,7 @@ import PopoverMenuItem from '@/components/PopoverMenuItem.vue'
 
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
-const { creatingElement, creatingCustomShape, splittingShape, showSelectPanel, showSearchPanel, showNotesPanel, showSymbolPanel, showImageLibPanel, animationPanelRequest } = storeToRefs(mainStore)
+const { creatingElement, creatingCustomShape, splittingShape, showSelectPanel, showSearchPanel, showNotesPanel, showSymbolPanel, showImageLibPanel, animationPanelRequest, handleElement } = storeToRefs(mainStore)
 const { canUndo, canRedo } = storeToRefs(useSnapshotStore())
 const { theme, viewportRatio, viewportSize } = storeToRefs(slidesStore)
 
@@ -333,10 +341,20 @@ const openSubTool = (key: SubToolKey) => {
 const closeSubTool = () => {
   activeSubTool.value = null
 }
+// Chọn hộp chữ thì mở sẵn hàng Chèn chữ để thông tin Text (font, cỡ,
+// màu, căn lề...) hiện ngay tại chỗ cho người dùng chỉnh trực quan;
+// chọn sang thứ khác thì đóng hàng đó lại.
+watch(handleElement, el => {
+  if (el?.type === 'text') activeSubTool.value = 'text'
+  else if (activeSubTool.value === 'text') activeSubTool.value = null
+})
 // Bấm icon không có mục con thì ẩn thanh phụ; bấm trong nhóm có mục con
 // (đánh dấu data-subtool) thì để hàm riêng của nhóm đó quyết định.
 const onCanvasToolClick = (e: MouseEvent) => {
   if ((e.target as HTMLElement).closest('[data-subtool]')) return
+  // Bấm trong hàng công cụ phụ (vd chọn font, gõ cỡ chữ, chọn màu) thì
+  // không đóng hàng, nếu không chưa kịp chỉnh gì hàng đã mất.
+  if ((e.target as HTMLElement).closest('.sub-tool')) return
   activeSubTool.value = null
 }
 
