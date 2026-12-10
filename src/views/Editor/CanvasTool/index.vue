@@ -57,10 +57,12 @@
             <PopoverMenuItem @click="shapeMenuVisible = false; shapePoolVisible = true"><i-icon-park-outline:graphic-design class="icon" />Hình có sẵn</PopoverMenuItem>
             <PopoverMenuItem @click="() => { svgPathEditorVisible = true; shapeMenuVisible = false }"><i-icon-park-outline:connection class="icon" />Vẽ đường</PopoverMenuItem>
             <PopoverMenuItem @click="() => { drawCustomShape(); shapeMenuVisible = false }"><i-icon-park-outline:writing-fluently class="icon" />Vẽ tự do</PopoverMenuItem>
-            <PopoverMenuItem @click="() => { startSplitShape(); shapeMenuVisible = false }"><i-icon-park-outline:tailoring class="icon" />Vẽ vùng chọn (tách hình)</PopoverMenuItem>
           </template>
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
+      </div>
+      <div class="insert-handler-item" :class="{ 'active': splittingShape }" v-tooltip="'Vẽ vùng chọn (tách hình)'" @click="startSplitShape()">
+        <i-icon-park-outline:tailoring class="icon" />
       </div>
       <div class="insert-handler-item group-btn" v-tooltip="'Chèn ảnh'">
         <FileInput style="height: 100%;" @change="files => insertImageElement(files)">
