@@ -48,6 +48,12 @@ const STYLE_NAMES: Record<string, string> = {
   '营销风': 'marketing, thu hút, thuyết phục',
 }
 
+// Model quá tải (HTTP 503, status UNAVAILABLE): Gemini trả message kiểu
+// "This model is currently experiencing high demand..." — lỗi nhất thời,
+// thử lại sau ít phút thường được.
+const isGeminiOverloaded = (status: number, msg: string): boolean =>
+  status === 503 || /UNAVAILABLE|overload|high demand/i.test(msg)
+
 // Gọi Gemini API (generateContent, chờ full text) rồi bọc kết quả thành
 // Response dạng stream, để code cũ (đọc stream từng chunk) chạy y như trước.
 const geminiGenerateText = async (
@@ -56,43 +62,54 @@ const geminiGenerateText = async (
   model: string,
   opts: { systemInstruction?: string; temperature?: number } = {},
 ): Promise<string> => {
-  // Timeout 90s: tránh trường hợp request treo khiến màn hình quay mãi không báo lỗi.
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 90000)
-  let res: Response
-  try {
-    res = await fetch(`${GEMINI_API_BASE}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        // systemInstruction: "sổ tay vận hành" của model — Gemini ưu tiên
-        // nó hơn prompt thường nên vai trò + hợp đồng output + ràng buộc
-        // cứng đặt ở đây, không nhồi hết vào prompt người dùng.
-        ...(opts.systemInstruction ? { systemInstruction: { parts: [{ text: opts.systemInstruction }] } } : {}),
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: opts.temperature ?? 0.7 },
-      }),
-      signal: controller.signal,
-    })
-  }
-  catch (err: any) {
-    if (err?.name === 'AbortError') throw new Error('Gemini phản hồi quá lâu (hơn 90 giây), vui lòng thử lại')
-    throw err
-  }
-  finally {
-    clearTimeout(timer)
-  }
+  // Model quá tải (503) thì thử lại tối đa 1 lần sau 3 giây: lỗi quá tải
+  // của Gemini thường chỉ nhất thời, thử lại là chạy. Mỗi lần thử có
+  // timeout riêng 90s, tránh request treo khiến màn hình quay mãi không báo lỗi.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 90000)
+    let res: Response
+    try {
+      res = await fetch(`${GEMINI_API_BASE}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          // systemInstruction: "sổ tay vận hành" của model — Gemini ưu tiên
+          // nó hơn prompt thường nên vai trò + hợp đồng output + ràng buộc
+          // cứng đặt ở đây, không nhồi hết vào prompt người dùng.
+          ...(opts.systemInstruction ? { systemInstruction: { parts: [{ text: opts.systemInstruction }] } } : {}),
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: opts.temperature ?? 0.7 },
+        }),
+        signal: controller.signal,
+      })
+    }
+    catch (err: any) {
+      if (err?.name === 'AbortError') throw new Error('Gemini phản hồi quá lâu (hơn 90 giây), vui lòng thử lại')
+      throw err
+    }
+    finally {
+      clearTimeout(timer)
+    }
 
-  const data = await res.json().catch(() => null)
-  if (!res.ok) {
+    const data = await res.json().catch(() => null)
+    if (res.ok) {
+      const parts = data?.candidates?.[0]?.content?.parts || []
+      const text = parts.map((p: any) => p.text || '').join('')
+      if (!text.trim()) throw new Error('Gemini không trả về nội dung, vui lòng thử lại')
+      return text
+    }
+
     const msg = data?.error?.message || `Gemini API lỗi HTTP ${res.status}`
-    throw new Error(msg)
+    if (isGeminiOverloaded(res.status, msg) && attempt < 2) {
+      await new Promise(resolve => setTimeout(resolve, 3000))
+      continue
+    }
+    // Lỗi text của Gemini dịch sang tiếng Việt dễ hiểu (kể cả message
+    // nguyên văn tiếng Anh của Google) để toast không hiện tiếng Anh.
+    throw new Error(mapGeminiTextError({ message: msg }))
   }
-
-  const parts = data?.candidates?.[0]?.content?.parts || []
-  const text = parts.map((p: any) => p.text || '').join('')
-  if (!text.trim()) throw new Error('Gemini không trả về nội dung, vui lòng thử lại')
-  return text
+  throw new Error('Gọi Gemini thất bại, vui lòng thử lại')
 }
 
 // Lỗi thường gặp khi tạo ảnh: dịch sang tiếng Việt dễ hiểu, ưu tiên
@@ -265,6 +282,7 @@ export const mapGeminiTextError = (err: any): string => {
   const msg = (err?.message || '').toString()
   if (/API key not valid|API_KEY_INVALID|401|403/i.test(msg)) return 'Key Gemini không đúng hoặc hết quyền — kiểm tra lại key'
   if (/quota|429|RESOURCE_EXHAUSTED/i.test(msg)) return 'Đã hết lượt dùng miễn phí (quota) — thử lại sau'
+  if (/503|UNAVAILABLE|overload|high demand/i.test(msg)) return 'Model AI đang quá tải, vui lòng thử lại sau ít phút'
   if (/404|not found|NOT_FOUND/i.test(msg)) return 'Mô hình dịch không khả dụng với key này'
   if (/quá lâu|timeout|AbortError/i.test(msg)) return 'Gemini phản hồi quá lâu, vui lòng thử lại'
   return msg || 'Gọi Gemini thất bại, vui lòng thử lại'
