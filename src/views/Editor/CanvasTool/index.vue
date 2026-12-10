@@ -1,5 +1,5 @@
 <template>
-  <div class="canvas-tool">
+  <div class="canvas-tool" @click="onCanvasToolClick">
     <div class="left-handler">
       <span class="handler-item" :class="{ 'disable': !canUndo }" v-tooltip="'Hoàn tác (Ctrl + Z)'" @click="undo()">
         <i-icon-park-outline:back />
@@ -9,16 +9,11 @@
       </span>
       <div class="more">
         <Divider type="vertical" style="height: 20px;" />
-        <Popover class="more-icon" trigger="click" v-model:value="moreVisible" :offset="10">
-          <template #content>
-            <PopoverMenuItem class="popover-menu-item" @click="toggleNotesPanel(); moreVisible = false"><i-icon-park-outline:comment class="icon" />Bảng ghi chú</PopoverMenuItem>
-            <PopoverMenuItem class="popover-menu-item" @click="toggleSelectPanel(); moreVisible = false"><i-icon-park-outline:move-one class="icon" />Ngăn chọn</PopoverMenuItem>
-            <PopoverMenuItem class="popover-menu-item" @click="toggleSraechPanel(); moreVisible = false"><i-icon-park-outline:search class="icon" />Tìm và thay thế</PopoverMenuItem>
-          </template>
-          <span class="handler-item">
+        <span class="more-icon" data-subtool="more">
+          <span class="handler-item" :class="{ 'active': activeSubTool === 'more' }" @click.stop="toggleSubTool('more')">
             <i-icon-park-outline:more />
           </span>
-        </Popover>
+        </span>
         <span class="handler-item" :class="{ 'active': showNotesPanel }" v-tooltip="'Bảng ghi chú'" @click="toggleNotesPanel()">
           <i-icon-park-outline:comment />
         </span>
@@ -32,19 +27,11 @@
     </div>
 
     <div class="add-element-handler">
-      <div class="insert-handler-item group-btn" :class="{ 'active': creatingElement?.type === 'text' }" v-tooltip="'Chèn chữ'">
-        <div class="group-btn-main" @click="drawText()"><i-icon-park-outline:font-size class="icon" /></div>
-        
-        <Popover trigger="click" v-model:value="textTypeSelectVisible" style="height: 100%;" :offset="10">
-          <template #content>
-            <PopoverMenuItem @click="() => { drawText(); textTypeSelectVisible = false }"><i-icon-park-outline:text-rotation-none class="icon" /> Hộp văn bản ngang</PopoverMenuItem>
-            <PopoverMenuItem @click="() => { drawText(true); textTypeSelectVisible = false }"><i-icon-park-outline:text-rotation-down class="icon" /> Hộp văn bản dọc</PopoverMenuItem>
-            <PopoverMenuItem @click="() => { textDummyVisible = true; textTypeSelectVisible = false }"><i-icon-park-outline:align-text-left class="icon" /> Text dummy</PopoverMenuItem>
-          </template>
-          <span class="arrow"><i-icon-park-outline:down /></span>
-        </Popover>
+      <div class="insert-handler-item group-btn" data-subtool="text" :class="{ 'active': creatingElement?.type === 'text' }" v-tooltip="'Chèn chữ'">
+        <div class="group-btn-main" @click="drawText(); openSubTool('text')"><i-icon-park-outline:font-size class="icon" /></div>
+        <span class="arrow" :class="{ 'active': activeSubTool === 'text' }" @click.stop="toggleSubTool('text')"><i-icon-park-outline:down /></span>
       </div>
-      <div class="insert-handler-item group-btn" :class="{ 'active': creatingCustomShape || splittingShape || creatingElement?.type === 'shape' }" v-tooltip="'Chèn hình'" :offset="10">
+      <div class="insert-handler-item group-btn" data-subtool="shape" :class="{ 'active': creatingCustomShape || splittingShape || creatingElement?.type === 'shape' }" v-tooltip="'Chèn hình'" :offset="10">
         <Popover trigger="click" style="height: 100%;" v-model:value="shapePoolVisible" :offset="10">
           <template #content>
             <ShapePool @select="shape => drawShape(shape)" />
@@ -52,34 +39,16 @@
           <div class="group-btn-main"><i-icon-park-outline:graphic-design class="icon" /></div>
         </Popover>
         
-        <Popover trigger="click" v-model:value="shapeMenuVisible" style="height: 100%;" :offset="10">
-          <template #content>
-            <PopoverMenuItem @click="shapeMenuVisible = false; shapePoolVisible = true"><i-icon-park-outline:graphic-design class="icon" />Hình có sẵn</PopoverMenuItem>
-            <PopoverMenuItem @click="() => { svgPathEditorVisible = true; shapeMenuVisible = false }"><i-icon-park-outline:connection class="icon" />Vẽ đường</PopoverMenuItem>
-            <PopoverMenuItem @click="() => { drawCustomShape(); shapeMenuVisible = false }"><i-icon-park-outline:writing-fluently class="icon" />Vẽ tự do</PopoverMenuItem>
-          </template>
-          <span class="arrow"><i-icon-park-outline:down /></span>
-        </Popover>
+        <span class="arrow" :class="{ 'active': activeSubTool === 'shape' }" @click.stop="toggleSubTool('shape')"><i-icon-park-outline:down /></span>
       </div>
       <div class="insert-handler-item" :class="{ 'active': splittingShape }" v-tooltip="'Vẽ vùng chọn (tách hình)'" @click="startSplitShape()">
         <i-icon-park-outline:tailoring class="icon" />
       </div>
-      <div class="insert-handler-item group-btn" v-tooltip="'Chèn ảnh'">
+      <div class="insert-handler-item group-btn" data-subtool="image" v-tooltip="'Chèn ảnh'">
         <FileInput style="height: 100%;" @change="files => insertImageElement(files)">
-          <div class="group-btn-main"><i-icon-park-outline:picture class="icon" /></div>
+          <div class="group-btn-main" @click="openSubTool('image')"><i-icon-park-outline:picture class="icon" /></div>
         </FileInput>
-        
-        <Popover trigger="click" v-model:value="imageMenuVisible" style="height: 100%;" :offset="10">
-          <template #content>
-            <FileInput @change="files => { insertImageElement(files); imageMenuVisible = false }">
-              <PopoverMenuItem><i-icon-park-outline:upload class="icon" /> Tải ảnh lên</PopoverMenuItem>
-            </FileInput>
-            <PopoverMenuItem @click="openImageLibPanel(); imageMenuVisible = false"><i-icon-park-outline:picture class="icon" /> Thư viện ảnh trực tuyến</PopoverMenuItem>
-            <PopoverMenuItem @click="openIconLibPanel(); imageMenuVisible = false"><i-icon-park-outline:application class="icon" /> Thư viện icon</PopoverMenuItem>
-            <PopoverMenuItem @click="openAiImagePanel(); imageMenuVisible = false"><i-icon-park-outline:magic class="icon" /> Tạo ảnh AI</PopoverMenuItem>
-          </template>
-          <span class="arrow"><i-icon-park-outline:down /></span>
-        </Popover>
+        <span class="arrow" :class="{ 'active': activeSubTool === 'image' }" @click.stop="toggleSubTool('image')"><i-icon-park-outline:down /></span>
       </div>
       <Popover trigger="click" v-model:value="linePoolVisible" :offset="10">
         <template #content>
@@ -126,15 +95,9 @@
       <div class="insert-handler-item" :class="{ 'active': showSymbolPanel }" v-tooltip="'Chèn ký tự'" @click="toggleSymbolPanel()">
         <i-icon-park-outline:symbol class="icon" />
       </div>
-      <div class="insert-handler-item group-btn" v-tooltip="'Hợp nhất hình dạng'">
-        <div class="group-btn-main" @click="canMergeShapes && mergeShapes()"><i-icon-park-outline:union-selection class="icon" /></div>
-        <Popover trigger="click" v-model:value="mergeMenuVisible" style="height: 100%;" :offset="10">
-          <template #content>
-            <PopoverMenuItem @click="mergeShapes(); mergeMenuVisible = false"><i-icon-park-outline:union-selection class="icon" />Hợp nhất</PopoverMenuItem>
-            <PopoverMenuItem @click="fragmentShapes(); mergeMenuVisible = false"><i-icon-park-outline:split class="icon" />Chia nhỏ</PopoverMenuItem>
-          </template>
-          <span class="arrow"><i-icon-park-outline:down /></span>
-        </Popover>
+      <div class="insert-handler-item group-btn" data-subtool="merge" v-tooltip="'Hợp nhất hình dạng'">
+        <div class="group-btn-main" @click="canMergeShapes && mergeShapes(); openSubTool('merge')"><i-icon-park-outline:union-selection class="icon" /></div>
+        <span class="arrow" :class="{ 'active': activeSubTool === 'merge' }" @click.stop="toggleSubTool('merge')"><i-icon-park-outline:down /></span>
       </div>
       <div class="insert-handler-item" v-tooltip="'Làm mượt hình dạng'" @click="smoothShapes()">
         <i-icon-park-outline:waves class="icon" />
@@ -190,6 +153,38 @@
       </span>
     </div>
 
+    <div class="sub-tool" v-if="activeSubTool">
+      <span class="sub-tool-title">{{ subToolTitle }}</span>
+      <Divider type="vertical" style="height: 20px;" />
+      <template v-if="activeSubTool === 'text'">
+        <span class="sub-tool-item" @click="drawText(); closeSubTool()"><i-icon-park-outline:text-rotation-none class="icon" />Hộp văn bản ngang</span>
+        <span class="sub-tool-item" @click="drawText(true); closeSubTool()"><i-icon-park-outline:text-rotation-down class="icon" />Hộp văn bản dọc</span>
+        <span class="sub-tool-item" @click="textDummyVisible = true; closeSubTool()"><i-icon-park-outline:align-text-left class="icon" />Text dummy</span>
+      </template>
+      <template v-if="activeSubTool === 'shape'">
+        <span class="sub-tool-item" @click="shapePoolVisible = true; closeSubTool()"><i-icon-park-outline:graphic-design class="icon" />Hình có sẵn</span>
+        <span class="sub-tool-item" @click="svgPathEditorVisible = true; closeSubTool()"><i-icon-park-outline:connection class="icon" />Vẽ đường</span>
+        <span class="sub-tool-item" @click="drawCustomShape(); closeSubTool()"><i-icon-park-outline:writing-fluently class="icon" />Vẽ tự do</span>
+      </template>
+      <template v-if="activeSubTool === 'image'">
+        <FileInput @change="files => { insertImageElement(files); closeSubTool() }">
+          <span class="sub-tool-item"><i-icon-park-outline:upload class="icon" />Tải ảnh lên</span>
+        </FileInput>
+        <span class="sub-tool-item" @click="openImageLibPanel(); closeSubTool()"><i-icon-park-outline:picture class="icon" />Thư viện ảnh trực tuyến</span>
+        <span class="sub-tool-item" @click="openIconLibPanel(); closeSubTool()"><i-icon-park-outline:application class="icon" />Thư viện icon</span>
+        <span class="sub-tool-item" @click="openAiImagePanel(); closeSubTool()"><i-icon-park-outline:magic class="icon" />Tạo ảnh AI</span>
+      </template>
+      <template v-if="activeSubTool === 'merge'">
+        <span class="sub-tool-item" @click="mergeShapes(); closeSubTool()"><i-icon-park-outline:union-selection class="icon" />Hợp nhất</span>
+        <span class="sub-tool-item" @click="fragmentShapes(); closeSubTool()"><i-icon-park-outline:split class="icon" />Chia nhỏ</span>
+      </template>
+      <template v-if="activeSubTool === 'more'">
+        <span class="sub-tool-item" @click="toggleNotesPanel(); closeSubTool()"><i-icon-park-outline:comment class="icon" />Bảng ghi chú</span>
+        <span class="sub-tool-item" @click="toggleSelectPanel(); closeSubTool()"><i-icon-park-outline:move-one class="icon" />Ngăn chọn</span>
+        <span class="sub-tool-item" @click="toggleSraechPanel(); closeSubTool()"><i-icon-park-outline:search class="icon" />Tìm và thay thế</span>
+      </template>
+    </div>
+
     <Modal
       v-model:visible="latexEditorVisible" 
       :width="880"
@@ -223,7 +218,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, nextTick, watch } from 'vue'
+import { ref, nextTick, watch, computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore, useSnapshotStore } from '@/store'
 import { compressImageFile } from '@/utils/imageCompress'
@@ -317,11 +312,33 @@ const mediaInputVisible = ref(false)
 const latexEditorVisible = ref(false)
 const svgPathEditorVisible = ref(false)
 const textDummyVisible = ref(false)
-const textTypeSelectVisible = ref(false)
-const shapeMenuVisible = ref(false)
-const imageMenuVisible = ref(false)
-const moreVisible = ref(false)
-const mergeMenuVisible = ref(false)
+// Thanh công cụ phụ (hàng thứ hai ngay dưới thanh chính): hiện các chức
+// năng con của icon chính vừa bấm; chưa bấm gì thì ẩn, không chiếm chỗ.
+type SubToolKey = 'text' | 'shape' | 'image' | 'merge' | 'more'
+const activeSubTool = ref<SubToolKey | null>(null)
+const subToolTitle = computed(() => {
+  if (activeSubTool.value === 'text') return 'Chèn chữ'
+  if (activeSubTool.value === 'shape') return 'Chèn hình'
+  if (activeSubTool.value === 'image') return 'Chèn ảnh'
+  if (activeSubTool.value === 'merge') return 'Hợp nhất hình dạng'
+  if (activeSubTool.value === 'more') return 'Công cụ khác'
+  return ''
+})
+const toggleSubTool = (key: SubToolKey) => {
+  activeSubTool.value = activeSubTool.value === key ? null : key
+}
+const openSubTool = (key: SubToolKey) => {
+  activeSubTool.value = key
+}
+const closeSubTool = () => {
+  activeSubTool.value = null
+}
+// Bấm icon không có mục con thì ẩn thanh phụ; bấm trong nhóm có mục con
+// (đánh dấu data-subtool) thì để hàm riêng của nhóm đó quyết định.
+const onCanvasToolClick = (e: MouseEvent) => {
+  if ((e.target as HTMLElement).closest('[data-subtool]')) return
+  activeSubTool.value = null
+}
 
 // 绘制文字范围
 const drawText = (vertical = false) => {
@@ -465,6 +482,52 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
   font-size: 13px;
   user-select: none;
 }
+// Thanh công cụ phụ: nổi ngay dưới thanh chính (top: 100%), chỉ render
+// khi có nhóm đang mở nên lúc ẩn không chiếm chỗ, không đẩy khung vẽ.
+.sub-tool {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 38px;
+  padding: 0 10px;
+  background-color: #fff;
+  border-bottom: 1px solid $borderColor;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .08);
+  font-size: 13px;
+  user-select: none;
+
+  .sub-tool-title {
+    font-weight: 700;
+    font-size: 12px;
+    color: $themeColor;
+    white-space: nowrap;
+    margin-right: 6px;
+  }
+
+  .sub-tool-item {
+    height: 28px;
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
+    border-radius: $borderRadius;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover {
+      background-color: rgba(37, 99, 235, .08);
+    }
+
+    .icon {
+      font-size: 16px;
+      margin-right: 6px;
+    }
+  }
+}
 .left-handler, .more {
   display: flex;
   align-items: center;
@@ -547,6 +610,11 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
         padding: 0 1px;
   
         &:hover {
+          background-color: rgba(37, 99, 235, .12);
+        }
+
+        &.active {
+          color: $themeColor;
           background-color: rgba(37, 99, 235, .12);
         }
       }
