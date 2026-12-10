@@ -120,7 +120,7 @@
         style="width: 60%;"
         :value="borderSide"
         :options="borderSideOptions"
-        @update:value="value => borderSide = value as BorderSideOption"
+        @update:value="value => onBorderSideChange(value as BorderSideOption)"
       />
     </div>
     <div class="row">
@@ -320,6 +320,31 @@ const cellBorderAttrs = computed(() => {
   }
 })
 
+// Ghi nhớ lượt tô "Tất cả các cạnh" gần nhất: nếu user tô màu/dày khi đang ở
+// "Tất cả" rồi mới chuyển sang một cạnh, thì chỉ giữ kiểu đó ở cạnh mới chọn,
+// các cạnh khác trả về như trước khi tô — chỉnh trước hay sau đều đúng.
+interface UniformBorderApply {
+  elementId: string
+  cellKeys: string[]
+  patch: Partial<PPTElementOutline>
+  before: Record<string, TableCellBorders | undefined>
+}
+const lastUniformApply = ref<UniformBorderApply | null>(null)
+
+const getTargetCellKeys = (data: TableCell[][]): string[] => {
+  const keys: string[] = []
+  for (let i = 0; i < data.length; i++) {
+    for (let j = 0; j < data[i].length; j++) {
+      if (!selectedCells.value.length || selectedCells.value.includes(`${i}_${j}`)) keys.push(`${i}_${j}`)
+    }
+  }
+  return keys
+}
+
+const sameKeySets = (a: string[], b: string[]): boolean => {
+  return a.length === b.length && a.every(key => b.includes(key))
+}
+
 const updateCellBorder = (borderProp: Partial<PPTElementOutline>) => {
   const _handleElement = handleElement.value as PPTTableElement
   const sides: ('top' | 'bottom' | 'left' | 'right')[] = borderSide.value === 'all'
@@ -327,6 +352,27 @@ const updateCellBorder = (borderProp: Partial<PPTElementOutline>) => {
     : [borderSide.value]
 
   const data: TableCell[][] = JSON.parse(JSON.stringify(_handleElement.data))
+  const keys = getTargetCellKeys(data)
+
+  if (sides.length === 4) {
+    const prevApply = lastUniformApply.value
+    if (prevApply && prevApply.elementId === _handleElement.id && sameKeySets(prevApply.cellKeys, keys)) {
+      // Cùng một lượt tô "Tất cả": giữ nguyên trạng thái trước khi tô, chỉ gộp thêm thuộc tính mới.
+      prevApply.patch = { ...prevApply.patch, ...borderProp }
+    }
+    else {
+      const before: Record<string, TableCellBorders | undefined> = {}
+      for (const key of keys) {
+        const [i, j] = key.split('_').map(Number)
+        const border = data[i][j].style?.border
+        before[key] = border ? JSON.parse(JSON.stringify(border)) : undefined
+      }
+      lastUniformApply.value = { elementId: _handleElement.id, cellKeys: keys, patch: { ...borderProp }, before }
+    }
+  }
+  else {
+    lastUniformApply.value = null
+  }
 
   for (let i = 0; i < data.length; i++) {
     for (let j = 0; j < data[i].length; j++) {
@@ -341,6 +387,60 @@ const updateCellBorder = (borderProp: Partial<PPTElementOutline>) => {
     }
   }
   updateElement({ data })
+}
+
+// Đổi cạnh đang chỉnh: nếu vừa tô "Tất cả" rồi mới chọn một cạnh thì thu hẹp
+// lượt tô đó về đúng cạnh này, các cạnh khác trả về như trước khi tô.
+const onBorderSideChange = (value: BorderSideOption) => {
+  const prev = borderSide.value
+  borderSide.value = value
+  if (prev === 'all' && value !== 'all') rescopeUniformApply(value)
+}
+
+const rescopeUniformApply = (side: 'top' | 'bottom' | 'left' | 'right') => {
+  const record = lastUniformApply.value
+  const el = handleElement.value
+  if (!record || !el || el.type !== 'table' || record.elementId !== el.id) return
+
+  const _handleElement = el as PPTTableElement
+  const data: TableCell[][] = JSON.parse(JSON.stringify(_handleElement.data))
+  const keys = getTargetCellKeys(data)
+  const allSides = ['top', 'bottom', 'left', 'right'] as const
+  let changed = false
+
+  for (const key of keys) {
+    if (record.cellKeys.length && !record.cellKeys.includes(key)) continue
+    const [i, j] = key.split('_').map(Number)
+    const border = data[i][j].style?.border
+    if (!border) continue
+    // Chỉ thu hẹp khi viền hiện tại còn đúng như lượt tô trước (chưa bị sửa khác xen vào).
+    const matches = allSides.every(s => {
+      const cur = border[s]
+      const exp = { ...(record.before[key]?.[s] || {}), ...record.patch }
+      return !!cur
+        && (cur.style ?? undefined) === (exp.style ?? undefined)
+        && (cur.color ?? undefined) === (exp.color ?? undefined)
+        && (cur.width ?? undefined) === (exp.width ?? undefined)
+    })
+    if (!matches) continue
+    const next: TableCellBorders = { ...border }
+    for (const s of allSides) {
+      if (s === side) continue
+      const prevSide = record.before[key]?.[s]
+      if (prevSide) next[s] = JSON.parse(JSON.stringify(prevSide))
+      else delete next[s]
+    }
+    const style = { ...(data[i][j].style || {}) }
+    if (Object.keys(next).length) style.border = next
+    else delete style.border
+    data[i][j].style = style
+    changed = true
+  }
+
+  if (changed) {
+    lastUniformApply.value = null
+    updateElement({ data })
+  }
 }
 
 const theme = ref<TableTheme>()
@@ -385,6 +485,7 @@ const updateTextAttrs = (textAttrProp: Partial<TableCellStyle>) => {
 // trả viền về mặc định theo viền ngoài của bảng.
 const clearCellBorder = () => {
   const _handleElement = handleElement.value as PPTTableElement
+  lastUniformApply.value = null
 
   const data: TableCell[][] = JSON.parse(JSON.stringify(_handleElement.data))
 
