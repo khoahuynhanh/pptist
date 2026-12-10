@@ -23,7 +23,7 @@
 import { computed, nextTick, useTemplateRef, watch, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useSlidesStore } from '@/store'
-import api, { mapGeminiTextError } from '@/services'
+import api, { getTextProviderName, mapGeminiTextError } from '@/services'
 import message from '@/utils/message'
 import { confirmDialog } from '@/utils/confirm'
 import { htmlToText } from '@/utils/common'
@@ -114,7 +114,7 @@ const generateRemark = async () => {
       resultText += decoder.decode(value, { stream: true })
     }
     const html = textToRemarkHtml(resultText)
-    if (!html) throw new Error('Gemini không trả về ghi chú, vui lòng thử lại')
+    if (!html) throw new Error(`${getTextProviderName()} không trả về ghi chú, vui lòng thử lại`)
     slidesStore.updateSlide({ remark: html })
     await nextTick()
     editorRef.value!.updateTextContent()

@@ -300,7 +300,7 @@
 <script lang="ts" setup>
 import { ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import api from '@/services'
+import api, { getTextGenFailedMessage } from '@/services'
 import { useMainStore } from '@/store'
 import emitter, { EmitterEvents } from '@/utils/emitter'
 import { FONTS } from '@/configs/font'
@@ -440,7 +440,7 @@ const execAI = async (command: string) => {
     })
   }
   catch (err: any) {
-    return message.error(err?.message || 'Gọi Gemini thất bại, vui lòng thử lại')
+    return message.error(err?.message || getTextGenFailedMessage())
   }
 
   isAIWriting.value = true

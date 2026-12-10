@@ -12,6 +12,58 @@ export const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite'
 export const GEMINI_IMAGE_MODEL = 'gemini-2.5-flash-image'
 export const GEMINI_IMAGE_PRO_MODEL = 'gemini-3-pro-image'
 
+// --- Muse (Meta Model API): lựa chọn AI thứ hai, thay Gemini ---
+// Key lấy ở dev.meta.ai (bắt đầu bằng LLM_), chỉ lưu ở localStorage.
+// Meta tính phí theo token dùng, không có gói miễn phí như Gemini.
+// API tương thích OpenAI: POST https://api.meta.ai/v1/chat/completions
+// với header Authorization: Bearer <key>.
+// Lưu ý: chưa chắc api.meta.ai cho gọi trực tiếp từ trình duyệt (CORS);
+// nếu bị chặn, lỗi mạng sẽ báo rõ là có thể cần proxy/server.
+export type AIProvider = 'gemini' | 'muse'
+export const AI_PROVIDER_STORAGE_KEY = 'pptist_ai_provider'
+export const META_API_KEY_STORAGE_KEY = 'pptist_meta_api_key'
+export const META_DEFAULT_MODEL = 'muse-spark-1.3'
+export const META_API_BASE = 'https://api.meta.ai/v1'
+
+export const getAIProvider = (): AIProvider => {
+  try {
+    return localStorage.getItem(AI_PROVIDER_STORAGE_KEY) === 'muse' ? 'muse' : 'gemini'
+  }
+  catch {
+    return 'gemini'
+  }
+}
+
+export const setAIProvider = (provider: AIProvider): void => {
+  try {
+    localStorage.setItem(AI_PROVIDER_STORAGE_KEY, provider)
+  }
+  catch {
+    // Bỏ qua lỗi localStorage (VD: trình duyệt chặn ghi)
+  }
+}
+
+export const getTextProviderName = (): string => getAIProvider() === 'muse' ? 'Muse' : 'Gemini'
+
+export const getMetaApiKey = (): string => {
+  try {
+    return localStorage.getItem(META_API_KEY_STORAGE_KEY) || ''
+  }
+  catch {
+    return ''
+  }
+}
+
+export const setMetaApiKey = (key: string): void => {
+  try {
+    if (key && key.trim()) localStorage.setItem(META_API_KEY_STORAGE_KEY, key.trim())
+    else localStorage.removeItem(META_API_KEY_STORAGE_KEY)
+  }
+  catch {
+    // Bỏ qua lỗi localStorage (VD: trình duyệt chặn ghi)
+  }
+}
+
 export const getGeminiApiKey = (): string => {
   try {
     return localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY) || ''
@@ -48,6 +100,12 @@ const STYLE_NAMES: Record<string, string> = {
   '营销风': 'marketing, thu hút, thuyết phục',
 }
 
+// Model quá tải (HTTP 503, status UNAVAILABLE): Gemini trả message kiểu
+// "This model is currently experiencing high demand..." — lỗi nhất thời,
+// thử lại sau ít phút thường được.
+const isGeminiOverloaded = (status: number, msg: string): boolean =>
+  status === 503 || /UNAVAILABLE|overload|high demand/i.test(msg)
+
 // Gọi Gemini API (generateContent, chờ full text) rồi bọc kết quả thành
 // Response dạng stream, để code cũ (đọc stream từng chunk) chạy y như trước.
 const geminiGenerateText = async (
@@ -56,43 +114,127 @@ const geminiGenerateText = async (
   model: string,
   opts: { systemInstruction?: string; temperature?: number } = {},
 ): Promise<string> => {
-  // Timeout 90s: tránh trường hợp request treo khiến màn hình quay mãi không báo lỗi.
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 90000)
-  let res: Response
-  try {
-    res = await fetch(`${GEMINI_API_BASE}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        // systemInstruction: "sổ tay vận hành" của model — Gemini ưu tiên
-        // nó hơn prompt thường nên vai trò + hợp đồng output + ràng buộc
-        // cứng đặt ở đây, không nhồi hết vào prompt người dùng.
-        ...(opts.systemInstruction ? { systemInstruction: { parts: [{ text: opts.systemInstruction }] } } : {}),
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: opts.temperature ?? 0.7 },
-      }),
-      signal: controller.signal,
-    })
-  }
-  catch (err: any) {
-    if (err?.name === 'AbortError') throw new Error('Gemini phản hồi quá lâu (hơn 90 giây), vui lòng thử lại')
-    throw err
-  }
-  finally {
-    clearTimeout(timer)
-  }
+  // Model quá tải (503) thì thử lại tối đa 1 lần sau 3 giây: lỗi quá tải
+  // của Gemini thường chỉ nhất thời, thử lại là chạy. Mỗi lần thử có
+  // timeout riêng 90s, tránh request treo khiến màn hình quay mãi không báo lỗi.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 90000)
+    let res: Response
+    try {
+      res = await fetch(`${GEMINI_API_BASE}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          // systemInstruction: "sổ tay vận hành" của model — Gemini ưu tiên
+          // nó hơn prompt thường nên vai trò + hợp đồng output + ràng buộc
+          // cứng đặt ở đây, không nhồi hết vào prompt người dùng.
+          ...(opts.systemInstruction ? { systemInstruction: { parts: [{ text: opts.systemInstruction }] } } : {}),
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: opts.temperature ?? 0.7 },
+        }),
+        signal: controller.signal,
+      })
+    }
+    catch (err: any) {
+      if (err?.name === 'AbortError') throw new Error('Gemini phản hồi quá lâu (hơn 90 giây), vui lòng thử lại')
+      throw err
+    }
+    finally {
+      clearTimeout(timer)
+    }
 
-  const data = await res.json().catch(() => null)
-  if (!res.ok) {
+    const data = await res.json().catch(() => null)
+    if (res.ok) {
+      const parts = data?.candidates?.[0]?.content?.parts || []
+      const text = parts.map((p: any) => p.text || '').join('')
+      if (!text.trim()) throw new Error('Gemini không trả về nội dung, vui lòng thử lại')
+      return text
+    }
+
     const msg = data?.error?.message || `Gemini API lỗi HTTP ${res.status}`
-    throw new Error(msg)
+    if (isGeminiOverloaded(res.status, msg) && attempt < 2) {
+      await new Promise(resolve => setTimeout(resolve, 3000))
+      continue
+    }
+    // Lỗi text của Gemini dịch sang tiếng Việt dễ hiểu (kể cả message
+    // nguyên văn tiếng Anh của Google) để toast không hiện tiếng Anh.
+    throw new Error(mapGeminiTextError({ message: msg }))
   }
+  throw new Error('Gọi Gemini thất bại, vui lòng thử lại')
+}
 
-  const parts = data?.candidates?.[0]?.content?.parts || []
-  const text = parts.map((p: any) => p.text || '').join('')
-  if (!text.trim()) throw new Error('Gemini không trả về nội dung, vui lòng thử lại')
-  return text
+// Model quá tải: Meta trả 503 hoặc message kiểu "overloaded".
+const isMetaOverloaded = (status: number, msg: string): boolean =>
+  status === 503 || /overload|high demand|UNAVAILABLE/i.test(msg)
+
+// Dịch lỗi của Meta Model API sang tiếng Việt dễ hiểu. status 0 = lỗi
+// mạng/fetch (VD: CORS bị chặn, mất mạng) — fetch không trả HTTP status.
+const mapMetaTextError = (status: number, msg: string): string => {
+  if (status === 0) return 'Không gọi được tới Meta API từ trình duyệt (có thể bị chặn CORS hoặc mất mạng) — thử lại sau, hoặc cần thêm proxy/server mới dùng được Muse'
+  if (status === 401 || status === 403 || /invalid.*key|unauthorized|incorrect api key/i.test(msg)) return 'Key Muse (Meta) không đúng hoặc hết quyền — kiểm tra lại key'
+  if (status === 429 || /rate limit|quota/i.test(msg)) return 'Đã hết lượt dùng Meta API — thử lại sau'
+  if (status === 503 || /overload|high demand|UNAVAILABLE/i.test(msg)) return 'Model Muse đang quá tải, vui lòng thử lại sau ít phút'
+  if (status === 404 || /not found/i.test(msg)) return 'Mô hình Muse không khả dụng với key này'
+  return msg || 'Gọi Muse thất bại, vui lòng thử lại'
+}
+
+// Gọi Muse qua Meta Model API (tương thích OpenAI chat completions).
+// Trả về text thuần như geminiGenerateText để các hàm AIPPT dùng chung.
+// Model quá tải (503) thì thử lại tối đa 1 lần sau 3 giây, giống Gemini.
+// Lỗi mạng/fetch (kể cả CORS bị chặn) thì fetch ném TypeError — dịch
+// thành thông báo tiếng Việt nói rõ khả năng bị chặn từ trình duyệt.
+const metaGenerateText = async (
+  prompt: string,
+  apiKey: string,
+  model: string,
+  opts: { systemInstruction?: string; temperature?: number } = {},
+): Promise<string> => {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 90000)
+    let res: Response
+    try {
+      res = await fetch(`${META_API_BASE}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            ...(opts.systemInstruction ? [{ role: 'system', content: opts.systemInstruction }] : []),
+            { role: 'user', content: prompt },
+          ],
+          temperature: opts.temperature ?? 0.7,
+        }),
+        signal: controller.signal,
+      })
+    }
+    catch (err: any) {
+      if (err?.name === 'AbortError') throw new Error('Muse phản hồi chậm (hơn 90 giây), vui lòng thử lại')
+      throw new Error(mapMetaTextError(0, ''))
+    }
+    finally {
+      clearTimeout(timer)
+    }
+
+    const data = await res.json().catch(() => null)
+    if (res.ok) {
+      const text = data?.choices?.[0]?.message?.content || ''
+      if (!text.trim()) throw new Error('Muse không trả về nội dung, vui lòng thử lại')
+      return text
+    }
+
+    const msg = data?.error?.message || ''
+    if (isMetaOverloaded(res.status, msg) && attempt < 2) {
+      await new Promise(resolve => setTimeout(resolve, 3000))
+      continue
+    }
+    throw new Error(mapMetaTextError(res.status, msg))
+  }
+  throw new Error('Gọi Muse thất bại, vui lòng thử lại')
 }
 
 // Lỗi thường gặp khi tạo ảnh: dịch sang tiếng Việt dễ hiểu, ưu tiên
@@ -265,6 +407,7 @@ export const mapGeminiTextError = (err: any): string => {
   const msg = (err?.message || '').toString()
   if (/API key not valid|API_KEY_INVALID|401|403/i.test(msg)) return 'Key Gemini không đúng hoặc hết quyền — kiểm tra lại key'
   if (/quota|429|RESOURCE_EXHAUSTED/i.test(msg)) return 'Đã hết lượt dùng miễn phí (quota) — thử lại sau'
+  if (/503|UNAVAILABLE|overload|high demand/i.test(msg)) return 'Model AI đang quá tải, vui lòng thử lại sau ít phút'
   if (/404|not found|NOT_FOUND/i.test(msg)) return 'Mô hình dịch không khả dụng với key này'
   if (/quá lâu|timeout|AbortError/i.test(msg)) return 'Gemini phản hồi quá lâu, vui lòng thử lại'
   return msg || 'Gọi Gemini thất bại, vui lòng thử lại'
@@ -274,6 +417,38 @@ const requireApiKey = (): string => {
   const key = getGeminiApiKey()
   if (!key) throw new Error('Chưa nhập key Gemini. Mở menu ☰ → AIPPT để nhập key.')
   return key
+}
+
+// Key của nhà cung cấp AI đang chọn (Gemini mặc định, Muse nếu đã chọn).
+export const getTextProviderKey = (): string => getAIProvider() === 'muse' ? getMetaApiKey() : getGeminiApiKey()
+
+// Thông báo khi chưa nhập key của nhà cung cấp đang chọn.
+export const getMissingTextKeyMessage = (): string => getAIProvider() === 'muse'
+  ? 'Chưa nhập key Muse (Meta) — bấm nút Cài đặt (bánh răng) trên thanh công cụ để nhập key'
+  : 'Chưa nhập key Gemini — bấm nút Cài đặt (bánh răng) trên thanh công cụ để nhập key'
+
+// Thông báo chung khi gọi AI sinh chữ thất bại, theo nhà cung cấp đang chọn.
+export const getTextGenFailedMessage = (): string => getAIProvider() === 'muse'
+  ? 'Gọi Muse thất bại, vui lòng thử lại'
+  : 'Gọi Gemini thất bại, vui lòng thử lại'
+
+// Sinh chữ bằng nhà cung cấp đang chọn. Muse luôn dùng model mặc định
+// muse-spark-1.3 (model Gemini trong settings không gọi được qua Meta API).
+// Dịch, phân tích ảnh và tạo ảnh vẫn chỉ chạy Gemini (dùng requireApiKey
+// và geminiGenerateText/geminiAnalyzeImage/geminiGenerateImage trực tiếp).
+const generateText = (
+  prompt: string,
+  model: string,
+  opts: { systemInstruction?: string; temperature?: number } = {},
+): Promise<string> => {
+  if (getAIProvider() === 'muse') {
+    const key = getMetaApiKey()
+    if (!key) throw new Error('Chưa nhập key Muse (Meta). Mở menu ☰ → Cài đặt để nhập key.')
+    return metaGenerateText(prompt, key, META_DEFAULT_MODEL, opts)
+  }
+  const key = getGeminiApiKey()
+  if (!key) throw new Error('Chưa nhập key Gemini. Mở menu ☰ → AIPPT để nhập key.')
+  return geminiGenerateText(prompt, key, model, opts)
 }
 
 // System instruction cho AIPPT (theo mẫu 7 mục của agent tạo slide dùng
@@ -531,9 +706,8 @@ export default {
     language,
     model,
   }: AIPPTOutlinePayload): Promise<any> {
-    const apiKey = requireApiKey()
     const prompt = buildOutlinePrompt(content, language)
-    return geminiGenerateText(prompt, apiKey, model, { systemInstruction: AIPPT_SYSTEM_PROMPT, temperature: 0.7 }).then(textToStreamResponse)
+    return generateText(prompt, model, { systemInstruction: AIPPT_SYSTEM_PROMPT, temperature: 0.7 }).then(textToStreamResponse)
   },
 
   // Lập dàn ý từ văn bản dài dán vào: cắt tối đa 15000 ký tự để prompt
@@ -543,9 +717,8 @@ export default {
     language,
     model,
   }: AIPPTOutlineFromTextPayload): Promise<any> {
-    const apiKey = requireApiKey()
     const prompt = buildOutlineFromTextPrompt(content.slice(0, 15000), language)
-    return geminiGenerateText(prompt, apiKey, model, { systemInstruction: AIPPT_SYSTEM_PROMPT, temperature: 0.7 }).then(textToStreamResponse)
+    return generateText(prompt, model, { systemInstruction: AIPPT_SYSTEM_PROMPT, temperature: 0.7 }).then(textToStreamResponse)
   },
 
   AIPPT({
@@ -554,19 +727,17 @@ export default {
     style,
     model,
   }: AIPPTPayload): Promise<any> {
-    const apiKey = requireApiKey()
     const prompt = buildSlidesPrompt(content, language, style)
-    return geminiGenerateText(prompt, apiKey, model, { systemInstruction: AIPPT_SYSTEM_PROMPT, temperature: 0.4 }).then(textToStreamResponse)
+    return generateText(prompt, model, { systemInstruction: AIPPT_SYSTEM_PROMPT, temperature: 0.4 }).then(textToStreamResponse)
   },
 
   AI_Writing({
     content,
     command,
   }: AIWritingPayload): Promise<any> {
-    const apiKey = requireApiKey()
     const instruction = AI_WRITING_COMMANDS[command] || 'Viết lại đoạn văn sau cho hay hơn, giữ nguyên ý chính.'
     const prompt = `${instruction}\n\nĐoạn văn:\n${content}\n\nChỉ trả về đoạn văn đã viết lại, không thêm lời giải thích, tiêu đề hay dấu ngoặc. Viết bằng cùng ngôn ngữ với đoạn gốc.`
-    return geminiGenerateText(prompt, apiKey, GEMINI_DEFAULT_MODEL).then(textToStreamResponse)
+    return generateText(prompt, GEMINI_DEFAULT_MODEL).then(textToStreamResponse)
   },
 
   // Viết ghi chú thuyết trình bằng AI: từ nội dung chữ trên slide, sinh
@@ -575,9 +746,8 @@ export default {
   AI_Remark({
     content,
   }: AIRemarkPayload): Promise<any> {
-    const apiKey = requireApiKey()
     const prompt = `Bạn là người viết ghi chú thuyết trình. Dựa vào nội dung slide dưới đây, viết ghi chú cho người thuyết trình: 3-5 ý ngắn, mỗi ý một dòng, diễn đạt bằng lời tự nhiên như đang nói trước khán giả, chỉ dùng thông tin có trong nội dung slide, không bịa thêm số liệu hay chi tiết.\n\nNội dung slide:\n${content}\n\nChỉ trả về các ý ghi chú, mỗi ý một dòng, không thêm tiêu đề, lời giải thích hay dấu ngoặc. Viết bằng cùng ngôn ngữ với nội dung slide.`
-    return geminiGenerateText(prompt, apiKey, GEMINI_DEFAULT_MODEL, { temperature: 0.5 }).then(textToStreamResponse)
+    return generateText(prompt, GEMINI_DEFAULT_MODEL, { temperature: 0.5 }).then(textToStreamResponse)
   },
 
   // Tạo ảnh AI bằng Gemini (Nano Banana): trả về data URL để chèn vào slide.

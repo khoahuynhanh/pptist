@@ -63,7 +63,7 @@
 <script lang="ts" setup>
 import { ref, onMounted, useTemplateRef } from 'vue'
 import { jsonrepair } from 'jsonrepair'
-import api, { getGeminiApiKey } from '@/services'
+import api, { getMissingTextKeyMessage, getTextGenFailedMessage, getTextProviderKey } from '@/services'
 import useAIPPT from '@/hooks/useAIPPT'
 import useImport from '@/hooks/useImport'
 import useSlideHandler from '@/hooks/useSlideHandler'
@@ -114,7 +114,7 @@ const createOutline = async () => {
     if (!longText.value.trim()) return message.error('Vui lòng dán văn bản dài vào trước')
   }
   else if (!keyword.value) return message.error('Vui lòng nhập chủ đề PPT trước')
-  if (!getGeminiApiKey()) return message.error('Chưa nhập key Gemini — bấm nút Cài đặt (bánh răng) trên thanh công cụ để nhập key')
+  if (!getTextProviderKey()) return message.error(getMissingTextKeyMessage())
 
   loading.value = true
   outlineCreating.value = true
@@ -136,7 +136,7 @@ const createOutline = async () => {
   catch (err: any) {
     loading.value = false
     outlineCreating.value = false
-    return message.error(err?.message || 'Gọi Gemini thất bại, vui lòng thử lại')
+    return message.error(err?.message || getTextGenFailedMessage())
   }
 
   loading.value = false
@@ -187,7 +187,7 @@ const createPPT = async (template?: { slides: Slide[], theme: SlideTheme }) => {
     loading.value = false
     message.closeAll()
     mainStore.setAIPPTDialogState(true)
-    return message.error(err?.message || 'Gọi Gemini thất bại, vui lòng thử lại')
+    return message.error(err?.message || getTextGenFailedMessage())
   }
 
   if (settings.img === 'test') {
