@@ -156,6 +156,9 @@
         style="width: 60%;"
       />
     </div>
+    <div class="row">
+      <Button style="width: 100%;" @click="clearCellBorder">Xóa viền ô</Button>
+    </div>
 
     <Divider />
 
@@ -372,6 +375,25 @@ const updateTextAttrs = (textAttrProp: Partial<TableCellStyle>) => {
       if (!selectedCells.value.length || selectedCells.value.includes(`${i}_${j}`)) {
         const style = data[i][j].style || {}
         data[i][j].style = { ...style, ...textAttrProp }
+      }
+    }
+  }
+  updateElement({ data })
+}
+
+// Xóa hết viền ô đã tô của các ô đang chọn (không chọn ô nào thì xóa cả bảng),
+// trả viền về mặc định theo viền ngoài của bảng.
+const clearCellBorder = () => {
+  const _handleElement = handleElement.value as PPTTableElement
+
+  const data: TableCell[][] = JSON.parse(JSON.stringify(_handleElement.data))
+
+  for (let i = 0; i < data.length; i++) {
+    for (let j = 0; j < data[i].length; j++) {
+      if (!selectedCells.value.length || selectedCells.value.includes(`${i}_${j}`)) {
+        const style = { ...(data[i][j].style || {}) }
+        delete style.border
+        data[i][j].style = style
       }
     }
   }
