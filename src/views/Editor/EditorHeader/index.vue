@@ -23,7 +23,7 @@
                 <span class="label">PPTIST</span>
                 <span class="sub-label">(Định dạng riêng)</span>
               </div>
-              <div class="import-block import-block--disabled" aria-disabled="true" title="Tạm vô hiệu hóa">
+              <div class="import-block" @click="mainMenuVisible = false; markdownImportDialogVisible = true">
                 <span class="icon"><i-custom:file-md /></span>
                 <span class="label">Markdown</span>
                 <span class="sub-label">(Dán văn bản)</span>
