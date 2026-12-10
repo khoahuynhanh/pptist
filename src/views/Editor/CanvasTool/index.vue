@@ -162,7 +162,7 @@
         #1F2937, khung đứt nét + mũi tên (ngang: A trong khung ngang + mũi
         tên phải; dọc: A xoay dọc + mũi tên xuống; dummy: các dòng kẻ ngắn
         dài xen kẽ mô phỏng đoạn văn mẫu). -->
-        <span class="sub-tool-item sub-tool-icon" v-tooltip="'Hộp văn bản ngang'" @click="drawText(); closeSubTool()">
+        <span class="sub-tool-item sub-tool-icon" v-tooltip="'Hộp văn bản ngang'" @click="toggleTextDirection(false)">
           <svg class="text-tool-icon" viewBox="0 0 24 24" fill="none" stroke="#1F2937" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <rect x="2" y="6" width="15" height="12" rx="1" stroke-dasharray="3 2" />
             <path d="M6.5 15 L9.5 8.5 L12.5 15" />
@@ -171,7 +171,7 @@
             <path d="M20.2 10 L22.2 12 L20.2 14" />
           </svg>
         </span>
-        <span class="sub-tool-item sub-tool-icon" v-tooltip="'Hộp văn bản dọc'" @click="drawText(true); closeSubTool()">
+        <span class="sub-tool-item sub-tool-icon" v-tooltip="'Hộp văn bản dọc'" @click="toggleTextDirection(true)">
           <svg class="text-tool-icon" viewBox="0 0 24 24" fill="none" stroke="#1F2937" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <rect x="7" y="2" width="10" height="15" rx="1" stroke-dasharray="3 2" />
             <g transform="rotate(-90 12 9.5)">
@@ -287,11 +287,11 @@ import PopoverMenuItem from '@/components/PopoverMenuItem.vue'
 
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
-const { creatingElement, creatingCustomShape, splittingShape, showSelectPanel, showSearchPanel, showNotesPanel, showSymbolPanel, showImageLibPanel, animationPanelRequest, handleElement } = storeToRefs(mainStore)
+const { creatingElement, creatingCustomShape, splittingShape, showSelectPanel, showSearchPanel, showNotesPanel, showSymbolPanel, showImageLibPanel, animationPanelRequest, handleElement, handleElementId } = storeToRefs(mainStore)
 const { canUndo, canRedo } = storeToRefs(useSnapshotStore())
 const { theme, viewportRatio, viewportSize } = storeToRefs(slidesStore)
 
-const { redo, undo } = useHistorySnapshot()
+const { addHistorySnapshot, redo, undo } = useHistorySnapshot()
 
 const {
   scaleCanvas,
@@ -393,6 +393,20 @@ const drawText = (vertical = false) => {
     type: 'text',
     vertical,
   })
+}
+
+// Đổi hướng chữ: đang chọn 1 hộp chữ mà hướng khác với nút bấm thì đổi
+// ngay hộp đó thành ngang/dọc (1 lần = 1 Ctrl+Z, hàng công cụ vẫn mở để
+// chỉnh tiếp); chưa chọn hộp chữ nào, hoặc hộp đã đúng hướng rồi, thì
+// vào chế độ vẽ hộp chữ mới như cũ.
+const toggleTextDirection = (vertical: boolean) => {
+  if (handleElement.value?.type === 'text' && handleElement.value.vertical !== vertical) {
+    slidesStore.updateElement({ id: handleElementId.value, props: { vertical } })
+    addHistorySnapshot()
+    return
+  }
+  drawText(vertical)
+  closeSubTool()
 }
 
 // Chèn hộp chữ giả (Text dummy): hộp ngang 800x56 căn giữa slide, chiều cao
