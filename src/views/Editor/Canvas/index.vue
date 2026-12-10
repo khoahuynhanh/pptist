@@ -17,6 +17,12 @@
       v-if="creatingCustomShape"
       @created="data => insertCustomShape(data)"
     />
+    <SplitShapeLassoCanvas
+      v-if="splittingShape"
+      :elementId="activeElementIdList[0]"
+      @created="data => handleSplitRegionCreated(data)"
+      @cancelled="handleSplitRegionCancelled"
+    />
     <div 
       class="viewport-wrapper"
       :style="{
@@ -92,7 +98,8 @@
           :width="mouseSelection.width" 
           :height="mouseSelection.height" 
           :quadrant="mouseSelectionQuadrant"
-        />      
+        />
+        <SplitRegionDisplay v-if="splitRegion" />      
         <EditableElement 
           v-for="(element, index) in elementList" 
           :key="element.id"
@@ -157,6 +164,8 @@ import useCanvasElementList from '@/hooks/useCanvasElementList'
 import EditableElement from './EditableElement.vue'
 import ThumbnailElement from '@/views/components/ThumbnailSlide/ThumbnailElement.vue'
 import MouseSelection from './MouseSelection.vue'
+import SplitShapeLassoCanvas from './SplitShapeLassoCanvas.vue'
+import SplitRegionDisplay from './SplitRegionDisplay.vue'
 import ViewportBackground from './ViewportBackground.vue'
 import ElementFloatLayer from './ElementFloatLayer/index.vue'
 import AlignmentLine from './AlignmentLine.vue'
@@ -182,6 +191,8 @@ const {
   showBubbleMenu,
   creatingElement,
   creatingCustomShape,
+  splittingShape,
+  splitRegion,
   canvasScale,
   textFormatPainter,
   isEditingMaster,
@@ -362,6 +373,42 @@ const insertCustomShape = (data: CreateCustomShapeData) => {
 
   mainStore.setCreatingCustomShapeState(false)
 }
+
+// Vẽ xong vùng chọn để tách shape: đổi các điểm từ tọa độ trang sang tọa
+// độ slide rồi lưu vào store (không kẹp vào trong slide — shape có thể thò
+// ra ngoài slide, kẹp sẽ làm lệch phép cắt).
+const handleSplitRegionCreated = (data: { elementId: string, points: [number, number][] }) => {
+  mainStore.setSplittingShapeState(false)
+  if (!viewportRef.value) return
+  const viewportRect = viewportRef.value.getBoundingClientRect()
+  const slidePoints: [number, number][] = data.points.map(([x, y]) => [
+    (x - viewportRect.x) / canvasScale.value,
+    (y - viewportRect.y) / canvasScale.value,
+  ])
+  // Bỏ điểm trùng liên tiếp; vùng quá nhỏ (bấm nhầm) thì bỏ qua.
+  const cleaned: [number, number][] = []
+  for (const p of slidePoints) {
+    const last = cleaned[cleaned.length - 1]
+    if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.5) cleaned.push(p)
+  }
+  if (cleaned.length < 3) return
+  const xs = cleaned.map(p => p[0])
+  const ys = cleaned.map(p => p[1])
+  if (Math.max(...xs) - Math.min(...xs) < 2 || Math.max(...ys) - Math.min(...ys) < 2) return
+  mainStore.setSplitRegion({ elementId: data.elementId, points: cleaned })
+}
+
+const handleSplitRegionCancelled = () => {
+  mainStore.setSplittingShapeState(false)
+}
+
+// Đổi lựa chọn sang shape khác (hoặc bỏ chọn) thì vùng chọn cũ không còn
+// ý nghĩa → xóa để khỏi cắt nhầm.
+watch(activeElementIdList, () => {
+  if (splitRegion.value && (activeElementIdList.value.length !== 1 || activeElementIdList.value[0] !== splitRegion.value.elementId)) {
+    mainStore.setSplitRegion(null)
+  }
+})
 
 const contextmenus = (): ContextmenuItem[] => {
   return [

@@ -44,7 +44,7 @@
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
       </div>
-      <div class="insert-handler-item group-btn" :class="{ 'active': creatingCustomShape || creatingElement?.type === 'shape' }" v-tooltip="'Chèn hình'" :offset="10">
+      <div class="insert-handler-item group-btn" :class="{ 'active': creatingCustomShape || splittingShape || creatingElement?.type === 'shape' }" v-tooltip="'Chèn hình'" :offset="10">
         <Popover trigger="click" style="height: 100%;" v-model:value="shapePoolVisible" :offset="10">
           <template #content>
             <ShapePool @select="shape => drawShape(shape)" />
@@ -60,6 +60,9 @@
           </template>
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
+      </div>
+      <div class="insert-handler-item" :class="{ 'active': splittingShape }" v-tooltip="'Vẽ vùng chọn (tách hình)'" @click="startSplitShape()">
+        <i-icon-park-outline:tailoring class="icon" />
       </div>
       <div class="insert-handler-item group-btn" v-tooltip="'Chèn ảnh'">
         <FileInput style="height: 100%;" @change="files => insertImageElement(files)">
@@ -231,6 +234,8 @@ import useScaleCanvas from '@/hooks/useScaleCanvas'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useCreateElement from '@/hooks/useCreateElement'
 import useMergeShapes from '@/hooks/useMergeShapes'
+import useSplitShape from '@/hooks/useSplitShape'
+import message from '@/utils/message'
 
 import ShapePool from './ShapePool.vue'
 import LinePool from './LinePool.vue'
@@ -250,7 +255,7 @@ import PopoverMenuItem from '@/components/PopoverMenuItem.vue'
 
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
-const { creatingElement, creatingCustomShape, showSelectPanel, showSearchPanel, showNotesPanel, showSymbolPanel, showImageLibPanel, animationPanelRequest } = storeToRefs(mainStore)
+const { creatingElement, creatingCustomShape, splittingShape, showSelectPanel, showSearchPanel, showNotesPanel, showSymbolPanel, showImageLibPanel, animationPanelRequest } = storeToRefs(mainStore)
 const { canUndo, canRedo } = storeToRefs(useSnapshotStore())
 const { theme, viewportRatio, viewportSize } = storeToRefs(slidesStore)
 
@@ -353,6 +358,20 @@ const drawShape = (shape: ShapePoolItem) => {
 const drawCustomShape = () => {
   mainStore.setCreatingCustomShapeState(true)
   shapePoolVisible.value = false
+}
+// Vẽ vùng chọn để tách shape: chỉ khi đang chọn đúng 1 shape; bấm lại để tắt.
+const { getTargetShape } = useSplitShape()
+const startSplitShape = () => {
+  if (splittingShape.value) {
+    mainStore.setSplittingShapeState(false)
+    return
+  }
+  if (!getTargetShape()) {
+    message.warning('Hãy chọn đúng 1 hình (shape) rồi mới vẽ vùng chọn.')
+    return
+  }
+  mainStore.setSplitRegion(null)
+  mainStore.setSplittingShapeState(true)
 }
 // 根据路径插入形状
 const insertSvgPath = (path: string) => {
