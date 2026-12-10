@@ -1,5 +1,5 @@
 <template>
-  <div class="outline-editor">
+  <div class="outline-editor" ref="editorRef">
     <div class="item" 
       :class="[{ 'title': item.title }, `lv-${item.lv}`]"
       v-for="item in data"
@@ -20,9 +20,7 @@
 
       <div class="flag"></div>
     </div>
-    <div class="add-item">
-      <Button @click="handleAddItem">+ Thêm mục</Button>
-    </div>
+    <button class="outline-add-btn" type="button" @click="addNextItem">+ Thêm mục</button>
   </div>
 </template>
 
@@ -31,7 +29,6 @@ import { ref, nextTick, onMounted, watch } from 'vue'
 import { nanoid } from 'nanoid'
 import type { ContextmenuItem } from '@/components/Contextmenu/types'
 import Input from './Input.vue'
-import Button from './Button.vue'
 
 interface OutlineItem {
   id: string
@@ -50,6 +47,7 @@ const emit = defineEmits<{
 
 const data = ref<OutlineItem[]>([])
 const activeItemId = ref('')
+const editorRef = ref<HTMLElement | null>(null)
 
 watch(data, () => {
   let markdown = ''
@@ -106,8 +104,8 @@ const handleFocus = (id: string) => {
   activeItemId.value = id
 
   nextTick(() => {
-    const editableRef = document.querySelector(`.outline-editor .item[data-id="${id}"] .editable-text input`) as HTMLInputElement | null
-    if (editableRef) editableRef.focus()
+    const editableRef = editorRef.value?.querySelector('.editable-text input') as HTMLInputElement | null
+    editableRef?.focus()
   })
 }
 
@@ -127,23 +125,24 @@ const handleEnter = (e: Event, item: OutlineItem) => {
   activeItemId.value = ''
 
   if (item.title) {
-    // Enter trên tiêu đề: thêm 1 mục con bên dưới nó rồi focus vào ô mới
-    const newItemId = addItem(item.id, 'next', '')
+    // Enter trên tiêu đề (Chủ đề/Chương/Mục): thêm một mục con ngay sau nó rồi sửa luôn
+    const content = item.lv === 1 ? 'Chương mới' : item.lv === 2 ? 'Mục mới' : 'Ý mới'
+    const newItemId = addItem(item.id, 'next', content)
     if (newItemId) {
       nextTick(() => {
         handleFocus(newItemId)
       })
     }
+    return
   }
-  else {
-    const index = data.value.findIndex(_item => _item.id === item.id)
-    const newItemId = nanoid()
-    data.value.splice(index + 1, 0, { id: newItemId, content: '', lv: 4 })
 
-    nextTick(() => {
-      handleFocus(newItemId)
-    })
-  }
+  const index = data.value.findIndex(_item => _item.id === item.id)
+  const newItemId = nanoid()
+  data.value.splice(index + 1, 0, { id: newItemId, content: '', lv: 4 })
+
+  nextTick(() => {
+    handleFocus(newItemId)
+  })
 }
 
 const handleBackspace = (e: Event, item: OutlineItem) => {
@@ -153,19 +152,15 @@ const handleBackspace = (e: Event, item: OutlineItem) => {
   }
 }
 
-const handleAddItem = () => {
-  if (!data.value.length) {
-    // Chưa có mục nào: thêm 1 chương mới (tiêu đề lv-2)
-    const id = nanoid()
-    data.value.push({ id, content: '', lv: 2, title: true })
-    nextTick(() => handleFocus(id))
-    return
-  }
+const addNextItem = () => {
   const last = data.value[data.value.length - 1]
   if (!last) return
-  const newId = addItem(last.id, 'next', '')
-  if (newId) {
-    nextTick(() => handleFocus(newId))
+  const content = last.lv === 1 ? 'Chương mới' : last.lv === 2 ? 'Mục mới' : 'Ý mới'
+  const newItemId = addItem(last.id, 'next', content)
+  if (newItemId) {
+    nextTick(() => {
+      handleFocus(newItemId)
+    })
   }
 }
 
@@ -378,8 +373,15 @@ const contextmenus = (el: HTMLElement): ContextmenuItem[] => {
   .item.lv-4 .flag::after {
     opacity: 0;
   }
-  .add-item {
-    margin-top: 8px;
+  .outline-add-btn {
+    margin: 8px 0 0 11px;
+    padding: 4px 12px;
+    border: 1px solid $themeColor;
+    border-radius: $borderRadius;
+    background-color: #fff;
+    color: $themeColor;
+    font-size: 13px;
+    cursor: pointer;
   }
 }
 </style>

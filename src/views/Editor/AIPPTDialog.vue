@@ -2,7 +2,7 @@
   <div class="aippt-dialog">
     <div class="header">
       <span class="title">AIPPT</span>
-      <span class="subtite" v-if="step === 'outline'">Xác nhận dàn ý bên dưới (bấm để sửa nội dung, chuột phải để thêm/xóa mục dàn ý), rồi bấm Tạo để tạo PPT</span>
+      <span class="subtite" v-if="step === 'outline'">Bước 2/2 — Xem và sửa dàn ý bên dưới, rồi bấm Tạo PPT</span>
     </div>
     
     <template v-if="step === 'setup'">
@@ -20,13 +20,21 @@
       </Input>
     </template>
     <div class="preview" v-if="step === 'outline'">
-      <div class="outline-title">Dàn ý</div>
-      <pre ref="outlineRef" v-if="outlineCreating">{{ outline }}</pre>
-       <div class="outline-view" v-else>
-         <OutlineEditor v-model:value="outline" />
-       </div>
+      <template v-if="outlineCreating">
+        <pre ref="outlineRef">{{ outline }}</pre>
+        <div class="outline-hint">AI đang viết dàn ý — xong bạn sửa ngay tại đây, không cần mở chỗ khác</div>
+      </template>
+      <div v-else>
+        <div class="outline-head">
+          <span class="outline-title">Dàn ý</span>
+          <span class="outline-hint">Bấm vào một dòng để sửa ngay tại đây, chuột phải để thêm/xóa mục</span>
+        </div>
+        <div class="outline-view">
+          <OutlineEditor v-model:value="outline" />
+        </div>
+      </div>
       <div class="btns" v-if="!outlineCreating">
-        <Button class="btn" type="primary" @click="createPPT()">Tạo</Button>
+        <Button class="btn" type="primary" @click="createPPT()">Tạo PPT từ dàn ý này</Button>
         <Button class="btn" title="Tải lên tệp mẫu định dạng .pptist" @click="uploadLocalTemplate()">Dùng mẫu trên máy</Button>
         <Button class="btn" @click="outline = ''; step = 'setup'">Quay lại tạo lại</Button>
       </div>
@@ -287,10 +295,21 @@ const uploadLocalTemplate = () => {
   }
 }
 .preview {
-  .outline-title {
-    font-size: 16px;
-    font-weight: 700;
-    margin-bottom: 10px;
+  .outline-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+
+    .outline-title {
+      font-weight: 700;
+      font-size: 16px;
+    }
+  }
+  .outline-hint {
+    color: #888;
+    font-size: 12px;
+    margin-bottom: 15px;
   }
   pre {
     max-height: 450px;
