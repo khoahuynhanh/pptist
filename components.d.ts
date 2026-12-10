@@ -141,8 +141,6 @@ declare module 'vue' {
     'IIconParkOutline:text': typeof import('~icons/icon-park-outline/text')['default']
     'IIconParkOutline:textBold': typeof import('~icons/icon-park-outline/text-bold')['default']
     'IIconParkOutline:textItalic': typeof import('~icons/icon-park-outline/text-italic')['default']
-    'IIconParkOutline:textRotationDown': typeof import('~icons/icon-park-outline/text-rotation-down')['default']
-    'IIconParkOutline:textRotationNone': typeof import('~icons/icon-park-outline/text-rotation-none')['default']
     'IIconParkOutline:textUnderline': typeof import('~icons/icon-park-outline/text-underline')['default']
     'IIconParkOutline:theme': typeof import('~icons/icon-park-outline/theme')['default']
     'IIconParkOutline:transform': typeof import('~icons/icon-park-outline/transform')['default']

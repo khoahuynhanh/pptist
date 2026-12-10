@@ -157,9 +157,39 @@
       <span class="sub-tool-title">{{ subToolTitle }}</span>
       <Divider type="vertical" style="height: 20px;" />
       <template v-if="activeSubTool === 'text'">
-        <span class="sub-tool-item" @click="drawText(); closeSubTool()"><i-icon-park-outline:text-rotation-none class="icon" />Hộp văn bản ngang</span>
-        <span class="sub-tool-item" @click="drawText(true); closeSubTool()"><i-icon-park-outline:text-rotation-down class="icon" />Hộp văn bản dọc</span>
-        <span class="sub-tool-item" @click="textDummyVisible = true; closeSubTool()"><i-icon-park-outline:align-text-left class="icon" />Text dummy</span>
+        <!-- 3 mục chèn chữ chỉ hiện icon (không chữ giải thích), tooltip hiện
+        tên khi rê chuột. Icon vẽ theo mẫu word_text_tools_icons: nét mảnh
+        #1F2937, khung đứt nét + mũi tên (ngang: A trong khung ngang + mũi
+        tên phải; dọc: A xoay dọc + mũi tên xuống; dummy: các dòng kẻ ngắn
+        dài xen kẽ mô phỏng đoạn văn mẫu). -->
+        <span class="sub-tool-item sub-tool-icon" v-tooltip="'Hộp văn bản ngang'" @click="drawText(); closeSubTool()">
+          <svg class="text-tool-icon" viewBox="0 0 24 24" fill="none" stroke="#1F2937" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="6" width="15" height="12" rx="1" stroke-dasharray="3 2" />
+            <path d="M6.5 15 L9.5 8.5 L12.5 15" />
+            <path d="M7.7 12.8 L11.3 12.8" />
+            <path d="M18.5 12 H22" />
+            <path d="M20.2 10 L22.2 12 L20.2 14" />
+          </svg>
+        </span>
+        <span class="sub-tool-item sub-tool-icon" v-tooltip="'Hộp văn bản dọc'" @click="drawText(true); closeSubTool()">
+          <svg class="text-tool-icon" viewBox="0 0 24 24" fill="none" stroke="#1F2937" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="7" y="2" width="10" height="15" rx="1" stroke-dasharray="3 2" />
+            <g transform="rotate(-90 12 9.5)">
+              <path d="M9 13 L12 6.5 L15 13" />
+              <path d="M10.2 11 L13.8 11" />
+            </g>
+            <path d="M12 18.5 V22" />
+            <path d="M10 20.2 L12 22.2 L14 20.2" />
+          </svg>
+        </span>
+        <span class="sub-tool-item sub-tool-icon" v-tooltip="'Text dummy'" @click="textDummyVisible = true; closeSubTool()">
+          <svg class="text-tool-icon" viewBox="0 0 24 24" fill="none" stroke="#1F2937" stroke-width="1.8" stroke-linecap="round">
+            <path d="M4 6.5 H20" />
+            <path d="M4 10.8 H13" />
+            <path d="M4 15.2 H20" />
+            <path d="M4 19.5 H16" />
+          </svg>
+        </span>
         <!-- Đang chọn hộp chữ thì hiện luôn thông tin Text (font, cỡ, đậm/
         nghiêng, hoa/thường, màu, căn lề) ngay tại chỗ để chỉnh trực quan,
         khỏi phải sang panel phải. -->
@@ -543,6 +573,19 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
     .icon {
       font-size: 16px;
       margin-right: 6px;
+    }
+
+    // Mục chỉ có icon (3 mục chèn chữ): nút vuông 28px, icon 20px.
+    &.sub-tool-icon {
+      width: 28px;
+      padding: 0;
+      justify-content: center;
+
+      .text-tool-icon {
+        width: 20px;
+        height: 20px;
+        flex: none;
+      }
     }
   }
 }
