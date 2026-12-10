@@ -690,6 +690,7 @@ export default () => {
             if (linkOption) options.hyperlink = linkOption
           }
           if (el.filters?.opacity) options.transparency = 100 - parseInt(el.filters?.opacity)
+          if (el.altText) options.altText = el.altText
           if (el.clip) {
             if (el.clip.shape === 'ellipse') options.rounding = true
 

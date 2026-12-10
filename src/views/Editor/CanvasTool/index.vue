@@ -44,7 +44,7 @@
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
       </div>
-      <div class="insert-handler-item group-btn" :class="{ 'active': creatingCustomShape || splittingShape || creatingElement?.type === 'shape' }" v-tooltip="'Chèn hình'" :offset="10">
+      <div class="insert-handler-item group-btn" :class="{ 'active': creatingCustomShape || creatingElement?.type === 'shape' }" v-tooltip="'Chèn hình'" :offset="10">
         <Popover trigger="click" style="height: 100%;" v-model:value="shapePoolVisible" :offset="10">
           <template #content>
             <ShapePool @select="shape => drawShape(shape)" />
@@ -60,9 +60,6 @@
           </template>
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
-      </div>
-      <div class="insert-handler-item" :class="{ 'active': splittingShape }" v-tooltip="'Vẽ vùng chọn (tách hình)'" @click="startSplitShape()">
-        <i-icon-park-outline:tailoring class="icon" />
       </div>
       <div class="insert-handler-item group-btn" v-tooltip="'Chèn ảnh'">
         <FileInput style="height: 100%;" @change="files => insertImageElement(files)">
@@ -150,8 +147,9 @@
             <SlideAnimationPanel />
           </div>
         </template>
-        <span class="handler-item viewport-size" :class="{ 'active': slideAnimationVisible }" v-tooltip="'Chuyển slide'">
+        <span class="handler-item viewport-size anim-btn" :class="{ 'active': slideAnimationVisible }" v-tooltip="'Chuyển slide — hiệu ứng chuyển cảnh giữa các slide'">
           <i-icon-park-outline:slide-two />
+          <span class="anim-label">Chuyển slide</span>
         </span>
       </Popover>
       <Popover trigger="click" v-model:value="elementAnimationVisible" :offset="10">
@@ -161,8 +159,9 @@
             <ElementAnimationPanel compact />
           </div>
         </template>
-        <span class="handler-item viewport-size" :class="{ 'active': elementAnimationVisible }" v-tooltip="'Hiệu ứng'">
+        <span class="handler-item viewport-size anim-btn" :class="{ 'active': elementAnimationVisible }" v-tooltip="'Hiệu ứng — hiệu ứng xuất hiện của phần tử đang chọn'">
           <i-icon-park-outline:effects />
+          <span class="anim-label">Hiệu ứng</span>
         </span>
       </Popover>
       <Divider type="vertical" style="height: 20px; margin: 0 4px;" />
@@ -221,7 +220,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, nextTick } from 'vue'
+import { ref, nextTick, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore, useSnapshotStore } from '@/store'
 import { compressImageFile } from '@/utils/imageCompress'
@@ -232,8 +231,6 @@ import useScaleCanvas from '@/hooks/useScaleCanvas'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useCreateElement from '@/hooks/useCreateElement'
 import useMergeShapes from '@/hooks/useMergeShapes'
-import useSplitShape from '@/hooks/useSplitShape'
-import message from '@/utils/message'
 
 import ShapePool from './ShapePool.vue'
 import LinePool from './LinePool.vue'
@@ -253,7 +250,7 @@ import PopoverMenuItem from '@/components/PopoverMenuItem.vue'
 
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
-const { creatingElement, creatingCustomShape, splittingShape, showSelectPanel, showSearchPanel, showNotesPanel, showSymbolPanel, showImageLibPanel } = storeToRefs(mainStore)
+const { creatingElement, creatingCustomShape, showSelectPanel, showSearchPanel, showNotesPanel, showSymbolPanel, showImageLibPanel, animationPanelRequest } = storeToRefs(mainStore)
 const { canUndo, canRedo } = storeToRefs(useSnapshotStore())
 const { theme, viewportRatio, viewportSize } = storeToRefs(slidesStore)
 
@@ -270,6 +267,15 @@ const canvasScalePresetList = [200, 150, 125, 100, 75, 50]
 const canvasScaleVisible = ref(false)
 const slideAnimationVisible = ref(false)
 const elementAnimationVisible = ref(false)
+
+// Menu chuột phải nhờ mở panel Chuyển slide / Hiệu ứng: popover nằm ở
+// đây nên đọc yêu cầu từ store rồi mở, xong xóa yêu cầu.
+watch(animationPanelRequest, kind => {
+  if (!kind) return
+  if (kind === 'slide') slideAnimationVisible.value = true
+  else elementAnimationVisible.value = true
+  mainStore.clearAnimationPanelRequest()
+})
 
 const applyCanvasPresetScale = (value: number) => {
   setCanvasScalePercentage(value)
@@ -347,20 +353,6 @@ const drawShape = (shape: ShapePoolItem) => {
 const drawCustomShape = () => {
   mainStore.setCreatingCustomShapeState(true)
   shapePoolVisible.value = false
-}
-// Vẽ vùng chọn để tách shape: chỉ khi đang chọn đúng 1 shape; bấm lại để tắt.
-const { getTargetShape } = useSplitShape()
-const startSplitShape = () => {
-  if (splittingShape.value) {
-    mainStore.setSplittingShapeState(false)
-    return
-  }
-  if (!getTargetShape()) {
-    message.warning('Hãy chọn đúng 1 hình (shape) rồi mới vẽ vùng chọn.')
-    return
-  }
-  mainStore.setSplitRegion(null)
-  mainStore.setSplittingShapeState(true)
 }
 // 根据路径插入形状
 const insertSvgPath = (path: string) => {
@@ -601,6 +593,15 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
   .viewport-size {
     font-size: 13px;
   }
+
+  // Nhãn chữ cạnh 2 icon Chuyển slide / Hiệu ứng để người mới biết đó
+  // là gì (trước đây chỉ có icon không chữ). Màn hẹp thì ẩn nhãn, chỉ
+  // giữ icon + tooltip như cũ để khỏi tràn thanh công cụ.
+  .anim-btn .anim-label {
+    font-size: 12px;
+    margin-left: 5px;
+    white-space: nowrap;
+  }
 }
 
 @media screen and (width <= 1366px) {
@@ -612,6 +613,9 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
 }
 @media screen and (width <= 1200px) {
   .right-handler .text {
+    display: none;
+  }
+  .right-handler .anim-label {
     display: none;
   }
   .more > .handler-item {

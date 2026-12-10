@@ -192,6 +192,10 @@ const contextmenus = (): ContextmenuItem[] => {
       handler: props.openLinkDialog,
     },
     {
+      text: 'Hiệu ứng',
+      handler: () => mainStore.requestAnimationPanel('element'),
+    },
+    {
       text: props.elementInfo.groupId ? 'Hủy nhóm' : 'Nhóm',
       subText: 'Ctrl + G',
       handler: props.elementInfo.groupId ? uncombineElements : combineElements,

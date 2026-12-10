@@ -50,7 +50,7 @@
               filter: filter,
             }" 
             @dragstart.prevent
-            alt=""
+            :alt="elementInfo.altText || ''"
           />
           <div class="color-mask"
             v-if="elementInfo.colorMask"

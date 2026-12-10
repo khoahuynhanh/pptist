@@ -50,6 +50,17 @@
       />
     </div>
 
+    <div class="row">
+      <div style="width: 40%;">Văn bản thay thế:</div>
+      <Input
+        :value="handleImageElement.altText || ''"
+        placeholder="Mô tả ảnh cho trình đọc màn hình"
+        style="width: 60%;"
+        @change="e => updateImage({ altText: (e.target as HTMLInputElement).value.trim() })"
+      />
+    </div>
+    <div class="alt-hint">Trình đọc màn hình sẽ đọc đoạn này thay cho ảnh. Để trống nếu ảnh chỉ để trang trí.</div>
+
     <Divider />
     <ElementColorMask />
     <Divider />
@@ -87,6 +98,7 @@ import ElementFlip from '../common/ElementFlip.vue'
 import ElementFilter from '../common/ElementFilter.vue'
 import ElementColorMask from '../common/ElementColorMask.vue'
 import FileInput from '@/components/FileInput.vue'
+import Input from '@/components/Input.vue'
 import Divider from '@/components/Divider.vue'
 import Button from '@/components/Button.vue'
 import ButtonGroup from '@/components/ButtonGroup.vue'
@@ -334,6 +346,13 @@ const setBackgroundImage = () => {
 .full-width-btn {
   width: 100%;
   margin-bottom: 10px;
+}
+.alt-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #94a3b8;
+  text-align: left;
+  margin: -4px 0 10px;
 }
 
 .clip {

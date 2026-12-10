@@ -89,6 +89,15 @@
       </Modal>
 
       <Modal
+        :visible="versionHistoryVisible"
+        :width="640"
+        closeButton
+        @update:visible="(visible) => versionHistoryVisible = visible"
+      >
+        <VersionHistoryDialog @close="versionHistoryVisible = false" />
+      </Modal>
+
+      <Modal
         :visible="showKeyDialog"
         :width="560"
         closeButton
@@ -152,6 +161,9 @@
       <div class="menu-item" v-tooltip="'Xuất'" @click="setDialogForExport('pptx')">
         <i-icon-park-outline:download class="icon" />
       </div>
+      <div class="menu-item" v-tooltip="'Lịch sử phiên bản'" @click="versionHistoryVisible = true">
+        <i-icon-park-outline:history class="icon" />
+      </div>
     </div>
 
     <Drawer
@@ -179,10 +191,11 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore, useDecksStore } from '@/store'
 import { lastSavedAt } from '@/utils/autosave'
+import { maybeAutoSaveVersion } from '@/utils/versionHistory'
 import message from '@/utils/message'
 import { ensureDriveAuth, driveConnected, clearDriveConnection } from '@/services/googleDrive'
 import {
@@ -204,6 +217,7 @@ import HotkeyDoc from './HotkeyDoc.vue'
 import SettingsPanel from '../SettingsPanel.vue'
 import MarkdownImportDialog from '../MarkdownImportDialog.vue'
 import CloudDecksDialog from '../CloudDecksDialog.vue'
+import VersionHistoryDialog from '../VersionHistoryDialog.vue'
 import TranslateDialog from '../TranslateDialog.vue'
 import DesignQADialog from '@/components/DesignQADialog.vue'
 import FileInput from '@/components/FileInput.vue'
@@ -269,6 +283,7 @@ const settingsDrawerVisible = ref(false)
 const markdownImportDialogVisible = ref(false)
 const designQADialogVisible = ref(false)
 const cloudDecksDialogVisible = ref(false)
+const versionHistoryVisible = ref(false)
 const cloudEnabled = ref(isCloudSaveEnabled())
 const editingTitle = ref(false)
 const titleValue = ref('')
@@ -337,6 +352,23 @@ const savedLabel = computed(() => {
     else if (cloudSaveStatus.value === 'error' || cloudSaveStatus.value === 'idle') label += ' · Drive chưa lưu'
   }
   return label
+})
+
+// Tự lưu phiên bản định kỳ: mỗi lần tự lưu xong thì kiểm tra — đủ 15 phút
+// và nội dung đã đổi so với phiên bản gần nhất thì lưu 1 phiên bản tự
+// động (quy tắc trong utils/versionHistory.ts).
+watch(lastSavedAt, () => {
+  const deckId = decksStore.activeDeckId
+  if (!deckId) return
+  void maybeAutoSaveVersion(deckId, {
+    slides: slidesStore.slides,
+    title: slidesStore.title,
+    theme: slidesStore.theme,
+    masters: slidesStore.masters,
+    defaultLayoutId: slidesStore.defaultLayoutId,
+    viewportSize: slidesStore.viewportSize,
+    viewportRatio: slidesStore.viewportRatio,
+  })
 })
 
 // Bật/tắt tự lưu lên Drive. Lúc bật: xin quyền Drive trước, rồi lưu ngay 1 lần.

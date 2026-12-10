@@ -319,6 +319,9 @@ export interface PPTImageElement extends PPTBaseElement {
   type: 'image'
   fixedRatio: boolean
   src: string
+  // Văn bản thay thế (alt text): trình đọc màn hình đọc đoạn này thay cho
+  // ảnh; xuất PPTX cũng ghi vào altText của ảnh.
+  altText?: string
   outline?: PPTElementOutline
   filters?: ImageElementFilters
   clip?: ImageElementClip

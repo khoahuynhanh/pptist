@@ -37,6 +37,26 @@ export interface AutosaveDraft {
   viewportRatio?: number
 }
 
+// 1 phiên bản trong Lịch sử phiên bản: snapshot đầy đủ của bài tại 1 thời
+// điểm (slides/theme/masters), để khôi phục khi xóa nhầm/ghi đè. Lưu cùng
+// DB IndexedDB với draft (localStorage chỉ ~5 MB, không chứa nổi bài có
+// ảnh base64). Giữ tối đa 20 bản/bài, bản cũ nhất tự xóa.
+export interface DeckVersion {
+  id: string
+  deckId: string
+  title: string
+  slides: Slide[]
+  theme?: SlideTheme
+  masters?: Master[]
+  defaultLayoutId?: string
+  viewportSize?: number
+  viewportRatio?: number
+  slideCount: number
+  createdAt: number
+  // true = tự lưu (định kỳ khi đang sửa), false = người dùng bấm lưu tay.
+  auto: boolean
+}
+
 const LEGACY_DRAFT_ID = 'current' as const
 const SAVE_DEBOUNCE_MS = 1000
 // Bài lớn thì chờ lâu hơn mới ghi draft: mỗi lần ghi là deep-copy toàn bài
@@ -64,6 +84,7 @@ const estimateSrcChars = (slides: Slide[]): number => {
 export const autosaveDb = new Dexie(AUTOSAVE_DB_NAME) as Dexie & {
   draft: EntityTable<AutosaveDraft, 'id'>
   globalMasters: EntityTable<LibraryMaster, 'id'>
+  versions: EntityTable<DeckVersion, 'id'>
 }
 
 autosaveDb.version(1).stores({
@@ -76,6 +97,14 @@ autosaveDb.version(1).stores({
 autosaveDb.version(2).stores({
   draft: 'id',
   globalMasters: 'id',
+})
+
+// Version 3: thêm store `versions` cho Lịch sử phiên bản (xem
+// utils/versionHistory.ts). Dexie tự nâng cấp DB cũ, dữ liệu cũ giữ nguyên.
+autosaveDb.version(3).stores({
+  draft: 'id',
+  globalMasters: 'id',
+  versions: 'id, deckId, createdAt',
 })
 
 // --- Manifest các tab đang mở (localStorage, đồng bộ với danh sách deck) ---

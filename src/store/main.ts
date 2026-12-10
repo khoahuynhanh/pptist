@@ -1,7 +1,7 @@
 import { customAlphabet } from 'nanoid'
 import { defineStore } from 'pinia'
 import { ToolbarStates } from '@/types/toolbar'
-import type { CreatingElement, ShapeFormatPainter, SplitRegion, TextFormatPainter } from '@/types/edit'
+import type { CreatingElement, ShapeFormatPainter, TextFormatPainter } from '@/types/edit'
 import type { DialogForExportTypes } from '@/types/export'
 import { type TextAttrs, defaultRichTextAttrs } from '@/utils/prosemirror/utils'
 import { type TableTextAttrs, defaultTableTextAttrs } from '@/utils/prosemirror/table'
@@ -26,8 +26,6 @@ export interface MainState {
   showBubbleMenu: boolean
   creatingElement: CreatingElement | null
   creatingCustomShape: boolean
-  splittingShape: boolean // Đang vẽ vùng chọn để tách shape
-  splitRegion: SplitRegion | null // Vùng chọn đã vẽ (đa giác kín, tọa độ slide), null là chưa có
   toolbarState: ToolbarStates
   clipingImageElementId: string
   adjustingPatternElementId: string
@@ -51,6 +49,9 @@ export interface MainState {
   showImageLibPanel: boolean
   showIconLibPanel: boolean
   imageLibPanelTab: 'search' | 'ai'
+  // Yêu cầu mở panel Chuyển slide / Hiệu ứng (đặt từ menu chuột phải;
+  // CanvasTool đọc rồi mở popover tương ứng). null = không có yêu cầu.
+  animationPanelRequest: 'slide' | 'element' | null
   showAIPPTDialog: boolean | 'running'
 }
 
@@ -76,8 +77,6 @@ export const useMainStore = defineStore('main', {
     showBubbleMenu: false, // 显示浮动菜单
     creatingElement: null, // 正在插入的元素信息，需要通过绘制插入的元素（文字、形状、线条）
     creatingCustomShape: false, // 正在绘制任意多边形
-    splittingShape: false, // Đang vẽ vùng chọn để tách shape
-    splitRegion: null, // Vùng chọn đã vẽ để tách shape, null là chưa có
     toolbarState: ToolbarStates.SLIDE_DESIGN, // 右侧工具栏状态
     clipingImageElementId: '', // 当前正在裁剪的图片ID  
     adjustingPatternElementId: '', // 当前正在调整填充图片的形状ID
@@ -101,6 +100,7 @@ export const useMainStore = defineStore('main', {
     showImageLibPanel: false, // 打开图片库面板
     showIconLibPanel: false, // 打开图标库面板
     imageLibPanelTab: 'search', // 图片库面板默认打开的选项卡
+    animationPanelRequest: null, // Yêu cầu mở panel Chuyển slide / Hiệu ứng
     showAIPPTDialog: false, // 打开AIPPT创建窗口
   }),
 
@@ -196,14 +196,6 @@ export const useMainStore = defineStore('main', {
     setCreatingCustomShapeState(state: boolean) {
       this.creatingCustomShape = state
     },
-
-    setSplittingShapeState(state: boolean) {
-      this.splittingShape = state
-    },
-
-    setSplitRegion(region: SplitRegion | null) {
-      this.splitRegion = region
-    },
   
     setToolbarState(toolbarState: ToolbarStates) {
       this.toolbarState = toolbarState
@@ -287,6 +279,16 @@ export const useMainStore = defineStore('main', {
 
     setImageLibPanelTab(tab: 'search' | 'ai') {
       this.imageLibPanelTab = tab
+    },
+
+    // Nhờ CanvasTool mở panel Chuyển slide / Hiệu ứng (dùng từ menu
+    // chuột phải — popover nằm trong CanvasTool nên không mở trực tiếp được).
+    requestAnimationPanel(kind: 'slide' | 'element') {
+      this.animationPanelRequest = kind
+    },
+
+    clearAnimationPanelRequest() {
+      this.animationPanelRequest = null
     },
 
     setIconLibPanelState(show: boolean) {
