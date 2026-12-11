@@ -72,10 +72,19 @@ const handleInput = debounce(function(isHanldeHistory = false) {
 // Vet boi den vung chon khi editor mat focus do plugin blurSelection ve;
 // bo chon phan tu (bam cho khac) thi gui meta clear de go vet, tranh sot
 // vet den tren slide.
+let clearBlurSelectionTimer: ReturnType<typeof setTimeout> | null = null
 watch(activeElementIdList, list => {
-  if (!list.includes(props.elementId) && editorView) {
-    editorView.dispatch(editorView.state.tr.setMeta(blurSelectionKey, { type: 'clear' }))
+  if (list.includes(props.elementId)) {
+    if (clearBlurSelectionTimer) clearTimeout(clearBlurSelectionTimer)
+    clearBlurSelectionTimer = null
+    return
   }
+  if (clearBlurSelectionTimer) clearTimeout(clearBlurSelectionTimer)
+  clearBlurSelectionTimer = setTimeout(() => {
+    if (editorView && !activeElementIdList.value.includes(props.elementId)) {
+      editorView.dispatch(editorView.state.tr.setMeta(blurSelectionKey, { type: 'clear' }))
+    }
+  }, 300)
 })
 
 const handleFocus = () => {
@@ -492,7 +501,10 @@ onUnmounted(() => {
 
   // Vet gia lap vung chon khi editor mat focus (xem showBlurSelection)
   :deep(.blur-selection-highlight) {
-    background: rgba(26, 115, 232, 0.35);
+    background: rgba(26, 115, 232, 0.45) !important;
+  }
+  :deep(.blur-selection-highlight *) {
+    background: transparent !important;
   }
 
   &.format-painter {
