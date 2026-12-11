@@ -88,6 +88,8 @@ watch(activeElementIdList, list => {
 })
 
 const handleFocus = () => {
+  // Focus lai thi go vet gia lap vung chon (plugin blurSelection)
+  if (editorView) editorView.dispatch(editorView.state.tr.setMeta(blurSelectionKey, { type: 'focus' }))
   // 多选且按下了ctrl或shift键时，不禁用全局快捷键
   if (!ctrlOrShiftKeyActive.value || activeElementIdList.value.length <= 1) {
     mainStore.setDisableHotkeysState(true)
@@ -108,6 +110,9 @@ const handleBlur = () => {
   handleInput(false)
   handleInput.flush()
   mainStore.setDisableHotkeysState(false)
+  // Mat focus (bam len toolbar) thi ve vet gia lap vung chon de user
+  // van thay dang chon doan nao (plugin blurSelection ghi nho vung chon)
+  if (editorView) editorView.dispatch(editorView.state.tr.setMeta(blurSelectionKey, { type: 'blur' }))
   emit('blur')
 }
 
