@@ -33,6 +33,7 @@
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useSlidesStore } from '@/store'
+import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import message from '@/utils/message'
 import { toFixed } from '@/utils/common'
 
@@ -47,6 +48,7 @@ const VIEWPORT_SIZE_MIN = 500
 const VIEWPORT_SIZE_MAX = 2000
 
 const slidesStore = useSlidesStore()
+const { addHistorySnapshot } = useHistorySnapshot()
 const { viewportRatio, viewportSize } = storeToRefs(slidesStore)
 
 const customViewportWidth = ref(toFixed(viewportSize.value))
@@ -64,6 +66,7 @@ const applyCustomViewportSize = () => {
 
   slidesStore.setViewportSize(width)
   slidesStore.setViewportRatio(height / width)
+  addHistorySnapshot()
   emit('close')
 }
 </script>

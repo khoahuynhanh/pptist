@@ -257,25 +257,50 @@ export default () => {
     }
   }
 
+  // Hàng đợi phím lật trang trình chiếu: throttle 500ms trailing:false cũ
+  // nuốt phím bấm dồn trong cửa sổ throttle; hàng đợi giữ lại mọi phím,
+  // xử lý 1 phím mỗi 350ms (khớp hiệu ứng chuyển slide ~0,35s), không chạy dồn.
+  const pendingSteps: ('next' | 'prev')[] = []
+  let stepTimer = 0
+  const processPendingSteps = () => {
+    const step = pendingSteps.shift()
+    if (!step) {
+      stepTimer = 0
+      return
+    }
+    if (step === 'prev') execPrev()
+    else execNext()
+    stepTimer = window.setTimeout(processPendingSteps, 350)
+  }
+  const enqueueStep = (step: 'next' | 'prev') => {
+    pendingSteps.push(step)
+    if (!stepTimer) processPendingSteps()
+  }
+
   // 快捷键翻页
-  const keydownListener = throttle(function(e: KeyboardEvent) {
+  const keydownListener = (e: KeyboardEvent) => {
     const key = e.key.toUpperCase()
 
-    if (key === KEYS.UP || key === KEYS.LEFT || key === KEYS.PAGEUP) execPrev()
+    if (key === KEYS.UP || key === KEYS.LEFT || key === KEYS.PAGEUP) enqueueStep('prev')
     else if (
-      key === KEYS.DOWN || 
+      key === KEYS.DOWN ||
       key === KEYS.RIGHT ||
-      key === KEYS.SPACE || 
+      key === KEYS.SPACE ||
       key === KEYS.ENTER ||
       key === KEYS.PAGEDOWN
-    ) execNext()
-  }, 500, { leading: true, trailing: false })
+    ) enqueueStep('next')
+  }
 
   onMounted(() => {
     if (!isAudienceMode) document.addEventListener('keydown', keydownListener)
   })
   onUnmounted(() => {
     if (!isAudienceMode) document.removeEventListener('keydown', keydownListener)
+    if (stepTimer) {
+      clearTimeout(stepTimer)
+      stepTimer = 0
+    }
+    pendingSteps.length = 0
     syncChannel?.close()
   })
 

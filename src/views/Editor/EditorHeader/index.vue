@@ -183,7 +183,7 @@ import { useMainStore, useSlidesStore, useDecksStore } from '@/store'
 import { lastSavedAt } from '@/utils/autosave'
 import { maybeAutoSaveVersion } from '@/utils/versionHistory'
 import message from '@/utils/message'
-import { ensureDriveAuth, driveConnected, clearDriveConnection } from '@/services/googleDrive'
+import { ensureDriveAuth, driveConnected, clearDriveConnection, DriveError } from '@/services/googleDrive'
 import {
   cloudSaveStatus,
   lastCloudSavedAt,
@@ -375,6 +375,8 @@ const toggleCloudSave = async () => {
       await saveDeckToDriveNow(true)
     }
     catch (e) {
+      // Xung đột: modal "Bản trên Drive mới hơn" đã mở ở App.vue, không toast trùng.
+      if (e instanceof DriveError && e.code === 'conflict') return
       message.error(e instanceof Error ? e.message : 'Lưu lên Drive thất bại')
     }
     message.success('Đã bật tự lưu lên Drive')
@@ -390,6 +392,8 @@ const saveToDriveNow = async () => {
     message.success('Đã lưu lên Drive')
   }
   catch (e) {
+    // Xung đột: modal "Bản trên Drive mới hơn" đã mở ở App.vue, không toast trùng.
+    if (e instanceof DriveError && e.code === 'conflict') return
     message.error(e instanceof Error ? e.message : 'Lưu lên Drive thất bại')
   }
 }

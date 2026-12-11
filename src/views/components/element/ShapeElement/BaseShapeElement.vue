@@ -190,6 +190,7 @@ watch(() => text.value.content, (content) => {
   display: flex;
   flex-direction: column;
   line-height: 1.5;
+  text-align: center;
   word-break: break-word;
   // Kẹp chữ ở mép shape, y đúng luật canvas (canvas: overflow hidden khi
   // không sửa); thumbnail không bao giờ sửa nên luôn kẹp.

@@ -1,5 +1,4 @@
 import Dexie, { type EntityTable } from 'dexie'
-import { databaseId } from '@/store/main'
 import type { Master, PPTElement, Slide, SlideTheme } from '@/types/slides'
 import { LOCALSTORAGE_KEY_DISCARDED_DB } from '@/configs/storage'
 
@@ -27,11 +26,24 @@ export interface Snapshot {
   // Dạng mới (nhiều master, cha-con).
   masters?: Master[]
   defaultLayoutId?: string
+  // Tiêu đề + khổ giấy lúc chụp — undo/redo khôi phục lại, nếu không đổi
+  // tên/đổi khổ giấy không hoàn tác được. Snapshot cũ không có 3 trường này
+  // thì giữ giá trị hiện tại, không crash.
+  title?: string
+  viewportSize?: number
+  viewportRatio?: number
   // Dạng phẳng cũ (nhiều master, chưa có layout con).
   defaultMasterId?: string
 }
 
 const databaseNamePrefix = 'PPTist'
+
+// Lịch sử hoàn tác dùng DB ổn định riêng, KHÔNG đặt tên theo phiên như
+// trước — theo đúng cách autosave.ts dùng 'PPTAutosaveDB': tên cố tình
+// KHÔNG chứa chuỗi 'PPTist' để deleteDiscardedDB() không xóa nó, nên lịch
+// sử giữ qua F5/đóng-mở app. DB theo phiên cũ vẫn được deleteDiscardedDB()
+// dọn theo quy tắc cũ.
+export const HISTORY_DB_NAME = 'PPTHistoryDB'
 
 // 删除失效/过期的数据库
 // 应用关闭时（关闭或刷新浏览器），会将其数据库ID记录在 localStorage 中，表示该ID指向的数据库已失效
@@ -59,7 +71,7 @@ export const deleteDiscardedDB = async () => {
   localStorage.removeItem(LOCALSTORAGE_KEY_DISCARDED_DB)
 }
 
-const db = new Dexie(`${databaseNamePrefix}_${databaseId}_${new Date().getTime()}`) as Dexie & {
+const db = new Dexie(HISTORY_DB_NAME) as Dexie & {
   snapshots: EntityTable<Snapshot, 'id'>,
   writingBoardImgs: EntityTable<writingBoardImg, 'id'>,
 }
@@ -73,5 +85,15 @@ db.version(1).stores({
   snapshots: '++id, deckId',
   writingBoardImgs: 'id',
 })
+
+// Dọn snapshot của các bài đã đóng (không còn trong danh sách tab mở),
+// tránh DB bền phình vô hạn vì tên DB giờ ổn định, không còn bị xóa mỗi phiên.
+export const deleteSnapshotsForClosedDecks = async (openDeckIds: string[]) => {
+  const keep = new Set(openDeckIds)
+  const deckIds = (await db.snapshots.orderBy('deckId').uniqueKeys()) as string[]
+  for (const deckId of deckIds) {
+    if (!keep.has(deckId)) await db.snapshots.where('deckId').equals(deckId).delete()
+  }
+}
 
 export { db }

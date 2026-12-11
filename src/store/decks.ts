@@ -125,6 +125,9 @@ const snapshotDataFromRecord = (record: DeckRecord): SnapshotData => ({
   master: clone(recordMasterElements(record)),
   masters: clone(record.masters),
   defaultLayoutId: record.defaultLayoutId,
+  title: record.title,
+  viewportSize: record.viewportSize,
+  viewportRatio: record.viewportRatio,
 })
 
 // Bài đã nạp vào slidesStore. Khác activeDeckId khi restoreDecks vừa đặt
@@ -251,9 +254,10 @@ export const useDecksStore = defineStore('decks', {
     // đồng bộ (ghi snapshot bài cũ, flush autosave, activateDeck bài mới,
     // refresh trạng thái Drive) đều chỉ chạm state riêng theo bài nên chạy
     // nền an toàn; snapshot bài cũ được chụp nội dung NGAY (đồng bộ) trước
-    // khi nạp bài mới, còn snapshot debounce 300ms của useHistorySnapshot
-    // nếu kịp chạy sau khi chuyển tab thì đọc slidesStore lúc đó (= bài
-    // mới) nên chỉ thêm 1 snapshot trùng của bài mới, không lẫn nội dung.
+    // khi nạp bài mới. Snapshot debounce của useHistorySnapshot nếu kịp chạy
+    // sau khi chuyển tab thì đọc slidesStore lúc đó (= bài mới) nhưng chỉ
+    // ghi khi nội dung khác snapshot tại cursor (onlyIfChanged) nên không
+    // thêm snapshot trùng của bài mới.
     async switchDeck(id: string): Promise<void> {
       const record = this.decks.find(deck => deck.id === id)
       if (!record) return
@@ -272,9 +276,12 @@ export const useDecksStore = defineStore('decks', {
             master: clone(slidesStore.masterElements),
             masters: clone(slidesStore.masters),
             defaultLayoutId: slidesStore.defaultLayoutId,
+            title: slidesStore.title,
+            viewportSize: slidesStore.viewportSize,
+            viewportRatio: slidesStore.viewportRatio,
           }
           // Ghi nền, không await để lượt nạp dưới đây chạy đồng bộ ngay.
-          void snapshotStore.addSnapshotData(oldId, oldSnapshot).catch((err) => {
+          void snapshotStore.addSnapshotData(oldId, oldSnapshot, undefined, true).catch((err) => {
             console.error('[Tab] Không ghi được snapshot bài cũ:', err)
           })
           void this.flushDeckSave(oldId)
@@ -328,7 +335,19 @@ export const useDecksStore = defineStore('decks', {
       if (!record) return
       const next = title || UNTITLED_TITLE
       record.title = next
-      if (id === this.activeDeckId) useSlidesStore().setTitle(next)
+      if (id === this.activeDeckId) {
+        useSlidesStore().setTitle(next)
+        // Đổi tên là 1 thao tác sửa: chụp snapshot ngay (chỉ khi tên thật sự
+        // đổi — addSnapshot(..., true) bỏ qua khi trùng) để Ctrl+Z hoàn tác
+        // được tên cũ.
+        void useSnapshotStore().addSnapshot(undefined, true)
+      }
+      else {
+        // Đổi tên tab không đang mở: chụp từ record (tên mới đã gán ở trên)
+        // để lần quay lại tab vẫn hoàn tác được tên cũ. Không dùng addSnapshot()
+        // vì nó đọc slidesStore (= bài đang mở khác).
+        void useSnapshotStore().addSnapshotData(id, snapshotDataFromRecord(record), undefined, true)
+      }
     },
 
     markDeckSaved(id: string, savedAt: number): void {

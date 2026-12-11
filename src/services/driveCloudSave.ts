@@ -3,6 +3,7 @@ import { getActivePinia } from 'pinia'
 import { useSlidesStore, useDecksStore } from '@/store'
 import { buildSpecificFileJson, hashPlaintext } from '@/utils/specificFile'
 import { decrypt, encrypt } from '@/utils/crypto'
+import message from '@/utils/message'
 import {
   DriveError,
   DRIVE_API_BASE,
@@ -203,6 +204,7 @@ function finishSave(content: string, fileId: string, deckId: string, fileName: s
   const now = Date.now()
   lsSet(cloudFileIdKey(deckId), fileId)
   lsSet(cloudUpdatedAtKey(deckId), String(now))
+  conflictOverrideByDeck.delete(deckId)
   lastSyncedContentByDeck.set(deckId, content)
   if (hash) lastSyncedHashByDeck.set(deckId, hash)
   // Chỉ cập nhật ref header khi bài vừa lưu là bài đang mở.
@@ -220,9 +222,11 @@ function finishSave(content: string, fileId: string, deckId: string, fileName: s
 
 async function driveErrorFromResponse(res: Response): Promise<DriveError> {
   let msg = `HTTP ${res.status}`
+  let reason = ''
   try {
-    const data = await res.json() as { error?: { message?: string } }
+    const data = await res.json() as { error?: { message?: string, errors?: { reason?: string }[] } }
     if (data?.error?.message) msg = data.error.message
+    reason = data?.error?.errors?.[0]?.reason || ''
   }
   catch {
     // Giữ nguyên mã lỗi HTTP.
@@ -231,7 +235,16 @@ async function driveErrorFromResponse(res: Response): Promise<DriveError> {
     invalidateDriveToken()
     return new DriveError('Phiên đăng nhập Google đã hết hạn. Hãy bấm “Ngắt kết nối” rồi kết nối lại.', 'expired')
   }
+  if (res.status === 429) {
+    return new DriveError('Google Drive đang giới hạn tốc độ, thử lại sau ít phút.', 'ratelimited')
+  }
   if (res.status === 403) {
+    if (reason === 'rateLimitExceeded' || reason === 'dailyLimitExceeded' || reason === 'userRateLimitExceeded') {
+      return new DriveError('Google Drive đang giới hạn tốc độ, thử lại sau ít phút.', 'ratelimited')
+    }
+    if (reason === 'storageQuotaExceeded') {
+      return new DriveError('Drive đã hết dung lượng, dọn bớt file rồi thử lại.', 'quota')
+    }
     invalidateDriveToken()
     return new DriveError('Quyền Drive đã thay đổi, bấm Kết nối lại.', 'scopechanged')
   }
@@ -297,85 +310,264 @@ export async function ensureCloudFolder(interactive = true): Promise<string> {
   return String(created.id)
 }
 
-// Upload 1 bản deck lên Drive: lần đầu POST tạo file mới, các lần sau PATCH
-// đè lên file cũ. Dùng chung cho lưu ngay và lưu tự động im lặng.
+// Xung đột lưu Drive (lỗi 2): bản trên Drive mới hơn bản local thì không
+// ghi đè im lặng. conflictOverrideByDeck ghi lại modifiedTime mà user đã
+// chọn "Giữ bản này" để lần lưu sau được ghi đè đúng bản đó; autosave bị
+// tạm dừng khi gặp xung đột cho tới khi user chọn hướng xử lý.
+// Giới hạn: hàng đợi chỉ có tác dụng trong cùng 1 tab, 2 tab cùng bấm lưu
+// đúng 1 lúc vẫn có thể đè nhau (chặn tuyệt đối cần If-Match/etag).
+const conflictOverrideByDeck = new Map<string, string>()
+const autosavePausedByConflict = new Set<string>()
+const conflictWarnedByDeck = new Set<string>()
+
+// Xung đột đang chờ user xử lý (lưu tay): App.vue theo dõi ref này để mở
+// modal "Bản trên Drive mới hơn".
+export const cloudConflict: Ref<{ deckId: string, modifiedTime: string } | null> = ref(null)
+
+// User chọn "Giữ bản này": cho phép ghi đè đúng bản Drive đó, mở lại autosave.
+export function keepLocalAfterConflict(): void {
+  const conflict = cloudConflict.value
+  if (!conflict) return
+  conflictOverrideByDeck.set(conflict.deckId, conflict.modifiedTime)
+  autosavePausedByConflict.delete(conflict.deckId)
+  conflictWarnedByDeck.delete(conflict.deckId)
+  cloudConflict.value = null
+}
+
+// Xóa trạng thái xung đột (vd user đã tải bản Drive về). Không có deckId
+// thì xóa hết.
+export function clearCloudConflict(deckId?: string): void {
+  if (!deckId) {
+    cloudConflict.value = null
+    autosavePausedByConflict.clear()
+    conflictWarnedByDeck.clear()
+    return
+  }
+  if (cloudConflict.value?.deckId === deckId) cloudConflict.value = null
+  autosavePausedByConflict.delete(deckId)
+  conflictWarnedByDeck.delete(deckId)
+}
+
+// Ném DriveError code 'conflict' khi bản trên Drive mới hơn giờ lưu Drive
+// gần nhất đã ghi (dung sai 5000ms). Lưu tay thì đặt cloudConflict để
+// App.vue mở modal; autosave thì chỉ tạm dừng (không mở modal).
+async function assertCloudNotNewer(deckId: string, interactive: boolean): Promise<void> {
+  if (!deckId) return
+  const meta = await getCloudFileMeta(deckId)
+  if (!meta) return
+  const cloudTime = Date.parse(meta.modifiedTime)
+  if (Number.isNaN(cloudTime)) return
+  if (conflictOverrideByDeck.get(deckId) === meta.modifiedTime) return
+  const lastSaved = getCloudSavedAt(deckId) ?? 0
+  if (cloudTime > lastSaved + 5000) {
+    if (interactive) cloudConflict.value = { deckId, modifiedTime: meta.modifiedTime }
+    else autosavePausedByConflict.add(deckId)
+    throw new DriveError('Bản trên Drive mới hơn bản này.', 'conflict')
+  }
+}
+
+// Upload 1 bản deck lên Drive bằng resumable upload: lần đầu POST tạo file
+// mới, các lần sau PATCH đè lên file cũ. Nội dung chia chunk 8MB, mỗi chunk
+// timeout riêng 120 giây; lỗi thoáng qua (timeout/mạng/giới hạn tốc độ/5xx)
+// thử lại tối đa 3 lần với backoff 1s/2s, hỏi lại offset trước khi gửi tiếp.
+// Dùng chung cho lưu ngay và lưu tự động im lặng.
 // File .pptist bị user xóa tay trên Drive thì PATCH trả 404 — lần lưu đó
-// tạo lại file mới bằng POST (chỉ thử lại 1 lần) và trả về id mới để phía
-// gọi lưu đè lên id cũ trong localStorage (qua finishSave).
+// tạo lại file mới bằng POST và trả về id mới để phía gọi lưu đè lên id cũ
+// trong localStorage (qua finishSave).
+const UPLOAD_CHUNK_SIZE = 8 * 1024 * 1024
+const UPLOAD_CHUNK_TIMEOUT_MS = 120000
+const UPLOAD_MAX_ATTEMPTS = 3
+
+// Mã lỗi không thử lại khi upload (hết hạn/quyền/xung đột/hết dung lượng/
+// không tìm thấy thì thử lại cũng vô ích).
+const NON_RETRYABLE_UPLOAD_CODES = new Set(['notfound', 'conflict', 'expired', 'scopechanged', 'quota'])
+
+const sleep = (ms: number): Promise<void> => new Promise(resolve => window.setTimeout(resolve, ms))
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  }
+  finally {
+    window.clearTimeout(timer)
+  }
+}
+
+// 'bytes=0-8388607' -> 8388608 (offset tiếp theo cần gửi).
+function parseRangeEnd(range: string | null): number {
+  if (!range) return 0
+  const m = /bytes=\d+-(\d+)/.exec(range)
+  return m ? Number(m[1]) + 1 : 0
+}
+
+// Hỏi server đã nhận tới đâu (PUT rỗng, server trả 308 + header Range;
+// đã xong thì trả 200/201 kèm id file).
+async function queryUploadOffset(sessionUri: string, total: number): Promise<{ offset: number, id?: string }> {
+  const res = await fetchWithTimeout(sessionUri, {
+    method: 'PUT',
+    headers: {
+      'Content-Length': '0',
+      'Content-Range': `bytes */${total}`,
+    },
+    body: '',
+  }, UPLOAD_CHUNK_TIMEOUT_MS)
+  if (res.status === 308) return { offset: parseRangeEnd(res.headers.get('Range')) }
+  if (res.ok) {
+    const data = await res.json() as { id?: string }
+    return { offset: total, id: data?.id ? String(data.id) : undefined }
+  }
+  throw await driveErrorFromResponse(res)
+}
+
+// Mở phiên resumable rồi gửi từng chunk 8MB. fileId null thì tạo file mới.
+async function uploadResumable(content: string, fileName: string, fileId: string | null, interactive: boolean, token: string): Promise<{ id: string }> {
+  const bytes = new TextEncoder().encode(content)
+  const total = bytes.byteLength
+  let folderId = ''
+  if (!fileId) folderId = await ensureCloudFolder(interactive)
+  const metadata = fileId
+    ? { name: fileName }
+    : { name: fileName, mimeType: 'application/octet-stream', parents: [folderId] }
+  let sessionUri = ''
+  let offset = 0
+  for (let attempt = 1; attempt <= UPLOAD_MAX_ATTEMPTS; attempt++) {
+    try {
+      if (!sessionUri) {
+        const startRes = await fetchWithTimeout(
+          fileId
+            ? `${UPLOAD_API_BASE}/${encodeURIComponent(fileId)}?uploadType=resumable`
+            : `${UPLOAD_API_BASE}?uploadType=resumable`,
+          {
+            method: fileId ? 'PATCH' : 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json; charset=UTF-8',
+              'X-Upload-Content-Type': 'application/octet-stream',
+              'X-Upload-Content-Length': String(total),
+            },
+            body: JSON.stringify(metadata),
+          },
+          UPLOAD_CHUNK_TIMEOUT_MS,
+        )
+        if (!startRes.ok) throw await driveErrorFromResponse(startRes)
+        sessionUri = startRes.headers.get('Location') || ''
+        if (!sessionUri) throw new DriveError('Google Drive không trả về phiên upload.', 'driveapi')
+        offset = 0
+      }
+      let stalled308 = 0
+      while (offset < total) {
+        const end = Math.min(offset + UPLOAD_CHUNK_SIZE, total)
+        const res = await fetchWithTimeout(sessionUri, {
+          method: 'PUT',
+          headers: {
+            'Content-Length': String(end - offset),
+            'Content-Range': `bytes ${offset}-${end - 1}/${total}`,
+          },
+          body: bytes.slice(offset, end),
+        }, UPLOAD_CHUNK_TIMEOUT_MS)
+        if (res.status === 308) {
+          const next = parseRangeEnd(res.headers.get('Range'))
+          if (next <= offset) {
+            stalled308++
+            if (stalled308 >= 3) throw new DriveError('Google Drive không báo tiến độ upload.', 'driveapi')
+            continue
+          }
+          stalled308 = 0
+          offset = next
+          continue
+        }
+        if (res.ok) {
+          const data = await res.json() as { id?: string }
+          if (!data?.id) throw new DriveError('Google Drive không trả về ID file.', 'driveapi')
+          return { id: String(data.id) }
+        }
+        throw await driveErrorFromResponse(res)
+      }
+      // Hết chunk mà chưa nhận 200/201 (chunk cuối trả 308): hỏi lại server.
+      const done = await queryUploadOffset(sessionUri, total)
+      if (done.id) return { id: done.id }
+      if (done.offset >= total) throw new DriveError('Google Drive không trả về ID file.', 'driveapi')
+      offset = done.offset
+    }
+    catch (e) {
+      if (e instanceof DriveError && NON_RETRYABLE_UPLOAD_CODES.has(e.code)) throw e
+      if (attempt >= UPLOAD_MAX_ATTEMPTS) {
+        if (e instanceof DriveError) throw e
+        if ((e as Error)?.name === 'AbortError') throw new DriveError('Google Drive không phản hồi trong 120 giây (quá thời gian chờ).', 'timeout')
+        throw new DriveError('Không gọi được Google Drive. Kiểm tra mạng rồi thử lại.', 'network')
+      }
+      // Thử lại: hỏi server đã nhận tới đâu rồi gửi tiếp từ đó.
+      try {
+        if (sessionUri) offset = (await queryUploadOffset(sessionUri, total)).offset
+      }
+      catch {
+        // Hỏi offset thất bại thì giữ offset cũ, gửi lại chunk đó.
+      }
+      await sleep(1000 * attempt)
+    }
+  }
+  throw new DriveError('Không gọi được Google Drive. Kiểm tra mạng rồi thử lại.', 'network')
+}
+
 async function uploadDeck(content: string, fileName: string, interactive: boolean, deckId: string = getActiveDeckId()): Promise<{ id: string }> {
   const existingId = deckId ? getCloudFileId(deckId) : ''
   const token = await getDriveAccessToken(interactive)
-
-  const doUpload = async (fileId: string | null): Promise<Response> => {
-    let folderId = ''
-    if (!fileId) folderId = await ensureCloudFolder(interactive)
-    const boundary = 'pptist-cloud-' + Math.random().toString(36).slice(2)
-    const metadata = fileId
-      ? { name: fileName }
-      : { name: fileName, mimeType: 'application/octet-stream', parents: [folderId] }
-    const body = [
-      `--${boundary}`,
-      'Content-Type: application/json; charset=UTF-8',
-      '',
-      JSON.stringify(metadata),
-      `--${boundary}`,
-      'Content-Type: application/octet-stream',
-      '',
-      content,
-      `--${boundary}--`,
-      '',
-    ].join('\r\n')
-    const url = fileId
-      ? `${UPLOAD_API_BASE}/${encodeURIComponent(fileId)}?uploadType=multipart`
-      : `${UPLOAD_API_BASE}?uploadType=multipart`
-    const controller = new AbortController()
-    const timer = window.setTimeout(() => controller.abort(), 20000)
-    try {
-      return await fetch(url, {
-        method: fileId ? 'PATCH' : 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': `multipart/related; boundary=${boundary}`,
-        },
-        body,
-        signal: controller.signal,
-      })
-    }
-    finally {
-      window.clearTimeout(timer)
-    }
-  }
+  await assertCloudNotNewer(deckId, interactive)
 
   try {
-    let res = await doUpload(existingId || null)
-    if (!res.ok && res.status === 404 && existingId) {
+    return await uploadResumable(content, fileName, existingId || null, interactive, token)
+  }
+  catch (e) {
+    if (e instanceof DriveError && e.code === 'notfound' && existingId) {
       // File cũ không còn trên Drive: bỏ id đã lưu để lần lưu sau không
       // PATCH vào id chết nữa, rồi tạo file mới bằng POST.
       if (deckId) lsSet(cloudFileIdKey(deckId), '')
-      res = await doUpload(null)
+      return await uploadResumable(content, fileName, null, interactive, token)
     }
-    if (!res.ok) throw await driveErrorFromResponse(res)
-    const data = await res.json() as { id?: string }
-    if (!data?.id) throw new DriveError('Google Drive không trả về ID file.', 'driveapi')
-    return { id: String(data.id) }
-  }
-  catch (e) {
     if (e instanceof DriveError) throw e
-    if ((e as Error)?.name === 'AbortError') throw new DriveError('Google Drive không phản hồi trong 20 giây (quá thời gian chờ).', 'timeout')
+    if ((e as Error)?.name === 'AbortError') throw new DriveError('Google Drive không phản hồi trong 120 giây (quá thời gian chờ).', 'timeout')
     throw new DriveError('Không gọi được Google Drive. Kiểm tra mạng rồi thử lại.', 'network')
   }
+}
+
+// Hàng đợi lưu theo từng bài (lỗi 1): lưu tay và autosave của cùng 1 bài
+// xếp hàng nối tiếp nhau, không chạy song song đè nhau nữa. Mỗi bài có
+// 1 chuỗi promise riêng; bài khác nhau vẫn lưu song song được.
+const saveQueueByDeck = new Map<string, Promise<void>>()
+function enqueueDriveSave(deckId: string, task: () => Promise<void>): Promise<void> {
+  const prev = saveQueueByDeck.get(deckId) ?? Promise.resolve()
+  const run = prev.then(task, task)
+  saveQueueByDeck.set(deckId, run.catch(() => {}))
+  return run
 }
 
 // Lưu ngay bản hiện tại lên Drive (người dùng bấm nút). Lỗi thì
 // cloudSaveStatus = 'error' rồi throw để phía gọi hiện thông báo.
 export async function saveDeckToDriveNow(interactive: boolean): Promise<void> {
+  const deckId = getActiveDeckId()
+  if (!deckId) {
+    cloudSaveStatus.value = 'error'
+    throw new DriveError('Chưa có bài nào đang mở.', 'driveapi')
+  }
+  return enqueueDriveSave(deckId, () => saveDeckToDriveNowInner(interactive, deckId))
+}
+
+async function saveDeckToDriveNowInner(interactive: boolean, deckId: string): Promise<void> {
+  // Bài đã chuyển tab trong lúc xếp hàng thì bỏ qua: slidesStore lúc này
+  // là bài khác, lưu nữa sẽ ghi nhầm nội dung sang file của bài cũ.
+  if (deckId !== getActiveDeckId()) return
   cloudSaveStatus.value = 'saving'
   try {
-    const deckId = getActiveDeckId()
-    if (!deckId) throw new DriveError('Chưa có bài nào đang mở.', 'driveapi')
     await getDriveAccessToken(interactive)
     const plaintext = buildSpecificFileJson(getSlidesStore().slides)
     const hash = hashPlaintext(plaintext)
+    // Nội dung chưa đổi so với bản vừa lưu/tải về thì khỏi mã hóa + upload lại.
+    if (lastSyncedHashByDeck.get(deckId) === hash) {
+      cloudSaveStatus.value = 'saved'
+      return
+    }
     const content = encrypt(plaintext)
     const fileName = resolveUniqueFileName(deckFileName(), deckId)
     const { id } = await uploadDeck(content, fileName, interactive, deckId)
@@ -388,12 +580,20 @@ export async function saveDeckToDriveNow(interactive: boolean): Promise<void> {
 }
 
 let saveTimer: number | null = null
+let retryTimer: number | null = null
 
 async function runScheduledSave(): Promise<void> {
-  // Chỉ lưu BÀI ĐANG MỞ — nội dung lấy từ useSlidesStore như cũ (slidesStore
-  // luôn là bài đang mở).
   const deckId = getActiveDeckId()
   if (!deckId) return
+  // Autosave đang tạm dừng vì xung đột thì không lưu nữa.
+  if (autosavePausedByConflict.has(deckId)) return
+  return enqueueDriveSave(deckId, () => runScheduledSaveInner(deckId))
+}
+
+async function runScheduledSaveInner(deckId: string): Promise<void> {
+  // Chỉ lưu BÀI ĐANG MỞ — nội dung lấy từ useSlidesStore như cũ (slidesStore
+  // luôn là bài đang mở).
+  if (deckId !== getActiveDeckId()) return
   // So sánh bằng hash plaintext TRƯỚC khi mã hóa: chưa đổi thì về ngay,
   // khỏi trả ~2,4 s mã hóa + ~3,4 s giải mã 2 bản như trước. Hash của bản
   // vừa lưu/tải về được ghi ở finishSave/noteCloudHash.
@@ -422,10 +622,25 @@ async function runScheduledSave(): Promise<void> {
     const { id } = await uploadDeck(content, fileName, false, deckId)
     finishSave(content, id, deckId, fileName, hash)
   }
-  catch {
-    // Lưu im lặng thất bại: chỉ đổi trạng thái, không throw, không toast,
-    // không mở popup.
+  catch (e) {
+    // Lưu im lặng thất bại: chỉ đổi trạng thái + toast 1 lần + hẹn thử lại
+    // sau 30 giây, không throw, không mở popup.
     cloudSaveStatus.value = 'error'
+    if (e instanceof DriveError && e.code === 'conflict') {
+      autosavePausedByConflict.add(deckId)
+      if (!conflictWarnedByDeck.has(deckId)) {
+        conflictWarnedByDeck.add(deckId)
+        message.warning('Bản trên Drive mới hơn bản này — đã tạm dừng tự lưu để không ghi đè. Bấm “Lưu lên Drive ngay” để chọn giữ bản nào.')
+      }
+      return
+    }
+    message.warning('Tự lưu Drive thất bại: ' + (e instanceof Error ? e.message : 'lỗi không rõ') + ' Sẽ thử lại sau 30 giây.')
+    if (retryTimer === null) {
+      retryTimer = window.setTimeout(() => {
+        retryTimer = null
+        void runScheduledSave()
+      }, 30000)
+    }
   }
 }
 
@@ -442,6 +657,25 @@ export function scheduleCloudSave(deckId?: string): void {
     saveTimer = null
     void runScheduledSave()
   }, 10000)
+}
+
+// Lưu Drive ngay (bỏ qua debounce 10s + hẹn thử lại 30s): dùng khi đóng tab.
+// Trả false khi chưa bật lưu Drive hoặc chưa có bài mở; ngược lại đã xếp
+// 1 lần lưu và trả true. Lưu là bất đồng bộ nên không chờ được kết quả ở đây.
+export function flushCloudSaveNow(): boolean {
+  if (!isCloudSaveEnabled()) return false
+  const deckId = getActiveDeckId()
+  if (!deckId) return false
+  if (saveTimer !== null) {
+    window.clearTimeout(saveTimer)
+    saveTimer = null
+  }
+  if (retryTimer !== null) {
+    window.clearTimeout(retryTimer)
+    retryTimer = null
+  }
+  void runScheduledSave()
+  return true
 }
 
 export interface CloudDeckInfo {

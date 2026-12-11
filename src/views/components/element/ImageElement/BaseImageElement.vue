@@ -26,6 +26,7 @@
             :src="elementInfo.src" 
             :draggable="false"
             decoding="async"
+            loading="lazy"
             :style="{
               top: imgPosition.top,
               left: imgPosition.left,

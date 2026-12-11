@@ -62,7 +62,7 @@
       >
         <template v-slot:default="props">
           <div class="img-item">
-            <img :src="props.src" :style="{ aspectRatio: props.width && props.height ? `${props.width} / ${props.height}` : undefined }">
+            <img loading="lazy" :src="props.src" :style="{ aspectRatio: props.width && props.height ? `${props.width} / ${props.height}` : undefined }">
             <div class="mask">
               <Button type="primary" size="small" @click="insertImage(props.src)">Chèn</Button>
             </div>
@@ -140,7 +140,10 @@ const { createImageElement } = useCreateElement()
 // 800px thì là url gốc) — tải về nén rồi chèn; fetch/nén lỗi thì chèn thẳng
 // URL gốc như cũ, không chặn user.
 const insertImage = (src: string) => {
-  compressImageUrl(src).then(({ dataUrl }) => createImageElement(dataUrl))
+  compressImageUrl(src).then(({ dataUrl }) => {
+    createImageElement(dataUrl)
+    close()
+  })
 }
 
 const imgs = ref<ImageItem[]>([])
@@ -148,7 +151,7 @@ const loading = ref(false)
 const orientationVisible = ref(false)
 const searchWord = ref('')
 const page = ref(1)
-const perPage = ref(50)
+const perPage = ref(10)
 const total = ref(0)
 const max = ref(500)
 const orientation = ref<Orientation>('all')

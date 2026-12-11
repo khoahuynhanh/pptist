@@ -198,7 +198,21 @@ export const collectUsedFonts = (slides: unknown[]): string[] => {
 // ---------------------------------------------------------------------------
 
 const HIDDEN_TEXT_TOLERANCE_PT = 1
-const BRACKET_PROMPT_RE = /^\[.*\]$/
+const BRACKET_PROMPT_WORDS = new Set(['title', 'subtitle', 'summary', 'content', 'text', 'description', 'heading', 'caption', 'footer', 'date', 'name', 'lorem ipsum', 'tiêu đề', 'phụ đề', 'nội dung', 'tóm tắt', 'mô tả', 'chú thích', 'ghi chú', 'tên', 'ngày'])
+const BRACKET_PROMPT_START_RE = /^(click to add|add |type |enter |insert |your |nhập |điền |thêm |ghi |viết |nhấn )/i
+
+// Chỉ coi chữ trong ngoặc vuông là chữ nhắc mẫu khi nội dung là từ nhắc
+// quen thuộc (title/summary/...) hoặc bắt đầu bằng động từ nhắc nhập;
+// chữ thật như [1], [2026], [Nhóm 1], [Lưu ý] được giữ nguyên.
+const isBracketPrompt = (text: string): boolean => {
+  const match = /^\[(.*)\]$/.exec(text)
+  if (!match) return false
+  const inner = match[1].trim().replace(/…+$/, '').trim()
+  if (!inner) return false
+  if (/\d/.test(inner)) return false
+  if (BRACKET_PROMPT_WORDS.has(inner.toLowerCase())) return true
+  return BRACKET_PROMPT_START_RE.test(inner)
+}
 
 export type HiddenTextDropReason = 'bracket' | 'empty' | 'covered'
 
@@ -297,7 +311,7 @@ export const pruneHiddenTextElements = (
       }
     }
     const text = plainTextOfHtml(content)
-    if (BRACKET_PROMPT_RE.test(text)) {
+    if (isBracketPrompt(text)) {
       dropped.push({ element: el, reason: 'bracket', text })
       continue
     }

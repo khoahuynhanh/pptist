@@ -6,7 +6,7 @@ import tinycolor from 'tinycolor2'
 import { toPng, toJpeg } from 'html-to-image'
 import { useSlidesStore } from '@/store'
 import { CLIPPATHS, ClipPathTypes } from '@/configs/imageClip'
-import type { PPTElementOutline, PPTElementShadow, PPTElementLink, PPTImageElement, Slide } from '@/types/slides'
+import type { PPTElementOutline, PPTElementShadow, PPTElementLink, PPTImageElement, Slide, Gradient, ImageElementFilters, ImageElementFilterKeys } from '@/types/slides'
 import { getElementRange, getLineElementPath, getTableSubThemeColor } from '@/utils/element'
 import { resolveLayoutElements } from '@/utils/master'
 import { type AST, toAST } from '@/utils/htmlParser'
@@ -52,6 +52,15 @@ export default () => {
   })
 
   const exporting = ref(false)
+
+  // Tiến trình xuất PPTX (I33-3): cập nhật sau mỗi slide để dialog hiện 'Đang xuất... x/y slide'.
+  const exportProgress = ref({ done: 0, total: 0 })
+
+  // Chuẩn hoá tên file xuất: trim, bỏ đuôi .pptx nếu user gõ kèm, rỗng thì rơi về tiêu đề bài (I34-4).
+  const normalizeFileName = (fileName?: string) => {
+    const raw = (fileName || '').trim().replace(/\.pptx$/i, '')
+    return raw ? `${raw}.pptx` : `${title.value}.pptx`
+  }
 
   const setPPTXLayout = (pptx: pptxgen) => {
     if (viewportRatio.value === 0.625) pptx.layout = 'LAYOUT_16x10'
@@ -126,8 +135,9 @@ export default () => {
   }
 
   // 导出图片版PPTX
-  const exportImagePPTX = (domRefs: NodeListOf<Element>): Promise<boolean> => {
+  const exportImagePPTX = (domRefs: NodeListOf<Element>, fileName?: string): Promise<boolean> => {
     exporting.value = true
+    const outFileName = normalizeFileName(fileName)
     let resolveDone: (ok: boolean) => void = () => {}
     const done = new Promise<boolean>(resolve => { resolveDone = resolve })
     
@@ -160,8 +170,9 @@ export default () => {
             h: viewportSize.value * viewportRatio.value / ratioPx2Inch.value,
           })
         }
-        writePPTXFile(pptx, `${title.value}.pptx`).then(() => {
+        writePPTXFile(pptx, outFileName).then(() => {
           exporting.value = false
+          message.success(`Đã xuất ${outFileName}`)
           resolveDone(true)
         }).catch(() => {
           exporting.value = false
@@ -218,6 +229,42 @@ export default () => {
   }
 
   type FormatColor = ReturnType<typeof formatColor>
+
+  // Vẽ gradient ra ảnh PNG bằng canvas (pptxgenjs không có API gradient fill)
+  // — dùng làm nền slide / fill shape (I42-5).
+  const renderGradientDataUrl = (gradient: Gradient, width: number, height: number, radialScale = 1, flipH = false, flipV = false): string | null => {
+    try {
+      const w = Math.max(1, Math.round(width))
+      const h = Math.max(1, Math.round(height))
+      const stops = [...(gradient.colors || [])].sort((a, b) => a.pos - b.pos)
+      if (stops.length < 2) return null
+      const canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return null
+      if (gradient.type === 'radial') {
+        ctx.save()
+        ctx.translate(w / 2, h / 2)
+        ctx.scale(1, h / w)
+        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, (w / 2) * radialScale)
+        for (const stop of stops) grad.addColorStop(Math.min(1, Math.max(0, stop.pos / 100)), stop.color)
+        ctx.fillStyle = grad
+        ctx.fillRect(-w / 2, -w / 2, w, w)
+        ctx.restore()
+        return canvas.toDataURL('image/png')
+      }
+      const rad = ((gradient.rotate || 0) * Math.PI) / 180
+      const dx = Math.cos(rad) * (flipH ? -1 : 1)
+      const dy = Math.sin(rad) * (flipV ? -1 : 1)
+      const len = Math.abs(w * dx) + Math.abs(h * dy)
+      const grad = ctx.createLinearGradient(w / 2 - (dx * len) / 2, h / 2 - (dy * len) / 2, w / 2 + (dx * len) / 2, h / 2 + (dy * len) / 2)
+      for (const stop of stops) grad.addColorStop(Math.min(1, Math.max(0, stop.pos / 100)), stop.color)
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, w, h)
+      return canvas.toDataURL('image/png')
+    } catch { return null }
+  }
 
   // 将HTML字符串格式化为pptxgenjs所需的格式
   // 核心思路：将HTML字符串按样式分片平铺，每个片段需要继承祖先元素的样式信息，遇到块级元素需要换行
@@ -542,22 +589,59 @@ export default () => {
     return isSVGBase64 || isSVGUrl
   }
 
+  // Bake filter ảnh (grayscale, sepia, blur...) vào ảnh bằng canvas vì pptxgenjs
+  // không có API filter cho ảnh (I42-4). Chỉ opacity giữ nguyên qua options.transparency.
+  const applyImageFilters = async (src: string, filters: ImageElementFilters): Promise<string | null> => {
+    try {
+      const filterStr = (Object.keys(filters) as ImageElementFilterKeys[])
+        .filter(key => key !== 'opacity' && filters[key])
+        .map(key => `${key}(${filters[key]})`)
+        .join(' ')
+      if (!filterStr) return null
+      if (isSVGImage(src)) return null
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image()
+        image.crossOrigin = 'anonymous'
+        image.onload = () => resolve(image)
+        image.onerror = () => reject(new Error('load image failed'))
+        image.src = src
+      })
+      const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return null
+      ctx.filter = filterStr
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      return canvas.toDataURL('image/png')
+    } catch { return null }
+  }
+
   // 导出PPTX文件
   // async: shape có pattern đã chỉnh offset/scale cần đo kích thước thật
   // của ảnh (getPatternImageSize) trước khi tính vùng crop; phía gọi
   // (ExportPPTX.vue) không await nên chữ ký mới không ảnh hưởng tới nó.
-  const exportPPTX = async (_slides: Slide[], masterOverwrite: boolean, ignoreMedia: boolean): Promise<boolean> => {
+  const exportPPTX = async (_slides: Slide[], masterOverwrite: boolean, ignoreMedia: boolean, fileName?: string): Promise<boolean> => {
     exporting.value = true
+    exportProgress.value = { done: 0, total: _slides.length }
+    const outFileName = normalizeFileName(fileName)
     // Nhường 1 nhịp cho trình duyệt vẽ spinner "Đang xuất..." trước khi
     // chạy vòng build đồng bộ nặng (không nhường thì spinner không kịp
     // hiện, người dùng tưởng app đứng yên rồi bấm lặp).
     await new Promise(resolve => setTimeout(resolve, 30))
     const pptx = new pptxgen()
+    pptx.title = title.value
     setPPTXLayout(pptx)
 
     // Patch custGeom cho ảnh clip/pattern (gộp thành 1 phần tử) — áp sau khi
     // pptxgenjs tạo xong file, xem utils/exportPicGeometry.ts.
     const picGeomPatches: PicGeomPatch[] = []
+    // Nội dung bị lược khi xuất (I34-5) + media không hỗ trợ (I42-1).
+    const unsupportedMedia: string[] = []
+    let skippedMediaCount = 0
+    let animatedSlideCount = 0
+    let masterSlideCount = 0
 
     if (masterOverwrite) {
       const { color: bgColor, alpha: bgAlpha } = formatColor(theme.value.backgroundColor)
@@ -605,12 +689,16 @@ export default () => {
           pptxSlide.background = { color: c.color, transparency: (1 - c.alpha) * 100 }
         }
         else if (background.type === 'gradient' && background.gradient) {
-          const colors = background.gradient.colors
-          const color1 = colors[0].color
-          const color2 = colors[colors.length - 1].color
-          const color = tinycolor.mix(color1, color2).toHexString()
-          const c = formatColor(color)
-          pptxSlide.background = { color: c.color, transparency: (1 - c.alpha) * 100 }
+          const gradientData = renderGradientDataUrl(background.gradient, viewportSize.value, viewportSize.value * viewportRatio.value, Math.SQRT2)
+          if (gradientData) { pptxSlide.background = { data: gradientData } }
+          else {
+            const colors = background.gradient.colors
+            const color1 = colors[0].color
+            const color2 = colors[colors.length - 1].color
+            const color = tinycolor.mix(color1, color2).toHexString()
+            const c = formatColor(color)
+            pptxSlide.background = { color: c.color, transparency: (1 - c.alpha) * 100 }
+          }
         }
       }
       if (slide.remark) {
@@ -628,8 +716,14 @@ export default () => {
       // (theo slide.layoutId, nếu không có thì dùng layout mặc định; đã thay
       // token theo số trang) TRƯỚC phần tử của slide, trừ khi slide đó ẩn master.
       const resolvedMaster = slide.hideMaster ? [] : resolveLayoutElements(slidesStore.masters, slidesStore.defaultLayoutId, slide, i, _slides.length)
+      if (slide.animations?.length) animatedSlideCount++
+      if (resolvedMaster.length > 0) masterSlideCount++
       const allElements = [...resolvedMaster, ...(slide.elements || [])]
-      if (!allElements.length) continue
+      if (!allElements.length) {
+        exportProgress.value = { done: i + 1, total: _slides.length }
+        await new Promise(resolve => setTimeout(resolve, 0))
+        continue
+      }
 
       for (const el of allElements) {
         if (el.type === 'text') {
@@ -688,6 +782,10 @@ export default () => {
           if (el.link) {
             const linkOption = getLinkOption(el.link)
             if (linkOption) options.hyperlink = linkOption
+          }
+          if (el.filters) {
+            const filteredData = await applyImageFilters(el.src, el.filters)
+            if (filteredData) { options.data = filteredData; delete options.path }
           }
           if (el.filters?.opacity) options.transparency = 100 - parseInt(el.filters?.opacity)
           if (el.altText) options.altText = el.altText
@@ -778,6 +876,7 @@ export default () => {
           // đã sửa điểm của shape + khung = bbox khít của path. Tính 1 lần ở
           // đây để khối pattern bên dưới dùng chung (xem exportPicGeometry).
           let patternPicGeom: ReturnType<typeof buildPatternPicGeom> = null
+          let gradientPicGeom: ReturnType<typeof buildPatternPicGeom> = null
           if (el.special) {
             const container = document.createElement('div')
             const vm = createVNode(BaseShapeElement, { elementInfo: el }, null)
@@ -856,9 +955,28 @@ export default () => {
               flipH: el.flipH,
               flipV: el.flipV,
             }, ratioPx2Inch.value) : null
-            if (!patternPicGeom) {
-              pptxSlide.addShape('custGeom' as pptxgen.ShapeType, options)
-            }
+            gradientPicGeom = (!el.pattern && el.gradient) ? buildPatternPicGeom({
+              path: el.path,
+              viewBox: el.viewBox,
+              left: el.left,
+              top: el.top,
+              width: el.width,
+              height: el.height,
+              rotate: el.rotate,
+              flipH: el.flipH,
+              flipV: el.flipV,
+            }, ratioPx2Inch.value) : null
+            if (el.gradient && gradientPicGeom) {
+              const gradientData = renderGradientDataUrl(el.gradient, gradientPicGeom.frame.w * ratioPx2Inch.value, gradientPicGeom.frame.h * ratioPx2Inch.value, 1, el.flipH, el.flipV)
+              if (gradientData) {
+                const gradImageOptions: pptxgen.ImageProps = { data: gradientData, x: gradientPicGeom.frame.x, y: gradientPicGeom.frame.y, w: gradientPicGeom.frame.w, h: gradientPicGeom.frame.h }
+                if (el.rotate) gradImageOptions.rotate = el.rotate
+                if (el.shadow) gradImageOptions.shadow = getShadowOption(el.shadow)
+                if (el.link) { const linkOption = getLinkOption(el.link); if (linkOption) gradImageOptions.hyperlink = linkOption }
+                const gradImageIndex = addSlideImage(gradImageOptions)
+                picGeomPatches.push({ slideIndex: i, imageIndex: gradImageIndex, custGeomXml: gradientPicGeom.custGeomXml, frame: gradientPicGeom.frame, lineXml: el.outline?.width ? buildPicLineXml(getOutlineOption(el.outline)) : undefined })
+              } else { pptxSlide.addShape('custGeom' as pptxgen.ShapeType, options) }
+            } else if (!patternPicGeom) { pptxSlide.addShape('custGeom' as pptxgen.ShapeType, options) }
           }
           if (el.text) {
             const textProps = formatHTML(el.text.content)
@@ -875,6 +993,7 @@ export default () => {
               paraSpaceBefore: 5 / ratioPx2Pt.value,
               margin: [inset[3], inset[1], inset[2], inset[0]].map(item => item / ratioPx2Pt.value) as [number, number, number, number],
               valign: el.text.align,
+              align: 'center',
             }
             if (el.rotate) options.rotate = el.rotate
             if (el.text.defaultColor) options.color = formatColor(el.text.defaultColor).color
@@ -996,10 +1115,11 @@ export default () => {
 
         else if (el.type === 'chart') {
           const chartData = []
-          for (let i = 0; i < el.data.series.length; i++) {
-            const item = el.data.series[i]
+          const exportSeries = el.chartType === 'funnel' ? el.data.series.slice(0, 1) : el.data.series
+          for (let i = 0; i < exportSeries.length; i++) {
+            const item = exportSeries[i]
             chartData.push({
-              name: `Chuỗi ${i + 1}`,
+              name: el.data.legends?.[i] || `Chuỗi ${i + 1}`,
               labels: el.data.labels,
               values: item,
             })
@@ -1082,6 +1202,18 @@ export default () => {
           else if (el.chartType === 'ring') {
             type = pptx.ChartType.doughnut
             options.holeSize = 60
+          }
+          else if (el.chartType === 'funnel') {
+            type = pptx.ChartType.bar
+            options.barDir = 'bar'
+            options.showValue = true
+            options.dataLabelPosition = 'outEnd'
+            options.dataLabelColor = textColor
+            options.dataLabelFontSize = fontSize
+            options.showTitle = true
+            options.title = 'Biểu đồ phễu'
+            options.titleColor = textColor
+            options.titleFontSize = fontSize
           }
           
           pptxSlide.addChart(type, chartData, options)
@@ -1210,34 +1342,47 @@ export default () => {
           addSlideImage(options)
         }
         
-        else if (!ignoreMedia && (el.type === 'video' || el.type === 'audio')) {
-          const options: pptxgen.MediaProps = {
-            x: el.left / ratioPx2Inch.value,
-            y: el.top / ratioPx2Inch.value,
-            w: el.width / ratioPx2Inch.value,
-            h: el.height / ratioPx2Inch.value,
-            path: el.src,
-            type: el.type,
-          }
-          if (el.type === 'video' && el.poster) options.cover = el.poster
-
+        else if (el.type === 'video' || el.type === 'audio') {
+          if (ignoreMedia) skippedMediaCount++
           const extMatch = el.src.match(/\.([a-zA-Z0-9]+)(?:[\?#]|$)/)
-          if (extMatch && extMatch[1]) options.extn = extMatch[1]
-          else if (el.ext) options.extn = el.ext
-          
+          const ext = (extMatch?.[1] || el.ext || '').toLowerCase()
           const videoExts = ['avi', 'mp4', 'm4v', 'mov', 'wmv']
           const audioExts = ['mp3', 'm4a', 'mp4', 'wav', 'wma']
-          if (options.extn && [...videoExts, ...audioExts].includes(options.extn)) {
+          const supportedExts = el.type === 'video' ? videoExts : audioExts
+          if (!ignoreMedia && ext && supportedExts.includes(ext)) {
+            const options: pptxgen.MediaProps = { x: el.left / ratioPx2Inch.value, y: el.top / ratioPx2Inch.value, w: el.width / ratioPx2Inch.value, h: el.height / ratioPx2Inch.value, path: el.src, type: el.type, extn: ext }
+            if (el.type === 'video' && el.poster) options.cover = el.poster
             pptxSlide.addMedia(options)
+          } else {
+            if (!ignoreMedia) unsupportedMedia.push(`${el.type === 'video' ? 'Video' : 'Âm thanh'} (slide ${i + 1}, .${ext || 'không rõ đuôi'})`)
+            if (el.type === 'video' && el.poster) {
+              const posterOptions: pptxgen.ImageProps = { x: el.left / ratioPx2Inch.value, y: el.top / ratioPx2Inch.value, w: el.width / ratioPx2Inch.value, h: el.height / ratioPx2Inch.value }
+              if (isBase64Image(el.poster)) posterOptions.data = el.poster
+              else posterOptions.path = el.poster
+              if (el.rotate) posterOptions.rotate = el.rotate
+              addSlideImage(posterOptions)
+            } else if (!ignoreMedia) {
+              pptxSlide.addText(`${el.type === 'video' ? 'Video' : 'Âm thanh'} không xuất được: định dạng .${ext || 'không xác định'} không được PowerPoint hỗ trợ`, { x: el.left / ratioPx2Inch.value, y: el.top / ratioPx2Inch.value, w: el.width / ratioPx2Inch.value, h: el.height / ratioPx2Inch.value, fontSize: defaultFontSize / ratioPx2Pt.value, color: '#808080', align: 'center', valign: 'middle' })
+            }
           }
         }
       }
+      exportProgress.value = { done: i + 1, total: _slides.length }
+      await new Promise(resolve => setTimeout(resolve, 0))
     }
+
+    if (unsupportedMedia.length) { message.warning(`Không xuất được ${unsupportedMedia.length} âm thanh/video (định dạng PowerPoint không hỗ trợ): ${unsupportedMedia.join('; ')}`) }
 
     return new Promise<boolean>(resolve => {
       setTimeout(() => {
-        writePPTXFile(pptx, `${title.value}.pptx`, picGeomPatches).then(() => {
+        writePPTXFile(pptx, outFileName, picGeomPatches).then(() => {
           exporting.value = false
+          const omittedParts: string[] = []
+          if (skippedMediaCount) omittedParts.push(`${skippedMediaCount} âm thanh/video (đã bật "Bỏ qua âm thanh/video")`)
+          if (animatedSlideCount) omittedParts.push(`hiệu ứng hoạt hình của ${animatedSlideCount} slide`)
+          if (masterSlideCount) omittedParts.push(`cấu trúc master của ${masterSlideCount} slide (đã gộp thành phần tử thường)`)
+          if (omittedParts.length) message.warning(`Xuất xong nhưng đã lược bỏ: ${omittedParts.join('; ')}`)
+          else message.success(`Đã xuất ${outFileName}`)
           resolve(true)
         }).catch(() => {
           exporting.value = false
@@ -1250,6 +1395,7 @@ export default () => {
 
   return {
     exporting,
+    exportProgress,
     exportImage,
     exportImagePPTX,
     exportJSON,

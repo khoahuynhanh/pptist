@@ -412,6 +412,7 @@ const handleDblClick = (e: MouseEvent) => {
   display: flex;
   flex-direction: column;
   line-height: 1.5;
+  text-align: center;
   word-break: break-word;
   pointer-events: none;
   @include absolute-0();

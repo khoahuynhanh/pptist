@@ -49,6 +49,14 @@
       
       <template v-if="exportMode === 'standard'">
         <div class="row">
+          <div class="title">Tên file:</div>
+          <div class="config-item">
+            <Input v-model:value="fileName" placeholder="Tên file">
+              <template #suffix>.pptx</template>
+            </Input>
+          </div>
+        </div>
+        <div class="row">
           <div class="title">Bỏ qua âm thanh/video:</div>
           <div class="config-item">
             <Switch v-model:value="ignoreMedia" v-tooltip="'Khi xuất, âm thanh/video được bỏ qua theo mặc định. Nếu slide của bạn có phần tử âm thanh/video và bạn muốn xuất chúng vào tệp PPTX, hãy tắt tùy chọn “Bỏ qua âm thanh/video”, nhưng lưu ý việc này sẽ làm tăng đáng kể thời gian xuất.'" />
@@ -62,16 +70,19 @@
         </div>
 
         <div class="tip" v-if="!ignoreMedia">
-          Lưu ý: 1. Định dạng xuất được hỗ trợ: avi, mp4, mov, wmv, mp3, wav; 2. Không xuất được tài nguyên khác miền.
+          Lưu ý: 1. Định dạng xuất được hỗ trợ: video avi, mp4, m4v, mov, wmv; audio mp3, m4a, mp4, wav, wma; 2. Video/audio khác định dạng sẽ xuất bằng ảnh bìa (video) hoặc ghi chú (audio); 3. Không xuất được tài nguyên khác miền.
+        </div>
+        <div class="tip" v-if="ignoreMedia && skippedMediaText" style="color: #e6a23c;">
+          Sẽ bỏ qua {{ skippedMediaText }}
         </div>
       </template>
     </div>
     <div class="btns">
-      <Button class="btn export" type="primary" :disabled="exporting" @click="execExport()"><i-icon-park-outline:download /> {{ exporting ? 'Đang xuất...' : 'Xuất PPTX' }}</Button>
+      <Button class="btn export" type="primary" :disabled="exporting" @click="execExport()"><i-icon-park-outline:download /> {{ exporting ? (exportProgress.total ? `Đang xuất... ${exportProgress.done}/${exportProgress.total} slide` : 'Đang xuất...') : 'Xuất PPTX' }}</Button>
       <Button class="btn close" @click="emit('close')">Đóng</Button>
     </div>
 
-    <FullscreenSpin :loading="exporting" tip="Đang xuất..." />
+    <FullscreenSpin :loading="exporting" :tip="exportProgress.total ? `Đang xuất... ${exportProgress.done}/${exportProgress.total} slide` : 'Đang xuất...'" />
   </div>
 </template>
 
@@ -88,21 +99,23 @@ import Slider from '@/components/Slider.vue'
 import Button from '@/components/Button.vue'
 import RadioButton from '@/components/RadioButton.vue'
 import RadioGroup from '@/components/RadioGroup.vue'
+import Input from '@/components/Input.vue'
 
 const emit = defineEmits<{
   (event: 'close'): void
 }>()
 
-const { slides, currentSlide } = storeToRefs(useSlidesStore())
+const { slides, currentSlide, title } = storeToRefs(useSlidesStore())
 
-const { exportPPTX, exportImagePPTX, exporting } = useExport()
+const { exportPPTX, exportImagePPTX, exporting, exportProgress } = useExport()
 
 const imageThumbnailsRef = useTemplateRef<HTMLElement>('imageThumbnailsRef')
 const rangeType = ref<'all' | 'current' | 'custom'>('all')
 const exportMode = ref<'standard' | 'image'>('standard')
 const range = ref<[number, number]>([1, slides.value.length])
 const masterOverwrite = ref(true)
-const ignoreMedia = ref(true)
+const ignoreMedia = ref(false)
+const fileName = ref(title.value)
 
 const selectedSlides = computed(() => {
   if (rangeType.value === 'all') return slides.value
@@ -113,6 +126,26 @@ const selectedSlides = computed(() => {
   })
 })
 
+const skippedMedia = computed(() => {
+  const videos: number[] = []
+  const audios: number[] = []
+  selectedSlides.value.forEach(slide => {
+    const slideNo = slides.value.indexOf(slide) + 1
+    for (const el of slide.elements || []) {
+      if (el.type === 'video') videos.push(slideNo)
+      else if (el.type === 'audio') audios.push(slideNo)
+    }
+  })
+  return { videos, audios }
+})
+
+const skippedMediaText = computed(() => {
+  const parts: string[] = []
+  if (skippedMedia.value.videos.length) parts.push(`${skippedMedia.value.videos.length} video (slide ${skippedMedia.value.videos.join(', ')})`)
+  if (skippedMedia.value.audios.length) parts.push(`${skippedMedia.value.audios.length} âm thanh (slide ${skippedMedia.value.audios.join(', ')})`)
+  return parts.join(' và ')
+})
+
 const renderSlides = computed(() => {
   if (exportMode.value === 'standard') return []
   return selectedSlides.value
@@ -120,13 +153,13 @@ const renderSlides = computed(() => {
 
 const execExport = async () => {
   if (exportMode.value === 'standard') {
-    const ok = await exportPPTX(selectedSlides.value, masterOverwrite.value, ignoreMedia.value)
-    if (ok) emit('close')
+    const ok = await exportPPTX(selectedSlides.value, masterOverwrite.value, ignoreMedia.value, fileName.value)
+    if (ok) setTimeout(() => emit('close'), 1500)
   }
   else {
     const slideRefs = imageThumbnailsRef.value!.querySelectorAll('.export-thumbnail')
-    const ok = await exportImagePPTX(slideRefs)
-    if (ok) emit('close')
+    const ok = await exportImagePPTX(slideRefs, fileName.value)
+    if (ok) setTimeout(() => emit('close'), 1500)
   }
 }
 </script>

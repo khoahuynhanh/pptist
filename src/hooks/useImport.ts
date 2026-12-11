@@ -970,7 +970,7 @@ export default () => {
     }
     
     const reader = new FileReader()
-    reader.onload = async e => {
+    const runImport = async (e: ProgressEvent<FileReader>) => {
       // File do python-pptx tạo (vd: Genki xuất) ghi XML bằng tiền tố tự
       // sinh ns0:/ns1:/ns2: thay vì chuẩn p:/r:/a: — pptxtojson tra theo
       // đúng tên chuẩn nên sập ngay lúc đọc presentation.xml, không mở
@@ -1077,7 +1077,9 @@ export default () => {
       // Đếm phần tử bị bỏ qua im lặng trước đây để báo cho user ở cuối.
       let droppedShapes = 0
       let droppedCharts = 0
+      let droppedTables = 0
       let droppedTextCount = 0
+      let droppedTextSamples: string[] = []
       // Slide mang sẵn phần tử layout thì sau khi tạo deck mới sẽ gán layout
       // trống của deck mới (không gán ngay vì layout thuộc về deck cũ).
       const blankLayoutSlideIds: string[] = []
@@ -1511,6 +1513,11 @@ export default () => {
               }
             }
             else if (el.type === 'table') {
+              if (!Array.isArray(el.data) || !el.data.length ||
+                !Array.isArray(el.data[0]) || !el.data[0].length) {
+                droppedTables++
+                continue
+              }
               const row = el.data.length
               const col = el.data[0].length
   
@@ -1527,7 +1534,7 @@ export default () => {
               for (let i = 0; i < row; i++) {
                 const rowCells: TableCell[] = []
                 for (let j = 0; j < col; j++) {
-                  const cellData = el.data[i][j]
+                  const cellData = el.data[i]?.[j] || ({ text: '' } as (typeof el.data)[number][number])
 
                   let textDiv: HTMLDivElement | null = document.createElement('div')
                   textDiv.innerHTML = cellData.text
@@ -1573,14 +1580,21 @@ export default () => {
                 data.push(rowCells)
               }
   
-              const allWidth = el.colWidths.reduce((a, b) => a + b, 0)
-              const colWidths: number[] = el.colWidths.map(item => item / allWidth)
+              const colWidthsSrc = Array.isArray(el.colWidths) && el.colWidths.length
+                ? el.colWidths
+                : Array.from({ length: col }, () => 1)
+              const allWidth = colWidthsSrc.reduce((a, b) => a + b, 0) || 1
+
+              const colWidths: number[] = colWidthsSrc.map(item => item / allWidth)
               // Trước đây rowHeights bị kẹp tối thiểu bằng chiều cao dòng
               // đầu nên dòng ngắn bị kéo dài bằng dòng đầu. Giữ đúng từng
               // dòng; cellMinHeight chỉ là sàn nhỏ khi thiếu dữ liệu.
-              const rowHeights = el.rowHeights.slice(0, row).map(height => Math.max(height * ratio, 0))
-              const cellMinHeight = el.rowHeights.length
-                ? Math.max(18, Math.min(...el.rowHeights) * ratio)
+              const rowHeightsSrc = Array.isArray(el.rowHeights) ? el.rowHeights : []
+              const rowHeights = rowHeightsSrc.slice(0, row).map(height => Math.max((Number(height) || 0) * ratio, 0))
+              while (rowHeights.length < row) rowHeights.push(el.height > 0 ? el.height / row : 0)
+
+              const cellMinHeight = rowHeightsSrc.length
+                ? Math.max(18, Math.min(...rowHeightsSrc.map(h => Number(h) || 0)) * ratio)
                 : 36
 
               const isVisibleBorder = (b?: { borderColor?: string; borderWidth?: number }) => {
@@ -1762,6 +1776,10 @@ export default () => {
           { width, height },
         )
         droppedTextCount += prunedText.droppedTextCount
+        for (const drop of prunedText.dropped) {
+          if (droppedTextSamples.length >= 5) break
+          if (drop.text) droppedTextSamples.push(drop.text)
+        }
         parseElements(prunedText.kept)
         if (hasLayoutElements) blankLayoutSlideIds.push(slide.id)
         slides.push(slide)
@@ -1801,16 +1819,36 @@ export default () => {
       addHistorySnapshot()
       message.success('Đã nhập PPTX (tab mới)')
 
-      if (droppedShapes || droppedCharts || droppedTextCount) {
+      if (droppedShapes || droppedCharts || droppedTables || droppedTextCount) {
         const parts: string[] = []
         if (droppedShapes) parts.push(`${droppedShapes} hình không vẽ được`)
         if (droppedCharts) parts.push(`${droppedCharts} biểu đồ trống`)
-        if (droppedTextCount) parts.push(`đã bỏ ${droppedTextCount} ô chữ ẩn/trống`)
+        if (droppedTables) parts.push(`${droppedTables} bảng rỗng/thiếu dữ liệu`)
+        if (droppedTextCount) parts.push(`đã bỏ ${droppedTextCount} ô chữ ẩn/trống${droppedTextSamples.length ? `: ${droppedTextSamples.map(s => `“${s}”`).join(', ')}` : ''}`)
         message.warning(`Đã nhập PPTX nhưng bỏ qua ${parts.join(' và ')}`)
+      }
+
+      if (recoveredSvg.warnings.length) {
+        const shown = recoveredSvg.warnings.slice(0, 5).map(w => {
+          const where = w.slideIndex >= 0 ? `slide ${w.slideIndex + 1}` : 'master/layout'
+          return `${where} — ${w.name || w.sourcePath}: ${w.reason}`
+        })
+        const extra = recoveredSvg.warnings.length > shown.length ? ` (và ${recoveredSvg.warnings.length - shown.length} cảnh báo khác)` : ''
+        message.warning(`Không khôi phục được ${recoveredSvg.warnings.length} ảnh SVG: ${shown.join('; ')}${extra}`)
       }
 
       exporting.value = false
     }
+
+    reader.onload = (e) => {
+      void runImport(e).catch(() => {
+        exporting.value = false
+        message.error('Không thể nhập file PPTX này — có phần tử lỗi, hãy thử lại hoặc tách file')
+      }).finally(() => {
+        exporting.value = false
+      })
+    }
+
     reader.readAsArrayBuffer(file)
   }
 

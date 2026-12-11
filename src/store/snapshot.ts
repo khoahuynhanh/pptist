@@ -7,8 +7,9 @@ import { useSlidesStore } from './slides'
 import { useMainStore } from './main'
 
 // Lịch sử hoàn tác tách theo từng bài (tab): cursor/length giữ riêng theo
-// deckId. DB snapshot vốn đã theo phiên (bị xóa khi đóng app) nên hoàn tác
-// theo tab cũng chỉ giữ TRONG PHIÊN — giới hạn gốc, không phải do tách tab.
+// deckId. DB snapshot dùng tên ổn định (PPTHistoryDB, xem utils/database.ts)
+// nên lịch sử giữ qua F5/đóng-mở app — activateDeck() nạp lại cursor/length
+// từ số snapshot đã lưu của bài.
 export interface ScreenState {
   snapshotCursors: Record<string, number>
   snapshotLengths: Record<string, number>
@@ -42,6 +43,9 @@ export interface SnapshotData {
   master: Snapshot['master']
   masters: Snapshot['masters']
   defaultLayoutId: Snapshot['defaultLayoutId']
+  title?: Snapshot['title']
+  viewportSize?: Snapshot['viewportSize']
+  viewportRatio?: Snapshot['viewportRatio']
 }
 
 const buildSnapshotDataFromSlidesStore = (): SnapshotData => {
@@ -53,7 +57,21 @@ const buildSnapshotDataFromSlidesStore = (): SnapshotData => {
     master: JSON.parse(JSON.stringify(slidesStore.masterElements)),
     masters: JSON.parse(JSON.stringify(slidesStore.masters)),
     defaultLayoutId: slidesStore.defaultLayoutId,
+    title: slidesStore.title,
+    viewportSize: slidesStore.viewportSize,
+    viewportRatio: slidesStore.viewportRatio,
   }
+}
+
+const isSameSnapshotContent = (a: SnapshotData, b: SnapshotData): boolean => {
+  return a.title === b.title
+    && a.viewportSize === b.viewportSize
+    && a.viewportRatio === b.viewportRatio
+    && a.defaultLayoutId === b.defaultLayoutId
+    && JSON.stringify(a.slides) === JSON.stringify(b.slides)
+    && JSON.stringify(a.theme) === JSON.stringify(b.theme)
+    && JSON.stringify(a.master) === JSON.stringify(b.master)
+    && JSON.stringify(a.masters) === JSON.stringify(b.masters)
 }
 
 export const useSnapshotStore = defineStore('snapshot', {
@@ -112,7 +130,7 @@ export const useSnapshotStore = defineStore('snapshot', {
     // dùng khi chuyển tab — chụp nội dung bài cũ TRƯỚC khi nạp bài mới,
     // ghi nền bằng cursor riêng của bài cũ nên không đụng activateDeck
     // của bài mới đang chạy song song.
-    async addSnapshotData(deckId: string, data: SnapshotData, previousSlideIndex?: number) {
+    async addSnapshotData(deckId: string, data: SnapshotData, previousSlideIndex?: number, onlyIfChanged = false) {
       // Chạy nối tiếp sau lần ghi trước (nếu có): cursor đọc ở đầu hàm lúc
       // này đã là mới nhất vì lần ghi trước đã commit xong, nên không xóa
       // nhầm snapshot vừa ghi.
@@ -131,6 +149,14 @@ export const useSnapshotStore = defineStore('snapshot', {
         // undo/redo lặng lẽ không làm gì vì get(deckId-string) ra undefined).
         const ownKeys = (await db.snapshots.where('deckId').equals(deckId).primaryKeys()) as number[]
         const previousSnapshotKey = ownKeys[cursor]
+
+        if (onlyIfChanged && cursor >= 0 && previousSnapshotKey !== undefined) {
+          const prevSnapshot = await db.snapshots.get(previousSnapshotKey)
+          if (prevSnapshot && isSameSnapshotContent(prevSnapshot, data)) {
+            await db.snapshots.update(previousSnapshotKey, { index: previousSlideIndex ?? data.index })
+            return
+          }
+        }
 
         let needDeleteKeys: IndexableTypeArray = []
 
@@ -175,10 +201,19 @@ export const useSnapshotStore = defineStore('snapshot', {
       await snapshotWriteChain
     },
 
-    async addSnapshot(previousSlideIndex?: number) {
+    async addSnapshot(previousSlideIndex?: number, onlyIfChanged = false) {
       // 在调用时保存内容，避免等待上一笔写入期间文稿已经被后续操作修改。
       const data = buildSnapshotDataFromSlidesStore()
-      await this.addSnapshotData(getActiveDeckId(), data, previousSlideIndex)
+      await this.addSnapshotData(getActiveDeckId(), data, previousSlideIndex, onlyIfChanged)
+    },
+
+    // Chụp bù 1 snapshot nếu nội dung đã đổi so với snapshot tại cursor
+    // (vd lần sửa cuối trước khi đóng trang chưa kịp qua debounce) — gọi
+    // lúc khởi động sau khi nạp bài đang mở, để lần Ctrl+Z đầu sau khi
+    // mở lại không hoàn tác thừa 1 bước.
+    async addSnapshotIfChanged() {
+      const data = buildSnapshotDataFromSlidesStore()
+      await this.addSnapshotData(getActiveDeckId(), data, undefined, true)
     },
 
     // Khôi phục masters từ snapshot vào store: snapshot mới có `masters`
@@ -231,6 +266,11 @@ export const useSnapshotStore = defineStore('snapshot', {
       this.restoreMastersFromSnapshot(snapshot)
       if (snapshot.theme) slidesStore.setTheme(snapshot.theme)
       slidesStore.setSlides(slides)
+      // Khôi phục tiêu đề + khổ giấy của snapshot này (snapshot cũ không có
+      // 3 trường này thì giữ nguyên giá trị hiện tại, không crash).
+      if (snapshot.title !== undefined) slidesStore.setTitle(snapshot.title)
+      if (snapshot.viewportSize !== undefined) slidesStore.setViewportSize(snapshot.viewportSize)
+      if (snapshot.viewportRatio !== undefined) slidesStore.setViewportRatio(snapshot.viewportRatio)
       slidesStore.updateSlideIndex(slideIndex)
       this.snapshotCursors[deckId] = snapshotCursor
       mainStore.setActiveElementIdList([])
@@ -259,6 +299,11 @@ export const useSnapshotStore = defineStore('snapshot', {
       this.restoreMastersFromSnapshot(snapshot)
       if (snapshot.theme) slidesStore.setTheme(snapshot.theme)
       slidesStore.setSlides(slides)
+      // Khôi phục tiêu đề + khổ giấy của snapshot này (snapshot cũ không có
+      // 3 trường này thì giữ nguyên giá trị hiện tại, không crash).
+      if (snapshot.title !== undefined) slidesStore.setTitle(snapshot.title)
+      if (snapshot.viewportSize !== undefined) slidesStore.setViewportSize(snapshot.viewportSize)
+      if (snapshot.viewportRatio !== undefined) slidesStore.setViewportRatio(snapshot.viewportRatio)
       slidesStore.updateSlideIndex(slideIndex)
       this.snapshotCursors[deckId] = snapshotCursor
       mainStore.setActiveElementIdList([])

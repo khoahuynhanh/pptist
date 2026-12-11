@@ -16,7 +16,7 @@
       <div class="cloud-newer-title">Bản trên Drive mới hơn</div>
       <div class="cloud-newer-text">Trên Drive có bản mới hơn (lưu lúc {{ cloudTimeText }}). Tải về?</div>
       <div class="cloud-newer-actions">
-        <Button @click="cloudNewerModalVisible = false">Giữ bản này</Button>
+        <Button @click="keepLocalAfterConflict(); cloudNewerModalVisible = false">Giữ bản này</Button>
         <Button type="primary" @click="handleDownloadCloudDeck()">Tải bản Drive</Button>
       </div>
     </div>
@@ -24,13 +24,12 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { nanoid } from 'nanoid'
-import { useScreenStore, useMainStore, useSnapshotStore, useSlidesStore, useDecksStore } from '@/store'
+import { useScreenStore, useSnapshotStore, useSlidesStore, useDecksStore } from '@/store'
 import type { DeckRecord } from '@/store/decks'
-import { LOCALSTORAGE_KEY_DISCARDED_DB } from '@/configs/storage'
-import { deleteDiscardedDB } from '@/utils/database'
+import { deleteDiscardedDB, deleteSnapshotsForClosedDecks } from '@/utils/database'
 import {
   flushAllDrafts,
   lastSavedAt,
@@ -51,10 +50,15 @@ import message from '@/utils/message'
 import { buildSpecificFileJson, hashPlaintext } from '@/utils/specificFile'
 import useImport from '@/hooks/useImport'
 import {
+  clearCloudConflict,
+  cloudConflict,
+  cloudSaveStatus,
   downloadCloudDeck,
+  flushCloudSaveNow,
   getCloudFileId,
   getCloudFileMeta,
   isCloudSaveEnabled,
+  keepLocalAfterConflict,
   noteCloudHash,
   scheduleCloudSave,
 } from '@/services/driveCloudSave'
@@ -68,12 +72,10 @@ import Button from '@/components/Button.vue'
 
 const _isPC = isPC()
 
-const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
 const snapshotStore = useSnapshotStore()
 const decksStore = useDecksStore()
 const screenStore = useScreenStore()
-const { databaseId } = storeToRefs(mainStore)
 const { slides } = storeToRefs(slidesStore)
 const { screening } = storeToRefs(screenStore)
 
@@ -93,6 +95,15 @@ const cloudTimeText = computed(() => {
   const dd = String(date.getDate()).padStart(2, '0')
   const month = String(date.getMonth() + 1).padStart(2, '0')
   return `${hh}:${mm} ngày ${dd}/${month}`
+})
+
+// Lưu tay gặp xung đột (cloudConflict do assertCloudNotNewer đặt): mở lại
+// modal "Bản trên Drive mới hơn" để user chọn giữ bản này / tải bản Drive.
+watch(cloudConflict, (conflict) => {
+  if (!conflict) return
+  const cloudTime = Date.parse(conflict.modifiedTime)
+  if (!Number.isNaN(cloudTime)) cloudModifiedTime.value = cloudTime
+  cloudNewerModalVisible.value = true
 })
 
 // Dựng DeckRecord từ 1 draft autosave: migrate draft sang dạng master
@@ -159,6 +170,7 @@ const handleDownloadCloudDeck = async () => {
       if (activeId) {
         await saveDraftNow(activeId, slidesStore.slides, slidesStore.title, undefined, [], slidesStore.masters, slidesStore.defaultLayoutId, slidesStore.theme, slidesStore.viewportSize, slidesStore.viewportRatio)
         noteCloudHash(hashPlaintext(buildSpecificFileJson(slidesStore.slides)))
+        clearCloudConflict(activeId)
       }
     }
   }
@@ -265,15 +277,20 @@ onMounted(async () => {
       }
 
       await deleteDiscardedDB()
+      await deleteSnapshotsForClosedDecks(records.map(record => record.id))
       // Nạp bài đang mở vào slidesStore + khởi tạo hoàn tác của bài đó.
       // (switchDeck nạp đồng bộ, rồi activateDeck + refresh trạng thái
       // Drive trong đuôi bất đồng bộ của nó.)
       await decksStore.switchDeck(decksStore.activeDeckId)
+      await snapshotStore.addSnapshotIfChanged()
     }
     else {
       await deleteDiscardedDB()
       const blankId = decksStore.createBlankDeck()
+      // Không còn tab nào mở: xóa hết snapshot của các bài đã đóng.
+      await deleteSnapshotsForClosedDecks([blankId])
       await decksStore.switchDeck(blankId)
+      await snapshotStore.addSnapshotIfChanged()
     }
 
     // Ghi lại draft vừa đọc để đóng trang không sửa gì cũng không mất bài;
@@ -308,7 +325,6 @@ onMounted(async () => {
   }
 })
 
-// 应用注销时向 localStorage 中记录下本次 indexedDB 的数据库ID，用于之后清除数据库
 window.addEventListener('beforeunload', (event) => {
   // Còn thay đổi chưa lưu thì ghi ngay lần autosave đang chờ, rồi hiện cảnh
   // báo rời trang đúng chuẩn để trình duyệt giữ trang lại cho lần ghi kịp
@@ -316,19 +332,12 @@ window.addEventListener('beforeunload', (event) => {
   // có thể bị dỡ trước khi ghi xong). Không còn gì chưa lưu thì đóng/tải
   // lại bình thường, không hiện cảnh báo.
   const activeId = decksStore.activeDeckId
-  if (activeId && (decksStore.isDeckDirty(activeId) || decksStore.hasPendingSave(activeId))) {
+  if (activeId && (decksStore.isDeckDirty(activeId) || decksStore.hasPendingSave(activeId) || cloudSaveStatus.value === 'error')) {
     void flushAllDrafts()
+    void flushCloudSaveNow()
     event.preventDefault()
     event.returnValue = ''
   }
-
-  const discardedDB = localStorage.getItem(LOCALSTORAGE_KEY_DISCARDED_DB)
-  const discardedDBList: string[] = discardedDB ? JSON.parse(discardedDB) : []
-
-  discardedDBList.push(databaseId.value)
-
-  const newDiscardedDB = JSON.stringify(discardedDBList)
-  localStorage.setItem(LOCALSTORAGE_KEY_DISCARDED_DB, newDiscardedDB)
 })
 </script>
 

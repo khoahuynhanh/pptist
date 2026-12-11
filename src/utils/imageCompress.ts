@@ -333,8 +333,11 @@ export async function compressImageFile(
 }
 
 /**
- * Nén ảnh từ URL (vd: ảnh kho Wikimedia). Fetch/CORS/decode lỗi thì trả
- * nguyên URL gốc (changed: false) để caller vẫn chèn được như cũ, không throw.
+ * Nén ảnh từ URL (vd: ảnh kho Wikimedia). Ảnh tải về được nhúng dạng dataURL
+ * kể cả khi không cần nén, để element không trỏ lại URL remote (tránh tải
+ * lại mỗi lần mở bài); đánh đổi là file .pptist phình to do base64 (~+33%).
+ * Fetch/CORS/decode lỗi thì trả nguyên URL gốc (changed: false) để caller
+ * vẫn chèn được như cũ, không throw.
  */
 export async function compressImageUrl(
   url: string,
@@ -365,10 +368,8 @@ export async function compressImageUrl(
   try {
     const dataUrl = await blobToDataUrl(blob)
     const result = await compressImageDataUrl(dataUrl, opts, blob.type)
-    // Không cần nén -> giữ nguyên URL gốc để element vẫn trỏ thẳng ảnh remote.
-    if (!result.changed) {
-      return { ...result, dataUrl: url, changed: false, compressedBytes: result.originalBytes }
-    }
+    // Không cần nén -> vẫn giữ dataURL đã tải (result.dataUrl) để element
+    // nhúng ảnh, không trỏ lại URL remote; changed: false như cũ.
     return result
   }
   catch {

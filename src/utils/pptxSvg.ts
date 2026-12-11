@@ -203,9 +203,12 @@ const relsPathFor = (partPath: string): string => {
 const injectSvgSize = (svgText: string, widthPx: number, heightPx: number): string => {
   // SVG không có width/height (chỉ có viewBox) khi load qua <img> sẽ lấy cỡ
   // mặc định 300x150 — gán đúng cỡ đích trước khi rasterize.
-  if (/width\s*=/.test(svgText) && /height\s*=/.test(svgText)) return svgText
-  const viewBoxMatch = /viewBox\s*=\s*"([\d.\s-]+)"/.exec(svgText)
-  if (!viewBoxMatch && !/width\s*=/.test(svgText)) return svgText
+  const rootMatch = /<svg\b([^>]*)>/.exec(svgText)
+  if (!rootMatch) return svgText
+  const rootAttrs = rootMatch[1]
+  if (/width\s*=/.test(rootAttrs) && /height\s*=/.test(rootAttrs)) return svgText
+  const viewBoxMatch = /viewBox\s*=\s*"([\d.\s-]+)"/.exec(rootAttrs)
+  if (!viewBoxMatch && !/width\s*=/.test(rootAttrs)) return svgText
   return svgText.replace(/<svg\b([^>]*)>/, (_, attrs: string) => {
     let next = attrs as string
     if (!/width\s*=/.test(next)) next += ` width="${widthPx}"`
@@ -222,7 +225,8 @@ export const rasterizeSvgDataUrl = async (
   if (typeof Image === 'undefined' || typeof document === 'undefined') return svgDataUrl
   try {
     const base64 = svgDataUrl.split(',')[1] || ''
-    const svgText = atob(base64)
+    const svgBytes = Uint8Array.from(atob(base64), ch => ch.charCodeAt(0))
+    const svgText = new TextDecoder('utf-8').decode(svgBytes)
     const scale = 2
     const maxDim = 2048
     let widthPx = Math.max(1, Math.round(widthPt * scale))
@@ -461,11 +465,11 @@ export const recoverSvgOnlyImages = async (
 
   // Quét pic SVG-only ở từng part (mỗi part quét một lần).
   const picsByPart = new Map<string, SvgCandidate[]>()
-  const scanPart = async (partPath: string | undefined): Promise<SvgCandidate[]> => {
+  const scanPart = async (partPath: string | undefined, slideIndexForWarning = -1): Promise<SvgCandidate[]> => {
     if (!partPath) return []
     if (!picsByPart.has(partPath)) {
       const rels = await getRels(partPath)
-      const { candidates } = await scanPartForSvgPics(zip, partPath, rels, warnings, -1, stats)
+      const { candidates } = await scanPartForSvgPics(zip, partPath, rels, warnings, slideIndexForWarning, stats)
       picsByPart.set(partPath, candidates)
     }
     return picsByPart.get(partPath) as SvgCandidate[]
@@ -473,7 +477,7 @@ export const recoverSvgOnlyImages = async (
   const masterPaths = new Set([...masterOfLayout.values()])
   for (const masterPath of masterPaths) await scanPart(masterPath)
   for (const layoutPath of layoutOfSlide.values()) await scanPart(layoutPath)
-  for (const slidePath of slidePaths) await scanPart(slidePath)
+  for (let i = 0; i < slidePaths.length; i++) await scanPart(slidePaths[i], i)
 
   // Rasterize một lần cho mỗi media (dùng chung cho mọi slide).
   const rasterCache = new Map<string, string>()

@@ -118,7 +118,7 @@
           { label: 'Tùy chỉnh', value: 'custom' },
         ]"
       />
-      <span class="canvas-size-inline">{{ viewportSize }} × {{ toFixed(viewportSize * viewportRatio) }}</span>
+      <span class="canvas-size-inline">{{ toFixed(viewportSize) }} × {{ toFixed(viewportSize * viewportRatio) }}</span>
     </div>
 
     <div class="row compact-row" v-if="masterLine">
@@ -688,6 +688,7 @@ const updateViewportRatio = (value: string | number) => {
   }
   if (typeof value !== 'number') return
   slidesStore.setViewportRatio(value)
+  addHistorySnapshot()
 }
 </script>
 
