@@ -1075,6 +1075,36 @@ export default () => {
       }
       await compressImportedImages()
 
+      // Đo tỉ lệ (iw/ih) của ảnh fill pattern trong shape: PatternDefs cần
+      // patternImageAspect để vẽ true-cover; thiếu nó thì fallback
+      // preserveAspectRatio "slice" trên tile 1x1 cắt mất hai bên ảnh rộng
+      // (logo Canva tỉ lệ 2.23 chỉ còn thấy ~45% bề ngang ở giữa). Đo sau
+      // khi nén để khóa Map khớp base64 cuối cùng mà nhánh shape dùng.
+      const patternAspects = new Map<string, number>()
+      const collectPatternSrcs = (elements: Element[]) => {
+        for (const el of elements) {
+          if (el.type === 'shape' && el.fill?.type === 'image' && el.fill.value.base64) {
+            patternAspects.set(el.fill.value.base64, 0)
+          }
+          if ('elements' in el && Array.isArray(el.elements)) collectPatternSrcs(el.elements as Element[])
+        }
+      }
+      for (const item of json.slides) {
+        collectPatternSrcs(item.elements)
+        if (item.layoutElements) collectPatternSrcs(item.layoutElements)
+      }
+      await Promise.all([...patternAspects.keys()].map(src => new Promise<void>(resolve => {
+        const img = new Image()
+        img.onload = () => {
+          if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+            patternAspects.set(src, img.naturalWidth / img.naturalHeight)
+          }
+          resolve()
+        }
+        img.onerror = () => resolve()
+        img.src = src
+      })))
+
       let ratio = 96 / 72
       const width = json.size.width
       const height = json.size.height
@@ -1416,6 +1446,7 @@ export default () => {
                   gradient,
                   pattern,
                   patternOpacity,
+                  patternImageAspect: pattern ? patternAspects.get(pattern) || undefined : undefined,
                   fixedRatio: false,
                   rotate: el.rotate,
                   outline: {
