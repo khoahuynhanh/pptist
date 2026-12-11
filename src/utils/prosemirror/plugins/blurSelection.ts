@@ -25,10 +25,12 @@ export const blurSelectionPlugin = () => new Plugin<BlurSelectionState>({
         from = tr.mapping.map(from, 1)
         to = tr.mapping.map(to, -1)
       }
-      const sel = tr.selection
-      if (sel.from !== sel.to) {
-        from = sel.from
-        to = sel.to
+      // Chi cap nhat vung ghi nho khi transaction that su doi vung chon
+      // (quet chon, bam dat con tro, go phim). Transaction meta blur/focus
+      // khong doi vung chon nen vung cu duoc giu de ve vet khi mat focus.
+      if (tr.selectionSet) {
+        from = tr.selection.from
+        to = tr.selection.to
       }
       const meta = tr.getMeta(blurSelectionKey) as { type: 'blur' | 'focus' | 'clear' } | undefined
       if (meta?.type === 'blur') blurred = true
@@ -39,7 +41,7 @@ export const blurSelectionPlugin = () => new Plugin<BlurSelectionState>({
   props: {
     decorations(state) {
       const s = blurSelectionKey.getState(state)
-      if (!s || !s.blurred || s.from === s.to) return null
+      if (!s || s.from === s.to) return null
       const size = state.doc.content.size
       const from = Math.min(s.from, size)
       const to = Math.min(s.to, size)
