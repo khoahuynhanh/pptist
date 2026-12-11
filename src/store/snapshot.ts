@@ -39,10 +39,14 @@ const queueSnapshotWrite = <T>(run: () => Promise<T>): Promise<T> => {
 export interface SnapshotData {
   index: number
   slides: Snapshot['slides']
-  theme: Snapshot['theme']
-  master: Snapshot['master']
-  masters: Snapshot['masters']
-  defaultLayoutId: Snapshot['defaultLayoutId']
+  // 4 truong nay optional trong Snapshot (database.ts) vi snapshot cu co
+  // the khong co — SnapshotData phai khop de Snapshot doc tu Dexie truyen
+  // duoc vao isSameSnapshotContent (dong 155), neu khong vue-tsc loi
+  // TS2345 va build deploy gay.
+  theme?: Snapshot['theme']
+  master?: Snapshot['master']
+  masters?: Snapshot['masters']
+  defaultLayoutId?: Snapshot['defaultLayoutId']
   title?: Snapshot['title']
   viewportSize?: Snapshot['viewportSize']
   viewportRatio?: Snapshot['viewportRatio']
