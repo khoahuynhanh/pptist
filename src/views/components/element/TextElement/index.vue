@@ -17,8 +17,13 @@
         class="element-content"
         ref="elementRef"
         :style="{
-          width: elementInfo.vertical && !elementInfo.fixedHeight ? 'auto' : elementInfo.width + 'px',
-          height: !elementInfo.vertical && !elementInfo.fixedHeight ? 'auto' : elementInfo.height + 'px',
+          width: elementInfo.vertical ? 'auto' : elementInfo.width + 'px',
+          height: !elementInfo.vertical ? 'auto' : elementInfo.height + 'px',
+          // Chiều cao/rộng đã chốt (fixedHeight) là mức TỐI THIỂU: nội dung
+          // lớn hơn (tăng cỡ chữ, thêm dòng) thì khung tự giãn theo thay vì
+          // cắt chữ. ResizeObserver bên dưới đồng bộ chiều cao thật về store.
+          minWidth: elementInfo.vertical && elementInfo.fixedHeight ? elementInfo.width + 'px' : undefined,
+          minHeight: !elementInfo.vertical && elementInfo.fixedHeight ? elementInfo.height + 'px' : undefined,
           backgroundColor: elementInfo.fill,
           opacity: elementInfo.opacity,
           textShadow: shadowStyle,
@@ -31,10 +36,8 @@
           display: elementInfo.fixedHeight ? 'flex' : undefined,
           flexDirection: elementInfo.fixedHeight ? 'column' : undefined,
           justifyContent: fixedContentJustify,
-          // Kẹp chữ ở mép khung khi hộp cố định chiều cao và không đang sửa:
-          // chữ đã co tới sàn 60% mà vẫn tràn thì không chạy ra khỏi box nữa.
-          // Lúc đang gõ thì để tràn tự nhiên để user thấy hết chữ đang gõ.
-          overflow: elementInfo.fixedHeight && !editing ? 'hidden' : undefined,
+          // Không cắt chữ ở mép khung nữa: tăng cỡ chữ mà khung không giãn
+          // kịp thì chữ tràn ra ngoài vẫn thấy, thay vì mất tiêu như trước.
           '--paragraphSpace': `${elementInfo.paragraphSpace === undefined ? 5 : elementInfo.paragraphSpace}px`,
         }"
         v-contextmenu="contextmenus"
@@ -154,14 +157,16 @@ watch(isScaling, () => {
   if (handleElementId.value !== props.elementInfo.id) return
 
   if (!isScaling.value) {
-    if (!props.elementInfo.fixedHeight && !props.elementInfo.vertical && realHeightCache.value !== -1) {
+    if (!props.elementInfo.vertical && realHeightCache.value !== -1 &&
+        (!props.elementInfo.fixedHeight || realHeightCache.value > props.elementInfo.height + 1)) {
       slidesStore.updateElement({
         id: props.elementInfo.id,
         props: { height: realHeightCache.value },
       })
       realHeightCache.value = -1
     }
-    if (!props.elementInfo.fixedHeight && props.elementInfo.vertical && realWidthCache.value !== -1) {
+    if (props.elementInfo.vertical && realWidthCache.value !== -1 &&
+        (!props.elementInfo.fixedHeight || realWidthCache.value > props.elementInfo.width + 1)) {
       slidesStore.updateElement({
         id: props.elementInfo.id,
         props: { width: realWidthCache.value },
@@ -207,6 +212,26 @@ const updateTextElementHeight = (entries: ResizeObserverEntry[]) => {
     else realHeightCache.value = realHeight
   }
   if (!props.elementInfo.fixedHeight && props.elementInfo.vertical && props.elementInfo.width !== realWidth) {
+    if (!isScaling.value) {
+      slidesStore.updateElement({
+        id: props.elementInfo.id,
+        props: { width: realWidth },
+      })
+    }
+    else realWidthCache.value = realWidth
+  }
+  // Hộp cố định chiều cao: chỉ TỰ GIÃN khi nội dung lớn hơn khung (tăng cỡ
+  // chữ, gõ thêm dòng), không tự co dưới mức user đã chốt/kéo.
+  if (props.elementInfo.fixedHeight && !props.elementInfo.vertical && realHeight > props.elementInfo.height + 1) {
+    if (!isScaling.value) {
+      slidesStore.updateElement({
+        id: props.elementInfo.id,
+        props: { height: realHeight },
+      })
+    }
+    else realHeightCache.value = realHeight
+  }
+  if (props.elementInfo.fixedHeight && props.elementInfo.vertical && realWidth > props.elementInfo.width + 1) {
     if (!isScaling.value) {
       slidesStore.updateElement({
         id: props.elementInfo.id,

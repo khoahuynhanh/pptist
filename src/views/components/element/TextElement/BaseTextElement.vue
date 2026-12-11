@@ -16,8 +16,12 @@
         class="element-content"
         ref="contentRef"
         :style="{
-          width: elementInfo.vertical && !elementInfo.fixedHeight ? 'auto' : elementInfo.width + 'px',
-          height: !elementInfo.vertical && !elementInfo.fixedHeight ? 'auto' : elementInfo.height + 'px',
+          width: elementInfo.vertical ? 'auto' : elementInfo.width + 'px',
+          height: !elementInfo.vertical ? 'auto' : elementInfo.height + 'px',
+          // Cung luat canvas: kich thuoc da chot la muc toi thieu, noi dung
+          // lon hon thi khung tu gian, khong cat chu.
+          minWidth: elementInfo.vertical && elementInfo.fixedHeight ? elementInfo.width + 'px' : undefined,
+          minHeight: !elementInfo.vertical && elementInfo.fixedHeight ? elementInfo.height + 'px' : undefined,
           backgroundColor: elementInfo.fill,
           opacity: elementInfo.opacity,
           textShadow: shadowStyle,
@@ -30,10 +34,7 @@
           display: elementInfo.fixedHeight ? 'flex' : undefined,
           flexDirection: elementInfo.fixedHeight ? 'column' : undefined,
           justifyContent: fixedContentJustify,
-          // Kẹp chữ ở mép khung khi hộp cố định chiều cao, y đúng luật canvas
-          // (canvas: overflow hidden khi fixedHeight và không đang sửa;
-          // thumbnail không bao giờ sửa nên chỉ cần theo fixedHeight).
-          overflow: elementInfo.fixedHeight ? 'hidden' : undefined,
+          // Khong cat chu o mep khung, y dung luat canvas.
           '--paragraphSpace': `${elementInfo.paragraphSpace === undefined ? 5 : elementInfo.paragraphSpace}px`,
         }"
       >

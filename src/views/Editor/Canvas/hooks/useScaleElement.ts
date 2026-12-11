@@ -274,6 +274,7 @@ export const scaleMultiElementItem = (
   // --- Hộp chữ ---
   if (origin.type === 'text') {
     const next: PPTTextElement = { ...current as PPTTextElement, left: newLeft, top: newTop, width: clampedWidth, height: clampedHeight }
+    if (!origin.fixedHeight && (origin.vertical ? sx !== 1 : sy !== 1)) next.fixedHeight = true
     if (fontScale) {
       next.content = scaleContentFontSize(origin.content, fontScale, true)
       Object.assign(next, scaleTextMetrics(origin, fontScale))
@@ -424,6 +425,20 @@ export default (
         },
         { left: newLeft, top: newTop, width: newWidth, height: newHeight },
       )
+    }
+
+    // Keo khung text theo truc tu gian (doc voi chu ngang, ngang voi chu
+    // doc) thi chot fixedHeight: kich thuoc keo thanh muc toi thieu, khung
+    // van tu gian them khi noi dung lon hon (TextElement), khong cat chu.
+    const getTextFixedHeightProps = (el: PPTElement) => {
+      if (el.type !== 'text' || el.fixedHeight) return {}
+      const movesY = command === OperateResizeHandlers.TOP || command === OperateResizeHandlers.BOTTOM ||
+        command === OperateResizeHandlers.LEFT_TOP || command === OperateResizeHandlers.RIGHT_TOP ||
+        command === OperateResizeHandlers.LEFT_BOTTOM || command === OperateResizeHandlers.RIGHT_BOTTOM
+      const movesX = command === OperateResizeHandlers.LEFT || command === OperateResizeHandlers.RIGHT ||
+        command === OperateResizeHandlers.LEFT_TOP || command === OperateResizeHandlers.RIGHT_TOP ||
+        command === OperateResizeHandlers.LEFT_BOTTOM || command === OperateResizeHandlers.RIGHT_BOTTOM
+      return (el.vertical ? movesX : movesY) ? { fixedHeight: true } : {}
     }
 
     const originTableCellMinHeight = element.type === 'table' ? element.cellMinHeight : 0
@@ -801,7 +816,7 @@ export default (
             cellMinHeight: cellMinHeight < 36 ? 36 : cellMinHeight,
           }
         }
-        return { ...el, left, top, width, height, ...getKeepSizePatternProps(el, left, top, width, height) }
+        return { ...el, left, top, width, height, ...getKeepSizePatternProps(el, left, top, width, height), ...getTextFixedHeightProps(el) }
       })
     }
 

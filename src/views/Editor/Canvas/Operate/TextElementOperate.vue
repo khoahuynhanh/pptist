@@ -56,9 +56,8 @@ const { canvasScale } = storeToRefs(useMainStore())
 const scaleWidth = computed(() => props.elementInfo.width * canvasScale.value)
 const scaleHeight = computed(() => props.elementInfo.height * canvasScale.value)
 
-const { resizeHandlers: normalResizeHandlers, textElementResizeHandlers, verticalTextElementResizeHandlers, borderLines } = useCommonOperate(scaleWidth, scaleHeight)
-const resizeHandlers = computed(() => {
-  if (props.elementInfo.fixedHeight) return normalResizeHandlers.value
-  return props.elementInfo.vertical ? verticalTextElementResizeHandlers.value : textElementResizeHandlers.value
-})
+// Khung text keo duoc ca ngang lan doc nhu moi phan tu khac (truoc day chi
+// 2 tay ngang). Keo theo truc tu gian thi useScaleElement chot fixedHeight
+// lam muc toi thieu, khung van tu gian them khi chu lon hon.
+const { resizeHandlers, borderLines } = useCommonOperate(scaleWidth, scaleHeight)
 </script>
