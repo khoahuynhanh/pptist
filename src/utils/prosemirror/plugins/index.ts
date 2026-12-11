@@ -8,6 +8,7 @@ import { gapCursor } from 'prosemirror-gapcursor'
 import { buildKeymap, type KeymapOptions } from './keymap'
 import { buildInputRules } from './inputrules'
 import { placeholderPlugin } from './placeholder'
+import { blurSelectionPlugin } from './blurSelection'
 
 export interface PluginOptions extends KeymapOptions {
   placeholder?: string
@@ -23,6 +24,7 @@ export const buildPlugins = (schema: Schema, options?: PluginOptions) => {
     dropCursor(),
     gapCursor(),
     history(),
+    blurSelectionPlugin(),
   ]
 
   if (placeholder) plugins.push(placeholderPlugin(placeholder))

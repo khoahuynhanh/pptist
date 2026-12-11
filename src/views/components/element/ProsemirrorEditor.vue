@@ -13,11 +13,12 @@ import { debounce } from 'lodash'
 import { storeToRefs } from 'pinia'
 import { useKeyboardStore, useMainStore, useSlidesStore } from '@/store'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
-import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
+import type { EditorView } from 'prosemirror-view'
 import { TextSelection } from 'prosemirror-state'
 import { toggleMark, wrapIn, lift } from 'prosemirror-commands'
 import type { Mark } from 'prosemirror-model'
 import { initProsemirrorEditor, createDocument } from '@/utils/prosemirror'
+import { blurSelectionKey } from '@/utils/prosemirror/plugins/blurSelection'
 import { isActiveOfParentNodeType, findNodesWithSameMark, getTextAttrs, autoSelectAll, addMark, markActive, getFontsize, getWordRangeAt } from '@/utils/prosemirror/utils'
 import emitter, { EmitterEvents, type RichTextAction, type RichTextCommand } from '@/utils/emitter'
 import { alignmentCommand } from '@/utils/prosemirror/commands/setTextAlign'
@@ -68,31 +69,16 @@ const handleInput = debounce(function(isHanldeHistory = false) {
   })
 }, 300, { trailing: true })
 
-// Giu vet boi den vung chon khi editor mat focus (bam vao o co chu/font
-// tren toolbar thi trinh duyet xoa vet chon, user khong biet dang chon
-// doan nao). Ve bang decoration gia lap vung chon luc blur, focus lai thi
-// go bo de vet chon that cua trinh duyet hien. Bo chon phan tu (bam cho
-// khac) thi cung go, tranh vet den con sot tren slide.
-const showBlurSelection = () => {
-  if (!editorView) return
-  const { from, to } = editorView.state.selection
-  if (from === to) return
-  editorView.setProps({
-    decorations: state => DecorationSet.create(state.doc, [
-      Decoration.inline(from, to, { class: 'blur-selection-highlight' }),
-    ]),
-  })
-}
-const hideBlurSelection = () => {
-  if (!editorView) return
-  editorView.setProps({ decorations: () => DecorationSet.empty })
-}
+// Vet boi den vung chon khi editor mat focus do plugin blurSelection ve;
+// bo chon phan tu (bam cho khac) thi gui meta clear de go vet, tranh sot
+// vet den tren slide.
 watch(activeElementIdList, list => {
-  if (!list.includes(props.elementId)) hideBlurSelection()
+  if (!list.includes(props.elementId) && editorView) {
+    editorView.dispatch(editorView.state.tr.setMeta(blurSelectionKey, { type: 'clear' }))
+  }
 })
 
 const handleFocus = () => {
-  hideBlurSelection()
   // 多选且按下了ctrl或shift键时，不禁用全局快捷键
   if (!ctrlOrShiftKeyActive.value || activeElementIdList.value.length <= 1) {
     mainStore.setDisableHotkeysState(true)
@@ -113,7 +99,6 @@ const handleBlur = () => {
   handleInput(false)
   handleInput.flush()
   mainStore.setDisableHotkeysState(false)
-  showBlurSelection()
   emit('blur')
 }
 
