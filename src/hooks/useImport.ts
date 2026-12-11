@@ -16,6 +16,7 @@ import { loadGoogleFonts } from '@/utils/font'
 import { parseTableText, serializeTableText } from '@/utils/prosemirror/table'
 import { collectUsedFonts, estimateTextHeightPt, extractTextParagraphs, mapTableCellBorders, pruneHiddenTextElements } from '@/utils/pptxImport'
 import { recoverSvgOnlyImages } from '@/utils/pptxSvg'
+import { extractGroupTextScales, matchGroupScale, type GroupScaleRecord } from '@/utils/pptxGroupScale'
 import { normalizePptxNamespaces } from '@/utils/pptxNamespace'
 import { compressImageDataUrl } from '@/utils/imageCompress'
 import mammoth from 'mammoth'
@@ -302,6 +303,14 @@ const convertTextContent = (html: string, ratio: number) => {
   if (!html) return ''
   const processedHtml = html.replace(/font-size:\s*([\d.]+)pt/g, (match, p1) => {
     return `font-size: ${Math.floor(parseFloat(p1) * ratio)}px`
+  }).replace(/letter-spacing:\s*(-?[\d.]+)pt/g, (match, p1) => {
+    // letter-spacing/line-height gốc tính theo pt trong không gian group;
+    // đổi sang px cùng ratio với font-size (ratio đã gồm tỉ lệ co group)
+    // để khoảng cách chữ/dòng co cùng cỡ chữ. Không co group thì kết quả
+    // render y hệt CSS pt cũ (1pt = 96/72 px).
+    return `letter-spacing: ${+(parseFloat(p1) * ratio).toFixed(2)}px`
+  }).replace(/line-height:\s*([\d.]+)pt/g, (match, p1) => {
+    return `line-height: ${+(parseFloat(p1) * ratio).toFixed(2)}px`
   }).replace(/&nbsp;/g, ' ').replace(/style="([^"]*)"/g, (match, styleStr: string) => {
     let newStyle = styleStr
     const gradientMatch = styleStr.match(/background:\s*(linear-gradient\([^)]+\))/)
@@ -1005,6 +1014,14 @@ export default () => {
       // rasterize sang PNG ngay lúc nhập để hiển thị/xuất chắc chắn.
       const recoveredSvg = await recoverSvgOnlyImages(fileBuffer, json.slides)
 
+      // Tỉ lệ co group cho chữ (file Canva gói slide trong group 0.75):
+      // pptxtojson co hình học theo group nhưng không co font-size trong
+      // HTML content, nên phải quét XML gốc lấy tỉ lệ rồi nhân vào
+      // textRatio lúc dựng phần tử (xem src/utils/pptxGroupScale.ts).
+      // Lỗi quét thì bỏ qua, nhập như cũ.
+      const groupScales = await extractGroupTextScales(fileBuffer, json.slides.length)
+        .catch(() => new Map<number, GroupScaleRecord[]>())
+
       // Nén ảnh nhập từ PPTX kiểu Facebook (chốt 2026-12-03): file Nhap 9,8MB
       // với 12 ảnh full-slide làm bài nặng, lag khi chuyển slide/lưu Drive.
       // Dùng compressImageDataUrl từ @/utils/imageCompress (cạnh dài 1920px,
@@ -1136,6 +1153,17 @@ export default () => {
           const sortedElements = elements.map(element => ({ ...element })).sort((a, b) => a.order - b.order)
 
           for (const el of sortedElements) {
+            // Tỉ lệ co của group chứa phần tử (1 nếu không nằm trong group
+            // co). Hình học lúc này là pt tuyệt đối (đã cộng offset group
+            // cha ở nhánh group) nên đối chiếu được với bản ghi quét từ XML.
+            const groupScale = matchGroupScale(
+              groupScales.get(slideIndex),
+              'name' in el ? el.name : '',
+              el.left || 0,
+              el.top || 0,
+              el.width || 0,
+              el.height || 0,
+            )
             const customShapeLinePoints = el.type === 'shape' ? getCustomLinePoints(el) : null
             const customLinePoints = el.type === 'shape' && customShapeLinePoints && !hasImportedText(el.content) ? customShapeLinePoints : null
             let backstopSize = 1
@@ -1178,7 +1206,7 @@ export default () => {
               const autoFitType = el.autoFit?.type
               const isSelfAdaptive = autoFitType === 'shape'
               const fontScale = autoFitType === 'text' ? (el.autoFit!.fontScale || 100) / 100 : 1
-              const textRatio = ratio * fontScale
+              const textRatio = ratio * fontScale * groupScale
               const metrics = getParagraphMetrics(el.content, textRatio)
               const textEl: PPTTextElement = {
                 type: 'text',
@@ -1372,7 +1400,7 @@ export default () => {
                 // tỉ lệ co chữ cho metrics + nội dung; co tràn lúc hiển thị
                 // vẫn do autofit của ShapeElement lo (như hộp chữ thường).
                 const shapeFontScale = el.autoFit?.type === 'text' ? (el.autoFit.fontScale || 100) / 100 : 1
-                const shapeTextRatio = ratio * shapeFontScale
+                const shapeTextRatio = ratio * shapeFontScale * groupScale
                 const metrics = getParagraphMetrics(el.content, shapeTextRatio)
                 
                 const element: PPTShapeElement = {
@@ -1542,7 +1570,7 @@ export default () => {
                   const align = p?.style.textAlign || 'left'
 
                   const span = textDiv.querySelector('span')
-                  const fontsize = span?.style.fontSize ? (parseInt(span?.style.fontSize) * ratio).toFixed(1) + 'px' : ''
+                  const fontsize = span?.style.fontSize ? (parseInt(span?.style.fontSize) * ratio * groupScale).toFixed(1) + 'px' : ''
                   const fontname = span?.style.fontFamily || ''
                   const color = span?.style.color || cellData.fontColor
                   const fontWeight = span?.style.fontWeight || ''
@@ -1552,7 +1580,7 @@ export default () => {
                   const underline = textDecoration.includes('underline')
                   const strikethrough = textDecoration.includes('line-through')
 
-                  textDiv.innerHTML = convertTextContent(cellData.text, ratio)
+                  textDiv.innerHTML = convertTextContent(cellData.text, ratio * groupScale)
                   if (cellData.fontBold) textDiv.style.fontWeight = 'bold'
 
                   rowCells.push({
