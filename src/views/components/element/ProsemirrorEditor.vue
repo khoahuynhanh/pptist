@@ -72,19 +72,14 @@ const handleInput = debounce(function(isHanldeHistory = false) {
 // Vet boi den vung chon khi editor mat focus do plugin blurSelection ve;
 // bo chon phan tu (bam cho khac) thi gui meta clear de go vet, tranh sot
 // vet den tren slide.
-let clearBlurSelectionTimer: ReturnType<typeof setTimeout> | null = null
+// Chi go vet khi bo chon that su (bam ra slide/chon phan tu khac). Bam len
+// toolbar (o co chu/font dang focus) thi active list co the doi nhung user
+// van dang thao tac voi vung chon nay, tuyet doi khong go vet luc do.
 watch(activeElementIdList, list => {
-  if (list.includes(props.elementId)) {
-    if (clearBlurSelectionTimer) clearTimeout(clearBlurSelectionTimer)
-    clearBlurSelectionTimer = null
-    return
-  }
-  if (clearBlurSelectionTimer) clearTimeout(clearBlurSelectionTimer)
-  clearBlurSelectionTimer = setTimeout(() => {
-    if (editorView && !activeElementIdList.value.includes(props.elementId)) {
-      editorView.dispatch(editorView.state.tr.setMeta(blurSelectionKey, { type: 'clear' }))
-    }
-  }, 300)
+  if (list.includes(props.elementId) || !editorView) return
+  const tag = document.activeElement?.tagName
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
+  editorView.dispatch(editorView.state.tr.setMeta(blurSelectionKey, { type: 'clear' }))
 })
 
 const handleFocus = () => {
