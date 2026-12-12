@@ -141,7 +141,14 @@ const templates = [
   { name: 'Báo cáo công việc', body: 'BÁO CÁO CÔNG VIỆC\n\nKính gửi: ............\n1. Kết quả đạt được: ............\n2. Khó khăn, vướng mắc: ............\n3. Kế hoạch tiếp theo: ............\n\nNgười báo cáo' },
   { name: 'Hợp đồng lao động', body: 'HỢP ĐỒNG LAO ĐỘNG\n\nBên A (Người sử dụng lao động): ............\nBên B (Người lao động): ............\nĐiều 1. Công việc và địa điểm làm việc: ............\nĐiều 2. Thời hạn hợp đồng: ............\nĐiều 3. Mức lương: ............\n\nBên A                    Bên B' },
 ]
-const insertText = async (text: string) => { await cmd('insert-text', text) }
+const insertText = async (text: string) => {
+  const doc = superdoc?.activeEditor?.doc
+  try {
+    if (doc?.create?.paragraph) { for (const line of text.split('\n')) await doc.create.paragraph({ text: line }); return }
+    if (doc?.insert) { await doc.insert({ text }); return }
+  } catch (e) { console.error(e) }
+  await cmd('insert-text', text)
+}
 const aiWrite = async () => {
   if (!aiPrompt.value.trim()) { message.info('Chủ nhập yêu cầu cho AI trước ạ'); return }
   aiBusy.value = true
