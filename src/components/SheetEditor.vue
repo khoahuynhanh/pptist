@@ -6,7 +6,7 @@
       <div class="spacer"></div>
       <button class="btn" @click="addRow">+ Hàng</button>
       <button class="btn" @click="addCol">+ Cột</button>
-      <button class="btn primary" @click="exportCsv">Tải CSV</button>
+      <button class="btn" @click="windowPrint">Xuất PDF</button><button class="btn primary" @click="exportCsv">Tải CSV</button>
     </header>
     <div class="sheet-tabs"><span class="tab active">Bảng tính chưa đặt tên ×</span><span class="plus">+</span></div>
     <div class="formula-bar"><span>fx</span><input v-model="formula" @keydown.enter="commitFormula" placeholder="Nhập giá trị hoặc công thức, ví dụ =SUM(A1:A5)" /></div>
@@ -26,18 +26,22 @@
       <aside class="sheet-panel">
         <div class="panel-tabs"><span class="active">Thiết kế</span><span>Dữ liệu</span></div>
         <h4>BẢNG TÍNH</h4><p>Gõ số, dùng công thức =SUM, =AVERAGE, =A1+B1. Tải CSV mở bằng Excel.</p>
-        <h4>AI MIỄN PHÍ</h4><p>AI phân tích bảng tính sẽ được thêm tại đây.</p>
+        <h4>AI PHÂN TÍCH BẢNG TÍNH</h4>
+        <button class="ai-btn" :disabled="aiBusy" @click="aiAnalyze">{{ aiBusy ? 'AI đang phân tích…' : '✦ AI phân tích số liệu' }}</button>
+        <div class="ai-result" v-if="aiResult">{{ aiResult }}</div>
       </aside>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 defineEmits<{ (e: 'home'): void }>()
 const rows = ref(20); const cols = ref(8)
 const cells = reactive<Record<string, string>>({ A1: 'Hạng mục', B1: 'Số tiền', A2: 'Doanh thu', B2: '1500000', A3: 'Chi phí', B3: '900000', A4: 'Lợi nhuận', B4: '=B2-B3' })
 const sel = reactive({ r: 1, c: 1 }); const formula = ref('')
+try { const saved = localStorage.getItem('office-sheet'); if (saved) Object.assign(cells, JSON.parse(saved)) } catch {}
+watch(cells, () => localStorage.setItem('office-sheet', JSON.stringify(cells)), { deep: true })
 const key = (r: number, c: number) => `${colName(c)}${r}`
 const colName = (c: number) => String.fromCharCode(64 + c)
 const select = (r: number, c: number) => { sel.r = r; sel.c = c; formula.value = cells[key(r, c)] || '' }
@@ -63,6 +67,19 @@ const display = (r: number, c: number) => {
   const v = cells[key(r, c)] || ''
   const out = v.startsWith('=') ? String(calc(v.slice(1))) : v
   return /^-?\d+(\.\d+)?$/.test(out) ? Number(out).toLocaleString('vi-VN') : out
+}
+const windowPrint = () => window.print()
+const aiBusy = ref(false); const aiResult = ref('')
+const aiAnalyze = async () => {
+  aiBusy.value = true
+  const data: string[] = []
+  for (let r = 1; r <= rows.value; r++) { const row: string[] = []; for (let c = 1; c <= cols.value; c++) row.push(display(r, c)); if (row.some(Boolean)) data.push(row.join(' | ')) }
+  try {
+    const res = await fetch('https://text.pollinations.ai/openai', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: 'Phân tích bảng số liệu sau bằng tiếng Việt, nêu nhận xét và đề xuất, không markdown:\n' + data.join('\n') }] }) })
+    const d = await res.json(); aiResult.value = d?.choices?.[0]?.message?.content || 'AI chưa trả lời được ạ.'
+  } catch { aiResult.value = 'AI miễn phí đang bận, thử lại sau ạ.' }
+  aiBusy.value = false
 }
 const exportCsv = () => {
   const lines: string[] = []
@@ -100,4 +117,6 @@ td input{width:100%;border:0;outline:0;font:inherit}
 .panel-tabs .active{color:#16a34a;font-weight:700;border-bottom:2px solid #16a34a;padding-bottom:8px}
 .sheet-panel h4{font-size:12px;letter-spacing:.08em;margin:20px 0 8px}
 .sheet-panel p{font-size:13px;color:#64748b;line-height:1.55}
+.ai-btn{width:100%;border:0;background:linear-gradient(90deg,#16a34a,#06b6d4);color:#fff;font-weight:700;padding:11px;border-radius:8px;cursor:pointer}
+.ai-result{margin-top:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px;font-size:13px;line-height:1.6;white-space:pre-wrap;color:#14532d}
 </style>

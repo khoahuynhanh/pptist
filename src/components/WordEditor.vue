@@ -5,7 +5,7 @@
       <div class="word-title">Văn bản chưa đặt tên</div>
       <div class="spacer"></div>
       <label class="btn">Mở file DOCX<input type="file" accept=".docx" hidden @change="openFile" /></label>
-      <button class="btn primary" @click="saveFile">Tải DOCX</button>
+      <button class="btn primary" @click="saveFile">Tải DOCX</button><button class="btn" @click="windowPrint">Xuất PDF</button>
     </header>
     <div class="word-tabs"><span class="tab active">Văn bản chưa đặt tên ×</span><span class="tab-plus">+</span></div>
     <div class="ribbon-tabs">
@@ -198,6 +198,7 @@ const localSpell = (text: string) => {
   const found = Object.entries(fixes).filter(([wrong]) => new RegExp(`\\b${wrong}\\b`, 'i').test(text)).map(([w, r]) => `${w} -> ${r}`)
   return found.length ? 'Lỗi chính tả phát hiện:\n' + found.join('\n') : 'Không phát hiện lỗi chính tả rõ ràng.'
 }
+const windowPrint = () => window.print()
 const insertImage = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0]
   if (file) await cmd('image', file)

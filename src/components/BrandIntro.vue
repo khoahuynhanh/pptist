@@ -14,6 +14,12 @@
         <button class="start tools" @click="choose('tools')">🧰 Công cụ</button>
         <div class="proof"><strong>3 tính năng AI</strong><span>tạo slide · sửa thiết kế · viết lại nội dung</span></div>
       </div>
+      <div class="templates">
+        <button @click="choose('slide')">📊 Mẫu báo cáo</button>
+        <button @click="choose('slide')">🛍 Mẫu bán hàng</button>
+        <button @click="choose('slide')">🎓 Mẫu giáo dục</button>
+        <button @click="choose('slide')">🚀 Mẫu khởi nghiệp</button>
+      </div>
       <div class="features">
         <div><b>✦</b><strong>AI tạo slide</strong><span>Nhập chủ đề, có dàn ý và slide ngay</span></div>
         <div><b>◆</b><strong>Sửa thiết kế một chạm</strong><span>5 tông màu đẹp, bấm là đổi</span></div>
@@ -65,6 +71,7 @@ h1 span{background:linear-gradient(90deg,#a3e635,#facc15,#fb923c);-webkit-backgr
 .start{border:0;cursor:pointer;background:linear-gradient(90deg,#facc15,#fb923c);color:#431407;font-size:18px;font-weight:800;padding:17px 36px;border-radius:999px;box-shadow:0 16px 40px rgba(249,115,22,.4);transition:transform .15s}
 .start:hover{transform:translateY(-2px) scale(1.02)}.start.word{background:linear-gradient(90deg,#60a5fa,#2563eb);color:#fff;box-shadow:0 16px 40px rgba(37,99,235,.4)}.start.sheet{background:linear-gradient(90deg,#4ade80,#16a34a);color:#fff;box-shadow:0 16px 40px rgba(22,163,74,.4)}.start.pdf{background:linear-gradient(90deg,#f87171,#dc2626);color:#fff;box-shadow:0 16px 40px rgba(220,38,38,.4)}.start.tools{background:linear-gradient(90deg,#a78bfa,#7c3aed);color:#fff;box-shadow:0 16px 40px rgba(124,58,237,.4)}
 .proof{display:flex;flex-direction:column}.proof span{opacity:.75;font-size:13px}
+.templates{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:16px}.templates button{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.09);color:#fff;padding:9px 14px;border-radius:999px;cursor:pointer;font-weight:600}.templates button:hover{background:rgba(255,255,255,.2)}
 .features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .features div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:5px;backdrop-filter:blur(6px)}
 .features b{color:#facc15;font-size:20px}.features span{opacity:.78;font-size:13px;line-height:1.45}

@@ -357,6 +357,15 @@ window.addEventListener('beforeunload', (event) => {
 #app {
   height: 100%;
 }
+/* mobile-office */
+@media (max-width: 768px){
+  .word-panel,.pdf-panel,.sheet-panel{display:none!important}
+  .word-pages,.pdf-pages{width:76px!important}
+  .ribbon{overflow-x:auto}
+  .tools-main h1{font-size:30px!important}
+  .card.wide{grid-column:span 1!important}
+}
+@media print{ header,.pdf-ribbon,.pdf-pages,.pdf-panel,.word-panel,.sheet-panel{display:none!important} }
 </style>
 
 <style lang="scss" scoped>
@@ -378,4 +387,13 @@ window.addEventListener('beforeunload', (event) => {
     gap: 8px;
   }
 }
+/* mobile-office */
+@media (max-width: 768px){
+  .word-panel,.pdf-panel,.sheet-panel{display:none!important}
+  .word-pages,.pdf-pages{width:76px!important}
+  .ribbon{overflow-x:auto}
+  .tools-main h1{font-size:30px!important}
+  .card.wide{grid-column:span 1!important}
+}
+@media print{ header,.pdf-ribbon,.pdf-pages,.pdf-panel,.word-panel,.sheet-panel{display:none!important} }
 </style>
