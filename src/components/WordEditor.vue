@@ -103,7 +103,7 @@ onBeforeUnmount(() => { if (superdoc?.destroy) superdoc.destroy() })
 </script>
 
 <style lang="scss" scoped>
-.word-app{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;background:#f3f5f9;font-family:inherit}
+.word-app{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;background:#f3f5f9;font-family:inherit}
 .word-bar{display:flex;align-items:center;gap:14px;padding:8px 14px;background:#fff;border-bottom:1px solid #e2e8f0;color:#1e293b}
 .icon-btn{border:0;background:transparent;font-size:19px;cursor:pointer;padding:6px 8px;border-radius:8px}.icon-btn:hover{background:#f1f5f9}
 .word-tabs{display:flex;align-items:center;gap:8px;background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:0 14px;font-size:13px}
