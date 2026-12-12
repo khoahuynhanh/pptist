@@ -176,9 +176,9 @@ const spellBusy = ref(false)
 const spellResult = ref('')
 const spellCheck = async () => {
   spellBusy.value = true; spellResult.value = ''
+  let text = ''
   try {
     const doc = superdoc?.activeEditor?.doc
-    let text = ''
     if (doc?.extract) { const ex = await doc.extract(); text = typeof ex === 'string' ? ex : JSON.stringify(ex) }
     if (!text || text.length < 5) { spellResult.value = 'Chưa có nội dung để kiểm tra ạ.'; spellBusy.value = false; return }
     const res = await fetch('https://text.pollinations.ai/openai', {
