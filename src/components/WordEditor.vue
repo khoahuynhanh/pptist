@@ -105,6 +105,9 @@
         <h4>AI VIẾT VĂN BẢN MIỄN PHÍ</h4>
         <textarea v-model="aiPrompt" rows="3" placeholder="Ví dụ: viết đơn xin nghỉ phép 2 ngày vì việc gia đình"></textarea>
         <button class="panel-btn" :disabled="aiBusy" @click="aiWrite">{{ aiBusy ? 'AI đang viết…' : '✦ AI viết và chèn vào văn bản' }}</button>
+        <h4>KIỂM TRA CHÍNH TẢ</h4>
+        <button class="panel-btn" :disabled="spellBusy" @click="spellCheck">{{ spellBusy ? 'Đang kiểm tra…' : '✓ Kiểm tra lỗi chính tả tiếng Việt' }}</button>
+        <div class="spell-result" v-if="spellResult">{{ spellResult }}</div>
         <h4>MẪU VĂN BẢN HÀNH CHÍNH</h4>
         <button class="tpl" v-for="t in templates" :key="t.name" @click="insertText(t.body)">{{ t.name }}</button>
       </aside>
@@ -168,6 +171,27 @@ const aiWrite = async () => {
     message.success('AI đã viết và chèn vào văn bản')
   } catch { message.error('AI miễn phí đang bận, chủ thử lại sau ít phút ạ') }
   aiBusy.value = false
+}
+const spellBusy = ref(false)
+const spellResult = ref('')
+const spellCheck = async () => {
+  spellBusy.value = true; spellResult.value = ''
+  try {
+    const doc = superdoc?.activeEditor?.doc
+    let text = ''
+    if (doc?.extract) { const ex = await doc.extract(); text = typeof ex === 'string' ? ex : JSON.stringify(ex) }
+    if (!text || text.length < 5) { spellResult.value = 'Chưa có nội dung để kiểm tra ạ.'; spellBusy.value = false; return }
+    const res = await fetch('https://text.pollinations.ai/openai', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'openai', messages: [
+        { role: 'system', content: 'Bạn là biên tập viên tiếng Việt. Kiểm tra lỗi chính tả, dấu câu, viết hoa trong văn bản. Liệt kê từng lỗi dạng: sai -> đúng. Nếu không có lỗi, trả lời: Không phát hiện lỗi chính tả. Ngắn gọn, không markdown.' },
+        { role: 'user', content: text.slice(0, 6000) },
+      ] }),
+    })
+    const data = await res.json()
+    spellResult.value = data?.choices?.[0]?.message?.content || 'Chưa kiểm tra được, chủ thử lại ạ.'
+  } catch { spellResult.value = 'Chưa kiểm tra được, chủ thử lại sau ít phút ạ.' }
+  spellBusy.value = false
 }
 const insertImage = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0]
@@ -263,6 +287,7 @@ onBeforeUnmount(() => { if (superdoc?.destroy) superdoc.destroy() })
 .panel-btn{width:100%;margin-top:8px;border:0;background:linear-gradient(90deg,#2563eb,#06b6d4);color:#fff;font-weight:700;padding:11px;border-radius:8px;cursor:pointer}
 .tpl{display:block;width:100%;text-align:left;margin-top:7px;border:1px solid #e2e8f0;background:#f8fafc;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:13px}
 .tpl:hover{background:#eff6ff;border-color:#bfdbfe}
+.spell-result{margin-top:9px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px;font-size:13px;line-height:1.6;white-space:pre-wrap;color:#14532d}
 .panel-tabs{display:flex;gap:18px;border-bottom:1px solid #e2e8f0;padding-bottom:10px;font-size:14px}
 .panel-tabs .active{color:#2563eb;font-weight:700;border-bottom:2px solid #2563eb;padding-bottom:8px}
 @media(max-width:900px){.word-panel{display:none}}
