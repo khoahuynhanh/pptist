@@ -9,6 +9,7 @@
     </header>
     <div ref="toolbarRef" class="word-toolbar"></div>
     <div ref="editorRef" class="word-editor"></div>
+    <div class="word-status" v-if="status">{{ status }}</div>
     <p class="credit">Trình soạn thảo SuperDoc · Giấy phép AGPL-3.0</p>
   </div>
 </template>
@@ -21,23 +22,24 @@ defineEmits<{ (e: 'home'): void }>()
 const toolbarRef = ref<HTMLElement>()
 const editorRef = ref<HTMLElement>()
 let superdoc: any = null
+const status = ref('Đang tải trình soạn thảo văn bản…')
 // Tải SuperDoc từ CDN khi người dùng mở Văn bản: giữ trang Slide nhẹ và
 // tránh đóng gói thư viện DOCX rất lớn vào bản build chính.
 const loadSuperDoc = (): Promise<any> => new Promise((resolve, reject) => {
   const w = window as any
-  if (w.SuperDoc?.SuperDoc) return resolve(w.SuperDoc.SuperDoc)
+  if (w.SuperDoc) return resolve(w.SuperDoc.SuperDoc || w.SuperDoc)
   const css = document.createElement('link')
   css.rel = 'stylesheet'
   css.href = 'https://cdn.jsdelivr.net/npm/superdoc@2.39.0/dist-cdn/superdoc.min.css'
   document.head.appendChild(css)
   const script = document.createElement('script')
   script.src = 'https://cdn.jsdelivr.net/npm/superdoc@2.39.0/dist-cdn/superdoc.min.js'
-  script.onload = () => resolve(w.SuperDoc.SuperDoc)
+  script.onload = () => resolve(w.SuperDoc.SuperDoc || w.SuperDoc)
   script.onerror = reject
   document.head.appendChild(script)
 })
 
-const mount = async (doc?: File) => {
+const mount = async (doc?: File) => { try {
   const SuperDoc = await loadSuperDoc()
   if (superdoc?.destroy) superdoc.destroy()
   if (editorRef.value) editorRef.value.innerHTML = ''
@@ -48,8 +50,9 @@ const mount = async (doc?: File) => {
     documentMode: 'editing',
     user: { name: 'Người dùng', email: 'user@office-viet.local' },
     ui: { toolbar: { container: toolbarRef.value } },
-    onReady: () => message.success('Văn bản sẵn sàng'),
+    onReady: () => { status.value = ''; message.success('Văn bản sẵn sàng') },
   })
+  } catch (e) { status.value = 'Không tải được trình soạn thảo. Chủ kiểm tra mạng rồi tải lại trang giúp em.'; console.error(e) }
 }
 
 const openFile = async (e: Event) => {
@@ -84,5 +87,6 @@ onBeforeUnmount(() => { if (superdoc?.destroy) superdoc.destroy() })
 .btn.primary{background:#facc15;color:#431407;border-color:#facc15}
 .word-toolbar{background:#fff;border-bottom:1px solid #d7dee8}
 .word-editor{flex:1;overflow:auto}
+.word-status{position:absolute;inset:120px 0 0;display:flex;align-items:center;justify-content:center;color:#475569;font-weight:600;pointer-events:none}
 .credit{margin:0;padding:6px 20px;font-size:11px;color:#64748b;background:#fff}
 </style>
