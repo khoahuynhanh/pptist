@@ -3,6 +3,7 @@
   <WordEditor v-else-if="appMode === 'word'" @home="appMode = 'home'" />
   <SheetEditor v-else-if="appMode === 'sheet'" @home="appMode = 'home'" />
   <PdfEditor v-else-if="appMode === 'pdf'" @home="appMode = 'home'" />
+  <ToolsEditor v-else-if="appMode === 'tools'" @home="appMode = 'home'" />
   <template v-if="slides.length">
     <Screen v-if="screening" />
     <Editor v-else-if="_isPC" />
@@ -77,9 +78,10 @@ import BrandIntro from '@/components/BrandIntro.vue'
 import WordEditor from '@/components/WordEditor.vue'
 import SheetEditor from '@/components/SheetEditor.vue'
 import PdfEditor from '@/components/PdfEditor.vue'
+import ToolsEditor from '@/components/ToolsEditor.vue'
 
 const _isPC = isPC()
-const appMode = ref<'home' | 'slide' | 'word' | 'sheet' | 'pdf'>('home')
+const appMode = ref<'home' | 'slide' | 'word' | 'sheet' | 'pdf' | 'tools'>('home')
 window.addEventListener('office-go-home', () => { appMode.value = 'home' })
 
 const slidesStore = useSlidesStore()

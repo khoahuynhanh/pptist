@@ -11,6 +11,7 @@
         <button class="start word" @click="choose('word')">📄 Soạn văn bản</button>
         <button class="start sheet" @click="choose('sheet')">📊 Bảng tính</button>
         <button class="start pdf" @click="choose('pdf')">📕 PDF</button>
+        <button class="start tools" @click="choose('tools')">🧰 Công cụ</button>
         <div class="proof"><strong>3 tính năng AI</strong><span>tạo slide · sửa thiết kế · viết lại nội dung</span></div>
       </div>
       <div class="features">
@@ -35,8 +36,8 @@
 </template>
 
 <script lang="ts" setup>
-const emit = defineEmits<{ (e: 'choose', app: 'slide' | 'word' | 'sheet' | 'pdf'): void }>()
-const choose = (app: 'slide' | 'word' | 'sheet' | 'pdf') => emit('choose', app)
+const emit = defineEmits<{ (e: 'choose', app: 'slide' | 'word' | 'sheet' | 'pdf' | 'tools'): void }>()
+const choose = (app: 'slide' | 'word' | 'sheet' | 'pdf' | 'tools') => emit('choose', app)
 </script>
 
 <style lang="scss" scoped>
@@ -62,7 +63,7 @@ h1 span{background:linear-gradient(90deg,#a3e635,#facc15,#fb923c);-webkit-backgr
 .tagline{font-size:19px;line-height:1.6;opacity:.88;max-width:560px;margin:0 0 32px}
 .actions{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-bottom:40px}
 .start{border:0;cursor:pointer;background:linear-gradient(90deg,#facc15,#fb923c);color:#431407;font-size:18px;font-weight:800;padding:17px 36px;border-radius:999px;box-shadow:0 16px 40px rgba(249,115,22,.4);transition:transform .15s}
-.start:hover{transform:translateY(-2px) scale(1.02)}.start.word{background:linear-gradient(90deg,#60a5fa,#2563eb);color:#fff;box-shadow:0 16px 40px rgba(37,99,235,.4)}.start.sheet{background:linear-gradient(90deg,#4ade80,#16a34a);color:#fff;box-shadow:0 16px 40px rgba(22,163,74,.4)}.start.pdf{background:linear-gradient(90deg,#f87171,#dc2626);color:#fff;box-shadow:0 16px 40px rgba(220,38,38,.4)}
+.start:hover{transform:translateY(-2px) scale(1.02)}.start.word{background:linear-gradient(90deg,#60a5fa,#2563eb);color:#fff;box-shadow:0 16px 40px rgba(37,99,235,.4)}.start.sheet{background:linear-gradient(90deg,#4ade80,#16a34a);color:#fff;box-shadow:0 16px 40px rgba(22,163,74,.4)}.start.pdf{background:linear-gradient(90deg,#f87171,#dc2626);color:#fff;box-shadow:0 16px 40px rgba(220,38,38,.4)}.start.tools{background:linear-gradient(90deg,#a78bfa,#7c3aed);color:#fff;box-shadow:0 16px 40px rgba(124,58,237,.4)}
 .proof{display:flex;flex-direction:column}.proof span{opacity:.75;font-size:13px}
 .features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .features div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:5px;backdrop-filter:blur(6px)}
