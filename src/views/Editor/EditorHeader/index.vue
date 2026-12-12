@@ -49,7 +49,8 @@
           <PopoverMenuItem class="popover-menu-item" @click="openMarkupPanel(); mainMenuVisible = false"><i-icon-park-outline:mark class="icon" /> Gắn nhãn loại slide</PopoverMenuItem>
           <PopoverMenuItem class="popover-menu-item" @click="mainMenuVisible = false; hotkeyDrawerVisible = true"><i-icon-park-outline:command class="icon" /> Thao tác nhanh</PopoverMenuItem>
         </template>
-        <div class="menu-item"><i-icon-park-outline:hamburger-button class="icon" /></div>
+        <div class="menu-item" v-tooltip="'Trang chủ Office Tiếng Việt'" @click="goHome"><i-icon-park-outline:home class="icon" /></div>
+      <div class="menu-item"><i-icon-park-outline:hamburger-button class="icon" /></div>
       </Popover>
 
       <!-- Hộp chọn file ẩn của "Ảnh → Layout": chỉ mở khi bấm menu mà
@@ -304,6 +305,7 @@ const openMarkupPanel = () => {
   mainStore.setMarkupPanelState(true)
 }
 
+const goHome = () => window.dispatchEvent(new Event('office-go-home'))
 const openAIPPTDialog = () => {
   mainStore.setAIPPTDialogState(true)
 }

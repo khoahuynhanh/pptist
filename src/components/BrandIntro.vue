@@ -1,13 +1,14 @@
 <template>
-  <div class="brand-intro" v-if="visible">
+  <div class="brand-intro">
     <div class="glow glow-a"></div><div class="glow glow-b"></div><div class="glow glow-c"></div>
-    <nav class="topnav"><div class="brand"><span class="brand-mark">P</span>PPTist <em>Tiếng Việt</em></div><div class="nav-links"><span>Tính năng</span><span>Mẫu slide</span><span>AI miễn phí</span></div><button class="nav-cta" @click="close">Dùng ngay</button></nav>
+    <nav class="topnav"><div class="brand"><span class="brand-mark">P</span>Office <em>Tiếng Việt</em></div><div class="nav-links"><span>Tính năng</span><span>Mẫu slide</span><span>AI miễn phí</span></div><button class="nav-cta" @click="choose('slide')">Dùng ngay</button></nav>
     <div class="hero">
       <div class="badge">AI MIỄN PHÍ · KHÔNG CẦN KEY</div>
-      <h1>Tạo slide <span>đẹp như phim</span><br />chỉ bằng một câu lệnh</h1>
-      <p class="tagline">PPTist Tiếng Việt tự viết nội dung, phối màu, căn bố cục và sửa thiết kế cho chủ — mở lên là làm, không cần cài đặt.</p>
+      <h1>Slide và văn bản <span>đẹp như phim</span><br />chỉ bằng một câu lệnh</h1>
+      <p class="tagline">Office Tiếng Việt gồm trình tạo slide và trình soạn văn bản chuẩn Word, có AI miễn phí không cần key — mở lên là làm, không cần cài đặt.</p>
       <div class="actions">
-        <button class="start" @click="close">Bắt đầu tạo slide →</button>
+        <button class="start" @click="choose('slide')">🎞 Tạo slide</button>
+        <button class="start word" @click="choose('word')">📄 Soạn văn bản</button>
         <div class="proof"><strong>3 tính năng AI</strong><span>tạo slide · sửa thiết kế · viết lại nội dung</span></div>
       </div>
       <div class="features">
@@ -15,7 +16,7 @@
         <div><b>◆</b><strong>Sửa thiết kế một chạm</strong><span>5 tông màu đẹp, bấm là đổi</span></div>
         <div><b>●</b><strong>Lưu tự động</strong><span>Giữ bài trong trình duyệt và Drive</span></div>
       </div>
-      <p class="credit">Phát triển dựa trên PPTist của pipipi-pikachu · Giấy phép AGPL-3.0</p>
+      <p class="credit">Phát triển dựa trên PPTist và SuperDoc · Giấy phép AGPL-3.0</p>
     </div>
     <div class="mock" aria-hidden="true">
       <div class="mock-bar"><i></i><i></i><i></i><span>PPTist Tiếng Việt</span></div>
@@ -32,10 +33,8 @@
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue'
-const KEY = 'pptist-vi-brand-intro-v3'
-const visible = ref(!localStorage.getItem(KEY))
-const close = () => { localStorage.setItem(KEY, '1'); visible.value = false }
+const emit = defineEmits<{ (e: 'choose', app: 'slide' | 'word'): void }>()
+const choose = (app: 'slide' | 'word') => emit('choose', app)
 </script>
 
 <style lang="scss" scoped>
@@ -61,7 +60,7 @@ h1 span{background:linear-gradient(90deg,#a3e635,#facc15,#fb923c);-webkit-backgr
 .tagline{font-size:19px;line-height:1.6;opacity:.88;max-width:560px;margin:0 0 32px}
 .actions{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-bottom:40px}
 .start{border:0;cursor:pointer;background:linear-gradient(90deg,#facc15,#fb923c);color:#431407;font-size:18px;font-weight:800;padding:17px 36px;border-radius:999px;box-shadow:0 16px 40px rgba(249,115,22,.4);transition:transform .15s}
-.start:hover{transform:translateY(-2px) scale(1.02)}
+.start:hover{transform:translateY(-2px) scale(1.02)}.start.word{background:linear-gradient(90deg,#60a5fa,#2563eb);color:#fff;box-shadow:0 16px 40px rgba(37,99,235,.4)}
 .proof{display:flex;flex-direction:column}.proof span{opacity:.75;font-size:13px}
 .features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .features div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:5px;backdrop-filter:blur(6px)}
