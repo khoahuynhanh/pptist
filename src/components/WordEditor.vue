@@ -15,7 +15,7 @@
     </div>
     <div class="ribbon" v-if="ribbonTab==='insert'">
       <div class="ribbon-group"><div class="ribbon-row big">
-        <button @click="cmd('table')"><b>▦</b><span>Bảng</span></button>
+        <button @click="cmd('table', { rows: 3, cols: 3 })"><b>▦</b><span>Bảng</span></button>
         <label class="big-btn"><b>🖼</b><span>Hình ảnh</span><input type="file" accept="image/*" hidden @change="insertImage" /></label>
         <button @click="cmd('insert-shape')"><b>⬟</b><span>Hình khối</span></button>
         <button @click="cmd('insert-icon')"><b>✦</b><span>Biểu tượng</span></button>
@@ -27,7 +27,7 @@
         <button @click="cmd('page-orientation')"><b>▯</b><span>Hướng giấy</span></button>
         <button @click="cmd('page-size')"><b>▱</b><span>Khổ giấy</span></button>
         <button @click="cmd('columns')"><b>☰</b><span>Cột</span></button>
-        <button @click="cmd('insert-page-break')"><b>↵</b><span>Ngắt trang</span></button>
+        <button @click="cmd('insert-page-break', true)"><b>↵</b><span>Ngắt trang</span></button>
         <button @click="cmd('line-numbers')"><b>№</b><span>Số dòng</span></button>
       </div><div class="ribbon-label">Thiết lập trang</div></div>
       <div class="ribbon-group"><div class="ribbon-row">
