@@ -144,6 +144,9 @@
       <div class="menu-item" v-tooltip="'AI tạo PPT'" @click="openAIPPTDialog(); mainMenuVisible = false">
         <span class="text ai">AI</span>
       </div>
+      <div class="menu-item" v-tooltip="'AI sửa thiết kế một chạm (giữ Alt: toàn bài)'" @click="fixDesign($event.altKey)">
+        <i-icon-park-outline:magic class="icon" />
+      </div>
       <div class="menu-item" v-tooltip="'Xuất'" @click="setDialogForExport('pptx')">
         <i-icon-park-outline:download class="icon" />
       </div>
@@ -195,6 +198,7 @@ import useScreening from '@/hooks/useScreening'
 import useImport from '@/hooks/useImport'
 import useSlideHandler from '@/hooks/useSlideHandler'
 import useConvertImagesToGray from '@/hooks/useConvertImagesToGray'
+import useDesignFix from '@/hooks/useDesignFix'
 import useTranslate, { type TranslateDirection } from '@/hooks/useTranslate'
 import useImageToLayout from '@/hooks/useImageToLayout'
 import type { DialogForExportTypes } from '@/types/export'
@@ -222,6 +226,7 @@ const { enterScreening, enterScreeningFromStart } = useScreening()
 const { importPPTXFile, exporting } = useImport()
 const { resetSlides } = useSlideHandler()
 const { convertImagesToGray } = useConvertImagesToGray()
+const { fixDesign } = useDesignFix()
 const {
   translating,
   progressText,
