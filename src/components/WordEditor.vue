@@ -104,10 +104,10 @@ onBeforeUnmount(() => { if (superdoc?.destroy) superdoc.destroy() })
 
 <style lang="scss" scoped>
 .word-app{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;background:#f3f5f9;font-family:inherit}
-.word-bar{display:flex;align-items:center;gap:14px;padding:8px 14px;background:#fff;border-bottom:1px solid #e2e8f0;color:#1e293b}
-.icon-btn{border:0;background:transparent;font-size:19px;cursor:pointer;padding:6px 8px;border-radius:8px}.icon-btn:hover{background:#f1f5f9}
+.word-bar{display:flex;align-items:center;gap:14px;height:40px;padding:0 12px;background:#fff;box-sizing:border-box;border-bottom:1px solid #e2e8f0;color:#1e293b}
+.icon-btn{border:0;background:transparent;font-size:18px;color:#64748b;cursor:pointer;height:30px;padding:0 10px;border-radius:6px}.icon-btn:hover{background:#f1f5f9}
 .word-tabs{display:flex;align-items:center;gap:8px;background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:0 14px;font-size:13px}
-.word-tabs .tab{padding:8px 14px;background:#fff;border-top:2px solid #2563eb;font-weight:600}
+.word-tabs .tab{height:40px;padding:0 12px;background:#fff;box-sizing:border-box;border-top:2px solid #2563eb;font-weight:600}
 .word-tabs .tab-plus{padding:8px;cursor:pointer;color:#64748b}
 .word-main{flex:1;display:flex;min-height:0}
 .word-pages{width:150px;background:#fff;border-right:1px solid #e2e8f0;padding:12px 10px;overflow:auto}
@@ -127,11 +127,11 @@ onBeforeUnmount(() => { if (superdoc?.destroy) superdoc.destroy() })
 @media(max-width:900px){.word-panel{display:none}}
 .home-btn{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);color:#fff;font-weight:700;padding:9px 18px;border-radius:999px;cursor:pointer}
 .home-btn:hover{background:#facc15;color:#431407}
-.word-title{font-size:15px;font-weight:600}
+.word-title{font-size:14px;font-weight:500;color:#334155}
 .word-title em{font-style:normal;color:#a3e635}
 .mark{width:34px;height:34px;border-radius:10px;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900}
 .spacer{flex:1}
-.btn{border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:700;padding:9px 18px;border-radius:999px;cursor:pointer;font-size:14px}
+.btn{border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:600;height:30px;padding:0 14px;border-radius:6px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center}
 .btn.primary{background:#2563eb;color:#fff;border-color:#2563eb}
 .word-toolbar{background:#fff;border-bottom:1px solid #d7dee8}
 .word-editor{flex:1;overflow:auto;min-width:0}
