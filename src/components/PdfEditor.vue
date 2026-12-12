@@ -17,11 +17,13 @@
       <button @click="extractText">T Trích xuất chữ</button>
       <label class="ribbon-btn">🖼 Ảnh → PDF<input type="file" accept="image/*" multiple hidden @change="imagesToPdf" /></label>
       <button @click="signPdf">✍ Ký tên</button>
+      <button @click="editText">T Chỉnh sửa text</button>
+      <button @click="addLink">🔗 Tạo link</button>
     </div>
     <div class="pdf-main">
       <aside class="pdf-pages">
         <div class="pages-title">Trang</div>
-        <div v-for="n in pageCount" :key="n" class="thumb" :class="{ active: current === n }" @click="current = n; renderPage()">
+        <div v-for="n in pageCount" :key="n" class="thumb" draggable="true" :class="{ active: current === n }" @click="current = n; renderPage()" @dragstart="dragPage = n" @dragover.prevent @drop="dropPage(n)">
           <canvas :ref="el => setThumb(el, n)"></canvas><span>{{ String(n).padStart(2, '0') }}</span>
         </div>
         <p v-if="!pageCount" class="hint">Mở file PDF để xem trang</p>
@@ -55,6 +57,7 @@ const canvasRef = ref<HTMLCanvasElement>()
 const aiPrompt = ref(''); const aiBusy = ref(false); const aiResult = ref('')
 let bytes: Uint8Array | null = null
 let pdfDoc: any = null
+let dragPage = 0
 const thumbs: Record<number, HTMLCanvasElement> = {}
 const setThumb = (el: any, n: number) => { if (el) thumbs[n] = el }
 
@@ -160,6 +163,29 @@ const downloadBytes = (data: Uint8Array, name: string) => {
   const url = URL.createObjectURL(new Blob([data as any])); const a = document.createElement('a')
   a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url)
 }
+const editText = () => edit(async (doc, w) => {
+  const text = prompt('Nhập nội dung text chèn vào trang', 'Nội dung mới'); if (!text) return
+  const font = await doc.embedFont(w.PDFLib.StandardFonts.Helvetica)
+  const page = doc.getPages()[current.value - 1]; const { height } = page.getSize()
+  page.drawText(text, { x: 56, y: height - 80, size: 14, font, color: w.PDFLib.rgb(0, 0, 0) })
+})
+const addLink = () => edit(async (doc, w) => {
+  const url = prompt('Nhập địa chỉ link', 'https://khoahuynhanh.github.io/pptist/'); if (!url) return
+  const font = await doc.embedFont(w.PDFLib.StandardFonts.Helvetica)
+  const page = doc.getPages()[current.value - 1]; const { height } = page.getSize()
+  page.drawText(url, { x: 56, y: height - 110, size: 12, font, color: w.PDFLib.rgb(0, 0.3, 0.9) })
+  const annot = doc.context.flateStream('', { Type: 'Annot', Subtype: 'Link', Rect: [56, height - 114, 56 + url.length * 7, height - 98], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: w.PDFLib.PDFString.of(url) } })
+  const ref = doc.context.register(annot)
+  page.node.set(w.PDFLib.PDFName.of('Annots'), doc.context.obj([ref]))
+})
+const dropPage = async (target: number) => {
+  if (!bytes || !dragPage || dragPage === target) return
+  const w = await libs(); const src = await w.PDFLib.PDFDocument.load(bytes)
+  const order = src.getPageIndices(); const [moved] = order.splice(dragPage - 1, 1); order.splice(target - 1, 0, moved)
+  const out = await w.PDFLib.PDFDocument.create()
+  ;(await out.copyPages(src, order)).forEach((p: any) => out.addPage(p))
+  current.value = target; await saveBytes(out); message.success('Đã di chuyển trang')
+}
 const download = () => { if (bytes) downloadBytes(bytes, fileName.value || 'tai-lieu.pdf') }
 const askAi = async () => {
   if (!pdfDoc) { message.info('Chủ mở file PDF trước ạ'); return }
@@ -193,7 +219,7 @@ const askAi = async () => {
 .pdf-main{flex:1;display:flex;min-height:0}
 .pdf-pages{width:150px;background:#fff;border-right:1px solid #e2e8f0;padding:12px;overflow:auto}
 .pages-title{font-size:12px;font-weight:700;letter-spacing:.08em;color:#64748b;margin-bottom:10px}
-.thumb{border:2px solid #e2e8f0;border-radius:8px;padding:6px;margin-bottom:10px;text-align:center;cursor:pointer;font-size:12px;color:#64748b}
+.thumb{cursor:grab;border:2px solid #e2e8f0;border-radius:8px;padding:6px;margin-bottom:10px;text-align:center;cursor:pointer;font-size:12px;color:#64748b}
 .thumb.active{border-color:#dc2626}.thumb canvas{max-width:100%}
 .hint{font-size:12px;color:#94a3b8}
 .pdf-view{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:24px}
