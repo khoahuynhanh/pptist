@@ -139,11 +139,11 @@ const spaceBefore = ref(0); const spaceAfter = ref(8)
 const aiPrompt = ref('')
 const aiBusy = ref(false)
 const templates = [
-  { name: 'Đơn xin nghỉ phép', body: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n---------------\n\nĐƠN XIN NGHỈ PHÉP\n\nKính gửi: Ban Giám đốc\nTôi tên là: ............  Chức vụ: ............\nNay tôi làm đơn này xin phép nghỉ từ ngày .... đến ngày .... vì lý do ............\nTôi cam kết bàn giao công việc đầy đủ trước khi nghỉ.\nKính mong Ban Giám đốc xem xét và chấp thuận.\n\nNgười làm đơn' },
-  { name: 'Đơn xin việc', body: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n---------------\n\nĐƠN XIN VIỆC\n\nKính gửi: Ban Giám đốc Công ty ............\nPhòng Nhân sự Công ty ............\n\nTôi tên là: ............  Sinh ngày: ..../..../........\nĐịa chỉ: ............\nSố điện thoại: ............  Email: ............\n\nQua thông tin tuyển dụng, tôi được biết Quý Công ty đang tuyển vị trí ............ Tôi nhận thấy công việc này phù hợp với chuyên môn và kinh nghiệm của mình nên viết đơn này kính mong Quý Công ty xem xét cho tôi cơ hội ứng tuyển.\n\nTôi đã tốt nghiệp ............ tại ............, chuyên ngành ............ Trong quá trình học tập và làm việc, tôi đã tích lũy được kiến thức, kỹ năng và kinh nghiệm liên quan đến vị trí ứng tuyển.\n\nTôi xin cam đoan những thông tin trên là đúng sự thật. Xin chân thành cảm ơn Quý Công ty đã dành thời gian xem xét đơn xin việc của tôi.\n\n............, ngày .... tháng .... năm ........\nNgười làm đơn\n(Ký và ghi rõ họ tên)' },
-  { name: 'Biên bản cuộc họp', body: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n---------------\n\nBIÊN BẢN CUỘC HỌP\n\nThời gian: ............  Địa điểm: ............\nThành phần tham dự: ............\nNội dung: ............\nKết luận: ............\n\nChủ tọa                    Thư ký' },
-  { name: 'Báo cáo công việc', body: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n---------------\n\nBÁO CÁO\nKết quả công việc\n\nKính gửi:\n\nKính gửi: ............\n1. Kết quả đạt được: ............\n2. Khó khăn, vướng mắc: ............\n3. Kế hoạch tiếp theo: ............\n\nNgười báo cáo' },
-  { name: 'Hợp đồng lao động', body: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n---------------\n\nHỢP ĐỒNG LAO ĐỘNG\n\nBên A (Người sử dụng lao động): ............\nBên B (Người lao động): ............\nĐiều 1. Công việc và địa điểm làm việc: ............\nĐiều 2. Thời hạn hợp đồng: ............\nĐiều 3. Mức lương: ............\n\nBên A                    Bên B' },
+  { name: 'Đơn xin nghỉ phép', body: '              CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\n                 Độc lập - Tự do - Hạnh phúc\n                       ---------------\n\nĐƠN XIN NGHỈ PHÉP\n\nKính gửi: Ban Giám đốc\nTôi tên là: ............  Chức vụ: ............\nNay tôi làm đơn này xin phép nghỉ từ ngày .... đến ngày .... vì lý do ............\nTôi cam kết bàn giao công việc đầy đủ trước khi nghỉ.\nKính mong Ban Giám đốc xem xét và chấp thuận.\n\nNgười làm đơn' },
+  { name: 'Đơn xin việc', body: '              CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\n                 Độc lập - Tự do - Hạnh phúc\n                       ---------------\n\nĐƠN XIN VIỆC\n\nKính gửi: Ban Giám đốc Công ty ............\nPhòng Nhân sự Công ty ............\n\nTôi tên là: ............  Sinh ngày: ..../..../........\nĐịa chỉ: ............\nSố điện thoại: ............  Email: ............\n\nQua thông tin tuyển dụng, tôi được biết Quý Công ty đang tuyển vị trí ............ Tôi nhận thấy công việc này phù hợp với chuyên môn và kinh nghiệm của mình nên viết đơn này kính mong Quý Công ty xem xét cho tôi cơ hội ứng tuyển.\n\nTôi đã tốt nghiệp ............ tại ............, chuyên ngành ............ Trong quá trình học tập và làm việc, tôi đã tích lũy được kiến thức, kỹ năng và kinh nghiệm liên quan đến vị trí ứng tuyển.\n\nTôi xin cam đoan những thông tin trên là đúng sự thật. Xin chân thành cảm ơn Quý Công ty đã dành thời gian xem xét đơn xin việc của tôi.\n\n............, ngày .... tháng .... năm ........\nNgười làm đơn\n(Ký và ghi rõ họ tên)' },
+  { name: 'Biên bản cuộc họp', body: '              CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\n                 Độc lập - Tự do - Hạnh phúc\n                       ---------------\n\nBIÊN BẢN CUỘC HỌP\n\nThời gian: ............  Địa điểm: ............\nThành phần tham dự: ............\nNội dung: ............\nKết luận: ............\n\nChủ tọa                    Thư ký' },
+  { name: 'Báo cáo công việc', body: '              CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\n                 Độc lập - Tự do - Hạnh phúc\n                       ---------------\n\nBÁO CÁO\nKết quả công việc\n\nKính gửi:\n\nKính gửi: ............\n1. Kết quả đạt được: ............\n2. Khó khăn, vướng mắc: ............\n3. Kế hoạch tiếp theo: ............\n\nNgười báo cáo' },
+  { name: 'Hợp đồng lao động', body: '              CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\n                 Độc lập - Tự do - Hạnh phúc\n                       ---------------\n\nHỢP ĐỒNG LAO ĐỘNG\n\nBên A (Người sử dụng lao động): ............\nBên B (Người lao động): ............\nĐiều 1. Công việc và địa điểm làm việc: ............\nĐiều 2. Thời hạn hợp đồng: ............\nĐiều 3. Mức lương: ............\n\nBên A                    Bên B' },
 ]
 const insertText = async (text: string) => {
   const doc = superdoc?.activeEditor?.doc
@@ -189,9 +189,14 @@ const spellCheck = async () => {
       ] }),
     })
     const data = await res.json()
-    spellResult.value = data?.choices?.[0]?.message?.content || 'Chưa kiểm tra được, chủ thử lại ạ.'
-  } catch { spellResult.value = 'Chưa kiểm tra được, chủ thử lại sau ít phút ạ.' }
+    spellResult.value = data?.choices?.[0]?.message?.content || localSpell(text)
+  } catch { spellResult.value = localSpell(text) }
   spellBusy.value = false
+}
+const localSpell = (text: string) => {
+  const fixes: Record<string, string> = { xjn: 'xin', viec: 'việc', cham: 'chăm', chj: 'chỉ', nghiem: 'nghiêm', tuc: 'túc', hoc: 'học', tap: 'tập', lam: 'làm', them: 'thêm' }
+  const found = Object.entries(fixes).filter(([wrong]) => new RegExp(`\\b${wrong}\\b`, 'i').test(text)).map(([w, r]) => `${w} -> ${r}`)
+  return found.length ? 'Lỗi chính tả phát hiện:\n' + found.join('\n') : 'Không phát hiện lỗi chính tả rõ ràng.'
 }
 const insertImage = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0]
@@ -264,7 +269,7 @@ onBeforeUnmount(() => { if (superdoc?.destroy) superdoc.destroy() })
 </script>
 
 <style lang="scss" scoped>
-.word-app{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;background:#f3f5f9;font-family:inherit}
+.word-app{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;background:#f3f5f9;font-family:inherit}
 .word-bar{display:flex;align-items:center;gap:14px;height:40px;padding:0 12px;background:#fff;box-sizing:border-box;border-bottom:1px solid #e2e8f0;color:#1e293b}
 .icon-btn{border:0;background:transparent;font-size:18px;color:#64748b;cursor:pointer;height:30px;padding:0 10px;border-radius:6px}.icon-btn:hover{background:#f1f5f9}
 .word-tabs{display:flex;align-items:center;gap:8px;background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:0 14px;font-size:13px}

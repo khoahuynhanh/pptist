@@ -37,14 +37,14 @@
         <section class="card">
           <h3>🔐 Tạo mật khẩu mạnh</h3>
           <input v-model="password" readonly />
-          <button class="btn" @click="genPassword">Tạo mật khẩu mới</button>
+          <button class="btn" @click="genPassword">Tạo mật khẩu mới</button> <button class="btn" @click="copyPassword">Sao chép</button><p>{{ passwordInfo }}</p>
         </section>
         <section class="card">
           <h3>⇄ Đổi đơn vị</h3>
           <input v-model.number="meters" type="number" placeholder="Mét" />
-          <p>{{ meters }} m = {{ (meters / 1000).toFixed(3) }} km = {{ (meters * 100).toFixed(0) }} cm</p>
-          <input v-model.number="kg" type="number" placeholder="Kilôgam" />
-          <p>{{ kg }} kg = {{ (kg * 1000).toFixed(0) }} g = {{ (kg * 2.20462).toFixed(2) }} lb</p>
+          <p>{{ meters.toLocaleString('vi-VN') }} m = {{ (meters / 1000).toLocaleString('vi-VN') }} km = {{ (meters * 100).toLocaleString('vi-VN') }} cm</p>
+          <input v-model.number="kg" type="number" step="any" placeholder="Kilôgam" />
+          <p>{{ kg.toLocaleString('vi-VN') }} kg = {{ (kg * 1000).toLocaleString('vi-VN') }} g = {{ (kg * 2.20462).toLocaleString('vi-VN', {maximumFractionDigits:2}) }} lb</p>
         </section>
         <section class="card">
           <h3>％ Tính phần trăm</h3>
@@ -102,6 +102,8 @@ const genPassword = () => {
   password.value = Array.from({ length: 16 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
 }
 genPassword()
+const passwordInfo = ref('')
+const copyPassword = async () => { await navigator.clipboard.writeText(password.value); passwordInfo.value = 'Đã sao chép mật khẩu.' }
 const meters = ref(1000); const kg = ref(1); const percent = ref(10); const total = ref(1000000)
 const colors = ['#2563eb', '#16a34a', '#dc2626', '#f59e0b', '#7c3aed', '#06b6d4', '#ec4899', '#0f172a']
 const colorInfo = ref('Bấm màu để sao chép mã.')
@@ -109,7 +111,7 @@ const copyColor = async (c: string) => { await navigator.clipboard.writeText(c);
 </script>
 
 <style lang="scss" scoped>
-.tools-app{position:fixed;inset:0;z-index:100;overflow:auto;background:linear-gradient(180deg,#f8fafc,#eef2ff)}
+.tools-app{position:fixed;inset:0;z-index:9000;overflow:auto;background:linear-gradient(180deg,#f8fafc,#eef2ff)}
 .tools-bar{display:flex;align-items:center;gap:14px;height:40px;padding:0 12px;background:#fff;border-bottom:1px solid #e2e8f0;position:sticky;top:0}
 .icon-btn{border:0;background:transparent;font-size:18px;color:#64748b;cursor:pointer}
 .tools-title{font-size:14px;font-weight:600;color:#334155}

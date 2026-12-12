@@ -178,7 +178,7 @@ const askAi = async () => {
 </script>
 
 <style lang="scss" scoped>
-.pdf-app{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;background:#eef1f6}
+.pdf-app{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;background:#eef1f6}
 .pdf-bar{display:flex;align-items:center;gap:14px;height:40px;padding:0 12px;background:#fff;border-bottom:1px solid #e2e8f0;box-sizing:border-box}
 .icon-btn{border:0;background:transparent;font-size:18px;color:#64748b;cursor:pointer;height:30px;padding:0 10px;border-radius:6px}
 .pdf-title{font-size:14px;font-weight:500;color:#334155}.spacer{flex:1}

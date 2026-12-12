@@ -61,7 +61,8 @@ const calc = (expr: string): number => {
 }
 const display = (r: number, c: number) => {
   const v = cells[key(r, c)] || ''
-  return v.startsWith('=') ? String(calc(v.slice(1))) : v
+  const out = v.startsWith('=') ? String(calc(v.slice(1))) : v
+  return /^-?\d+(\.\d+)?$/.test(out) ? Number(out).toLocaleString('vi-VN') : out
 }
 const exportCsv = () => {
   const lines: string[] = []
@@ -76,7 +77,7 @@ const exportCsv = () => {
 </script>
 
 <style lang="scss" scoped>
-.sheet-app{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;background:#f3f5f9}
+.sheet-app{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;background:#f3f5f9}
 .sheet-bar{display:flex;align-items:center;gap:14px;height:40px;padding:0 12px;background:#fff;border-bottom:1px solid #e2e8f0;box-sizing:border-box}
 .icon-btn{border:0;background:transparent;font-size:18px;color:#64748b;cursor:pointer;height:30px;padding:0 10px;border-radius:6px}
 .sheet-title{font-size:14px;font-weight:500;color:#334155}.spacer{flex:1}
