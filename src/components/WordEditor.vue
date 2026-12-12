@@ -136,10 +136,11 @@ const spaceBefore = ref(0); const spaceAfter = ref(8)
 const aiPrompt = ref('')
 const aiBusy = ref(false)
 const templates = [
-  { name: 'Đơn xin nghỉ phép', body: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n\nĐƠN XIN NGHỈ PHÉP\n\nKính gửi: Ban Giám đốc\nTôi tên là: ............  Chức vụ: ............\nNay tôi làm đơn này xin phép nghỉ từ ngày .... đến ngày .... vì lý do ............\nTôi cam kết bàn giao công việc đầy đủ trước khi nghỉ.\nKính mong Ban Giám đốc xem xét và chấp thuận.\n\nNgười làm đơn' },
-  { name: 'Biên bản cuộc họp', body: 'BIÊN BẢN CUỘC HỌP\n\nThời gian: ............  Địa điểm: ............\nThành phần tham dự: ............\nNội dung: ............\nKết luận: ............\n\nChủ tọa                    Thư ký' },
-  { name: 'Báo cáo công việc', body: 'BÁO CÁO CÔNG VIỆC\n\nKính gửi: ............\n1. Kết quả đạt được: ............\n2. Khó khăn, vướng mắc: ............\n3. Kế hoạch tiếp theo: ............\n\nNgười báo cáo' },
-  { name: 'Hợp đồng lao động', body: 'HỢP ĐỒNG LAO ĐỘNG\n\nBên A (Người sử dụng lao động): ............\nBên B (Người lao động): ............\nĐiều 1. Công việc và địa điểm làm việc: ............\nĐiều 2. Thời hạn hợp đồng: ............\nĐiều 3. Mức lương: ............\n\nBên A                    Bên B' },
+  { name: 'Đơn xin nghỉ phép', body: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n---------------\n\nĐƠN XIN NGHỈ PHÉP\n\nKính gửi: Ban Giám đốc\nTôi tên là: ............  Chức vụ: ............\nNay tôi làm đơn này xin phép nghỉ từ ngày .... đến ngày .... vì lý do ............\nTôi cam kết bàn giao công việc đầy đủ trước khi nghỉ.\nKính mong Ban Giám đốc xem xét và chấp thuận.\n\nNgười làm đơn' },
+  { name: 'Đơn xin việc', body: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n---------------\n\nĐƠN XIN VIỆC\n\nKính gửi: Ban Giám đốc Công ty ............\nPhòng Nhân sự Công ty ............\n\nTôi tên là: ............  Sinh ngày: ..../..../........\nĐịa chỉ: ............\nSố điện thoại: ............  Email: ............\n\nQua thông tin tuyển dụng, tôi được biết Quý Công ty đang tuyển vị trí ............ Tôi nhận thấy công việc này phù hợp với chuyên môn và kinh nghiệm của mình nên viết đơn này kính mong Quý Công ty xem xét cho tôi cơ hội ứng tuyển.\n\nTôi đã tốt nghiệp ............ tại ............, chuyên ngành ............ Trong quá trình học tập và làm việc, tôi đã tích lũy được kiến thức, kỹ năng và kinh nghiệm liên quan đến vị trí ứng tuyển.\n\nTôi xin cam đoan những thông tin trên là đúng sự thật. Xin chân thành cảm ơn Quý Công ty đã dành thời gian xem xét đơn xin việc của tôi.\n\n............, ngày .... tháng .... năm ........\nNgười làm đơn\n(Ký và ghi rõ họ tên)' },
+  { name: 'Biên bản cuộc họp', body: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n---------------\n\nBIÊN BẢN CUỘC HỌP\n\nThời gian: ............  Địa điểm: ............\nThành phần tham dự: ............\nNội dung: ............\nKết luận: ............\n\nChủ tọa                    Thư ký' },
+  { name: 'Báo cáo công việc', body: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n---------------\n\nBÁO CÁO\nKết quả công việc\n\nKính gửi:\n\nKính gửi: ............\n1. Kết quả đạt được: ............\n2. Khó khăn, vướng mắc: ............\n3. Kế hoạch tiếp theo: ............\n\nNgười báo cáo' },
+  { name: 'Hợp đồng lao động', body: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n---------------\n\nHỢP ĐỒNG LAO ĐỘNG\n\nBên A (Người sử dụng lao động): ............\nBên B (Người lao động): ............\nĐiều 1. Công việc và địa điểm làm việc: ............\nĐiều 2. Thời hạn hợp đồng: ............\nĐiều 3. Mức lương: ............\n\nBên A                    Bên B' },
 ]
 const insertText = async (text: string) => {
   const doc = superdoc?.activeEditor?.doc
@@ -156,14 +157,14 @@ const aiWrite = async () => {
     const res = await fetch('https://text.pollinations.ai/openai', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: 'openai', messages: [
-        { role: 'system', content: 'Bạn là trợ lý viết văn bản tiếng Việt chuyên nghiệp. Chỉ trả về nội dung văn bản hoàn chỉnh, đúng thể thức, không giải thích thêm.' },
+        { role: 'system', content: 'Bạn là trợ lý soạn văn bản hành chính Việt Nam theo Nghị định 30/2020/NĐ-CP. Thể thức bắt buộc: dòng 1 CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM, dòng 2 Độc lập - Tự do - Hạnh phúc, dòng 3 đường kẻ ---------------, tên loại văn bản viết in hoa, Kính gửi, nội dung, địa danh ngày tháng, người ký. Font Times New Roman. Tuyệt đối không dùng markdown, không dấu sao, không giải thích thêm. Chỉ trả về văn bản hoàn chỉnh.' },
         { role: 'user', content: aiPrompt.value },
       ] }),
     })
     const data = await res.json()
     const text = data?.choices?.[0]?.message?.content
     if (!text) throw new Error('empty')
-    await insertText(text)
+    await insertText(text.replace(/\*\*/g, '').replace(/^#+\s*/gm, ''))
     message.success('AI đã viết và chèn vào văn bản')
   } catch { message.error('AI miễn phí đang bận, chủ thử lại sau ít phút ạ') }
   aiBusy.value = false
