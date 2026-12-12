@@ -88,7 +88,7 @@
         <div class="ribbon-label">Đoạn văn</div>
       </div>
     </div>
-    <div ref="toolbarRef" class="word-toolbar"></div>
+    
     <div class="word-main">
       <aside class="word-pages">
         <div class="pages-head">Trang</div>
@@ -177,7 +177,7 @@ const mount = async (doc?: File) => { try {
     document: doc,
     documentMode: 'editing',
     user: { name: 'Người dùng', email: 'user@office-viet.local' },
-    ui: { toolbar: { container: toolbarRef.value } },
+    ui: { toolbar: false },
     onReady: () => { status.value = ''; message.success('Văn bản sẵn sàng'); setTimeout(refreshPages, 600); setInterval(refreshPages, 3000); console.log('SuperDoc commands', superdoc?.ui?.commands?.ids) },
   })
   } catch (e) { status.value = 'Không tải được trình soạn thảo. Chủ kiểm tra mạng rồi tải lại trang giúp em.'; console.error(e) }
