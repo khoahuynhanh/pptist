@@ -1,6 +1,7 @@
 <template>
   <BrandIntro v-if="appMode === 'home'" @choose="appMode = $event" />
   <WordEditor v-else-if="appMode === 'word'" @home="appMode = 'home'" />
+  <SheetEditor v-else-if="appMode === 'sheet'" @home="appMode = 'home'" />
   <template v-if="slides.length">
     <Screen v-if="screening" />
     <Editor v-else-if="_isPC" />
@@ -73,9 +74,10 @@ import Modal from '@/components/Modal.vue'
 import Button from '@/components/Button.vue'
 import BrandIntro from '@/components/BrandIntro.vue'
 import WordEditor from '@/components/WordEditor.vue'
+import SheetEditor from '@/components/SheetEditor.vue'
 
 const _isPC = isPC()
-const appMode = ref<'home' | 'slide' | 'word'>('home')
+const appMode = ref<'home' | 'slide' | 'word' | 'sheet'>('home')
 window.addEventListener('office-go-home', () => { appMode.value = 'home' })
 
 const slidesStore = useSlidesStore()

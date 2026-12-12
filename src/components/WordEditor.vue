@@ -102,10 +102,11 @@
         <div class="panel-tabs"><span class="active">Thiết kế</span><span>Kiểu</span><span>Trang</span></div>
         <h4>VĂN BẢN</h4>
         <p>Soạn thảo chuẩn Word, mở file DOCX không vỡ layout.</p>
-        <h4>AI MIỄN PHÍ</h4>
-        <p>AI viết và sửa văn bản không cần key sẽ được thêm tại đây.</p>
-        <h4>MẪU VĂN BẢN</h4>
-        <p>Đơn từ, báo cáo, hợp đồng, biên bản.</p>
+        <h4>AI VIẾT VĂN BẢN MIỄN PHÍ</h4>
+        <textarea v-model="aiPrompt" rows="3" placeholder="Ví dụ: viết đơn xin nghỉ phép 2 ngày vì việc gia đình"></textarea>
+        <button class="panel-btn" :disabled="aiBusy" @click="aiWrite">{{ aiBusy ? 'AI đang viết…' : '✦ AI viết và chèn vào văn bản' }}</button>
+        <h4>MẪU VĂN BẢN HÀNH CHÍNH</h4>
+        <button class="tpl" v-for="t in templates" :key="t.name" @click="insertText(t.body)">{{ t.name }}</button>
       </aside>
     </div>
     <div class="word-status" v-if="status">{{ status }}</div>
@@ -132,6 +133,34 @@ const shading = ref('#dbeafe')
 const ribbonTab = ref('home')
 const indentLeft = ref(0); const indentRight = ref(0)
 const spaceBefore = ref(0); const spaceAfter = ref(8)
+const aiPrompt = ref('')
+const aiBusy = ref(false)
+const templates = [
+  { name: 'Đơn xin nghỉ phép', body: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n\nĐƠN XIN NGHỈ PHÉP\n\nKính gửi: Ban Giám đốc\nTôi tên là: ............  Chức vụ: ............\nNay tôi làm đơn này xin phép nghỉ từ ngày .... đến ngày .... vì lý do ............\nTôi cam kết bàn giao công việc đầy đủ trước khi nghỉ.\nKính mong Ban Giám đốc xem xét và chấp thuận.\n\nNgười làm đơn' },
+  { name: 'Biên bản cuộc họp', body: 'BIÊN BẢN CUỘC HỌP\n\nThời gian: ............  Địa điểm: ............\nThành phần tham dự: ............\nNội dung: ............\nKết luận: ............\n\nChủ tọa                    Thư ký' },
+  { name: 'Báo cáo công việc', body: 'BÁO CÁO CÔNG VIỆC\n\nKính gửi: ............\n1. Kết quả đạt được: ............\n2. Khó khăn, vướng mắc: ............\n3. Kế hoạch tiếp theo: ............\n\nNgười báo cáo' },
+  { name: 'Hợp đồng lao động', body: 'HỢP ĐỒNG LAO ĐỘNG\n\nBên A (Người sử dụng lao động): ............\nBên B (Người lao động): ............\nĐiều 1. Công việc và địa điểm làm việc: ............\nĐiều 2. Thời hạn hợp đồng: ............\nĐiều 3. Mức lương: ............\n\nBên A                    Bên B' },
+]
+const insertText = async (text: string) => { await cmd('insert-text', text) }
+const aiWrite = async () => {
+  if (!aiPrompt.value.trim()) { message.info('Chủ nhập yêu cầu cho AI trước ạ'); return }
+  aiBusy.value = true
+  try {
+    const res = await fetch('https://text.pollinations.ai/openai', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'openai', messages: [
+        { role: 'system', content: 'Bạn là trợ lý viết văn bản tiếng Việt chuyên nghiệp. Chỉ trả về nội dung văn bản hoàn chỉnh, đúng thể thức, không giải thích thêm.' },
+        { role: 'user', content: aiPrompt.value },
+      ] }),
+    })
+    const data = await res.json()
+    const text = data?.choices?.[0]?.message?.content
+    if (!text) throw new Error('empty')
+    await insertText(text)
+    message.success('AI đã viết và chèn vào văn bản')
+  } catch { message.error('AI miễn phí đang bận, chủ thử lại sau ít phút ạ') }
+  aiBusy.value = false
+}
 const insertImage = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0]
   if (file) await cmd('image', file)
@@ -222,6 +251,10 @@ onBeforeUnmount(() => { if (superdoc?.destroy) superdoc.destroy() })
 .word-panel{width:270px;background:#fff;border-left:1px solid #e2e8f0;padding:16px;overflow:auto}
 .word-panel h4{font-size:12px;letter-spacing:.08em;margin:20px 0 8px;color:#0f172a}
 .word-panel p{font-size:13px;color:#64748b;line-height:1.55;margin:0}
+.word-panel textarea{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px;font:inherit;font-size:13px;box-sizing:border-box;resize:vertical}
+.panel-btn{width:100%;margin-top:8px;border:0;background:linear-gradient(90deg,#2563eb,#06b6d4);color:#fff;font-weight:700;padding:11px;border-radius:8px;cursor:pointer}
+.tpl{display:block;width:100%;text-align:left;margin-top:7px;border:1px solid #e2e8f0;background:#f8fafc;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:13px}
+.tpl:hover{background:#eff6ff;border-color:#bfdbfe}
 .panel-tabs{display:flex;gap:18px;border-bottom:1px solid #e2e8f0;padding-bottom:10px;font-size:14px}
 .panel-tabs .active{color:#2563eb;font-weight:700;border-bottom:2px solid #2563eb;padding-bottom:8px}
 @media(max-width:900px){.word-panel{display:none}}
