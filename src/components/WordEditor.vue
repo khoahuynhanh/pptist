@@ -15,7 +15,7 @@
     </div>
     <div class="ribbon" v-if="ribbonTab==='insert'">
       <div class="ribbon-group"><div class="ribbon-row big">
-        <button @click="cmd('insert-table')"><b>▦</b><span>Bảng</span></button>
+        <button @click="cmd('table')"><b>▦</b><span>Bảng</span></button>
         <label class="big-btn"><b>🖼</b><span>Hình ảnh</span><input type="file" accept="image/*" hidden @change="insertImage" /></label>
         <button @click="cmd('insert-shape')"><b>⬟</b><span>Hình khối</span></button>
         <button @click="cmd('insert-icon')"><b>✦</b><span>Biểu tượng</span></button>
@@ -27,7 +27,7 @@
         <button @click="cmd('page-orientation')"><b>▯</b><span>Hướng giấy</span></button>
         <button @click="cmd('page-size')"><b>▱</b><span>Khổ giấy</span></button>
         <button @click="cmd('columns')"><b>☰</b><span>Cột</span></button>
-        <button @click="cmd('page-break')"><b>↵</b><span>Ngắt trang</span></button>
+        <button @click="cmd('insert-page-break')"><b>↵</b><span>Ngắt trang</span></button>
         <button @click="cmd('line-numbers')"><b>№</b><span>Số dòng</span></button>
       </div><div class="ribbon-label">Thiết lập trang</div></div>
       <div class="ribbon-group"><div class="ribbon-row">
@@ -62,7 +62,7 @@
           <button title="Chỉ số dưới" @click="cmd('subscript')">x₂</button>
           <button title="Chỉ số trên" @click="cmd('superscript')">x²</button>
           <label class="color-btn" title="Màu chữ">A<input type="color" v-model="textColor" @input="cmd('text-color', textColor)" /></label>
-          <label class="color-btn hl" title="Tô sáng">A<input type="color" v-model="highlight" @input="cmd('highlight', highlight)" /></label>
+          <label class="color-btn hl" title="Tô sáng">A<input type="color" v-model="highlight" @input="cmd('highlight-color', highlight)" /></label>
         </div>
         <div class="ribbon-label">Font chữ</div>
       </div>
@@ -71,16 +71,16 @@
           <button title="Danh sách dấu chấm" @click="cmd('bullet-list')">☰•</button>
           <button title="Danh sách đánh số" @click="cmd('numbered-list')">☰1</button>
           <button title="Danh sách nhiều cấp" @click="cmd('multilevel-list')">☰↳</button>
-          <button title="Giảm thụt lề" @click="cmd('outdent')">⇤</button>
-          <button title="Tăng thụt lề" @click="cmd('indent')">⇥</button>
+          <button title="Giảm thụt lề" @click="cmd('indent-decrease')">⇤</button>
+          <button title="Tăng thụt lề" @click="cmd('indent-increase')">⇥</button>
           <button title="Sắp xếp" @click="cmd('sort')">A↓Z</button>
           <button title="Hiện ký tự ẩn" @click="cmd('show-hide')">¶</button>
         </div>
         <div class="ribbon-row">
-          <button title="Căn trái" @click="cmd('align-left')">☰</button>
-          <button title="Căn giữa" @click="cmd('align-center')">≡</button>
-          <button title="Căn phải" @click="cmd('align-right')">☰</button>
-          <button title="Căn đều" @click="cmd('align-justify')">☰</button>
+          <button title="Căn trái" @click="cmd('text-align','left')">☰</button>
+          <button title="Căn giữa" @click="cmd('text-align','center')">≡</button>
+          <button title="Căn phải" @click="cmd('text-align','right')">☰</button>
+          <button title="Căn đều" @click="cmd('text-align','justify')">☰</button>
           <button title="Giãn dòng" @click="cmd('line-spacing')">↕</button>
           <label class="color-btn" title="Màu nền đoạn">▦<input type="color" v-model="shading" @input="cmd('paragraph-shading', shading)" /></label>
           <button title="Đường viền" @click="cmd('borders')">▢</button>
@@ -134,7 +134,7 @@ const indentLeft = ref(0); const indentRight = ref(0)
 const spaceBefore = ref(0); const spaceAfter = ref(8)
 const insertImage = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0]
-  if (file) await cmd('insert-image', file)
+  if (file) await cmd('image', file)
 }
 const cmd = async (id: string, value?: any) => {
   try {
@@ -178,7 +178,7 @@ const mount = async (doc?: File) => { try {
     documentMode: 'editing',
     user: { name: 'Người dùng', email: 'user@office-viet.local' },
     ui: { toolbar: { container: toolbarRef.value } },
-    onReady: () => { status.value = ''; message.success('Văn bản sẵn sàng'); setTimeout(refreshPages, 600); setInterval(refreshPages, 3000) },
+    onReady: () => { status.value = ''; message.success('Văn bản sẵn sàng'); setTimeout(refreshPages, 600); setInterval(refreshPages, 3000); console.log('SuperDoc commands', superdoc?.ui?.commands?.ids) },
   })
   } catch (e) { status.value = 'Không tải được trình soạn thảo. Chủ kiểm tra mạng rồi tải lại trang giúp em.'; console.error(e) }
 }
