@@ -113,3 +113,11 @@ onBeforeUnmount(() => { if (superdoc?.destroy) superdoc.destroy() })
 .word-status{position:absolute;inset:120px 0 0;display:flex;align-items:center;justify-content:center;color:#475569;font-weight:600;pointer-events:none}
 .credit{margin:0;padding:6px 20px;font-size:11px;color:#64748b;background:#fff}
 </style>
+<style>
+/* Menu xổ xuống của SuperDoc (bảng màu, font, cỡ chữ, căn lề) phải nổi
+   trên khung Office, không bị che bởi lớp giao diện chính. */
+.sd-menu, .sd-menu-surface, .sd-color-picker, .sd-internal-dropdown,
+.sd-link-popover, .comments-dropdown__menu, [class*="sd-popover"],
+[class*="sd-dropdown"] { z-index: 20000 !important; }
+.word-toolbar { overflow: visible !important; position: relative; z-index: 100; }
+</style>
