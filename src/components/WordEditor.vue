@@ -10,7 +10,14 @@
     <div class="word-tabs"><span class="tab active">Văn bản chưa đặt tên ×</span><span class="tab-plus">+</span></div>
     <div ref="toolbarRef" class="word-toolbar"></div>
     <div class="word-main">
-      <div ref="editorRef" class="word-editor"></div>
+      <aside class="word-pages">
+        <div class="pages-head">Trang</div>
+        <div v-for="n in pageCount" :key="n" class="page-thumb" :class="{ active: n === activePage }" @click="goPage(n)">
+          <span class="page-num">{{ String(n).padStart(2, '0') }}</span>
+          <div class="page-sheet"><i></i><i></i><i></i><i class="short"></i></div>
+        </div>
+      </aside>
+      <div ref="editorRef" class="word-editor" @scroll="onScroll"></div>
       <aside class="word-panel">
         <div class="panel-tabs"><span class="active">Thiết kế</span><span>Kiểu</span><span>Trang</span></div>
         <h4>VĂN BẢN</h4>
@@ -35,6 +42,15 @@ const toolbarRef = ref<HTMLElement>()
 const editorRef = ref<HTMLElement>()
 let superdoc: any = null
 const status = ref('Đang tải trình soạn thảo văn bản…')
+const pageCount = ref(1)
+const activePage = ref(1)
+const pageHeight = () => Math.max(600, (editorRef.value?.clientWidth || 900) * 0.72)
+const refreshPages = () => {
+  const el = editorRef.value; if (!el) return
+  pageCount.value = Math.max(1, Math.round(el.scrollHeight / pageHeight()))
+}
+const goPage = (n: number) => { activePage.value = n; editorRef.value?.scrollTo({ top: (n - 1) * pageHeight(), behavior: 'smooth' }) }
+const onScroll = () => { const el = editorRef.value; if (el) activePage.value = Math.min(pageCount.value, Math.floor(el.scrollTop / pageHeight()) + 1) }
 // Tải SuperDoc từ CDN khi người dùng mở Văn bản: giữ trang Slide nhẹ và
 // tránh đóng gói thư viện DOCX rất lớn vào bản build chính.
 const loadSuperDoc = (): Promise<any> => new Promise((resolve, reject) => {
@@ -62,7 +78,7 @@ const mount = async (doc?: File) => { try {
     documentMode: 'editing',
     user: { name: 'Người dùng', email: 'user@office-viet.local' },
     ui: { toolbar: { container: toolbarRef.value } },
-    onReady: () => { status.value = ''; message.success('Văn bản sẵn sàng') },
+    onReady: () => { status.value = ''; message.success('Văn bản sẵn sàng'); setTimeout(refreshPages, 600); setInterval(refreshPages, 3000) },
   })
   } catch (e) { status.value = 'Không tải được trình soạn thảo. Chủ kiểm tra mạng rồi tải lại trang giúp em.'; console.error(e) }
 }
@@ -94,6 +110,15 @@ onBeforeUnmount(() => { if (superdoc?.destroy) superdoc.destroy() })
 .word-tabs .tab{padding:8px 14px;background:#fff;border-top:2px solid #2563eb;font-weight:600}
 .word-tabs .tab-plus{padding:8px;cursor:pointer;color:#64748b}
 .word-main{flex:1;display:flex;min-height:0}
+.word-pages{width:150px;background:#fff;border-right:1px solid #e2e8f0;padding:12px 10px;overflow:auto}
+.pages-head{font-size:12px;font-weight:700;letter-spacing:.08em;color:#64748b;margin-bottom:12px}
+.page-thumb{display:flex;gap:8px;align-items:flex-start;margin-bottom:14px;cursor:pointer}
+.page-num{font-size:11px;color:#94a3b8;padding-top:4px}
+.page-sheet{flex:1;aspect-ratio:1/1.35;background:#fff;border:2px solid #e2e8f0;border-radius:6px;padding:12px 10px;display:flex;flex-direction:column;gap:6px}
+.page-thumb.active .page-sheet{border-color:#2563eb}
+.page-sheet i{display:block;height:5px;background:#e2e8f0;border-radius:3px}
+.page-sheet i.short{width:55%}
+@media(max-width:900px){.word-pages{display:none}}
 .word-panel{width:270px;background:#fff;border-left:1px solid #e2e8f0;padding:16px;overflow:auto}
 .word-panel h4{font-size:12px;letter-spacing:.08em;margin:20px 0 8px;color:#0f172a}
 .word-panel p{font-size:13px;color:#64748b;line-height:1.55;margin:0}
