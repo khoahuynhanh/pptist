@@ -42,6 +42,7 @@
         class="setting-content"
         v-model:value="provider"
         :options="[
+          { label: 'AI miễn phí (không cần key)', value: 'free' },
           { label: 'Gemini (Google)', value: 'gemini' },
           { label: 'Muse (Meta)', value: 'muse' },
         ]"
@@ -68,7 +69,10 @@
         ]"
       />
     </div>
-    <div class="setting-item api-key" v-if="provider === 'gemini'">
+    <div class="setting-item api-key" v-if="provider === 'free'">
+      <div class="hint">Dùng ngay không cần key. AI miễn phí có giới hạn lượt dùng và chậm hơn key riêng; hết lượt thì đợi ít phút hoặc chuyển sang Gemini.</div>
+    </div>
+    <div class="setting-item api-key" v-else-if="provider === 'gemini'">
       <div class="label">Key Gemini:</div>
       <div class="api-key-row">
         <Input class="key-input" v-model:value="apiKey" type="password" placeholder="Dán key Gemini (AIza...)" />
@@ -93,7 +97,7 @@
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { GEMINI_DEFAULT_MODEL, META_DEFAULT_MODEL, getAIProvider, getGeminiApiKey, getMetaApiKey, setAIProvider, setGeminiApiKey, setMetaApiKey, type AIProvider } from '@/services'
+import { FREE_DEFAULT_MODEL, GEMINI_DEFAULT_MODEL, META_DEFAULT_MODEL, getAIProvider, getGeminiApiKey, getMetaApiKey, setAIProvider, setGeminiApiKey, setMetaApiKey, type AIProvider } from '@/services'
 import { useAIPPTSettingsStore } from '@/store'
 import useSlideHandler from '@/hooks/useSlideHandler'
 import message from '@/utils/message'
@@ -114,7 +118,9 @@ const provider = ref<AIProvider>(getAIProvider())
 // Mô hình theo nhà cung cấp đang chọn: Gemini có 3 model, Muse chỉ có
 // Muse Spark 1.3. Đổi nhà cung cấp thì đổi luôn model mặc định của nó,
 // vì model Gemini không gọi được qua Meta API và ngược lại.
-const modelOptions = computed(() => provider.value === 'muse'
+const modelOptions = computed(() => provider.value === 'free'
+  ? [{ label: 'AI miễn phí (Pollinations)', value: FREE_DEFAULT_MODEL }]
+  : provider.value === 'muse'
   ? [{ label: 'Muse Spark 1.3', value: META_DEFAULT_MODEL }]
   : [
     { label: 'Gemini 3.5 Flash Lite', value: 'gemini-3.5-flash-lite' },
@@ -124,12 +130,13 @@ const modelOptions = computed(() => provider.value === 'muse'
 
 // Panel mở lên mà model đang lưu không thuộc nhà cung cấp đang chọn
 // (VD: trước đây dùng Gemini, giờ chọn Muse) thì đổi về model mặc định.
+if (provider.value === 'free' && model.value !== FREE_DEFAULT_MODEL) model.value = FREE_DEFAULT_MODEL
 if (provider.value === 'muse' && !model.value.startsWith('muse-')) model.value = META_DEFAULT_MODEL
-if (provider.value === 'gemini' && model.value.startsWith('muse-')) model.value = GEMINI_DEFAULT_MODEL
+if (provider.value === 'gemini' && (model.value.startsWith('muse-') || model.value === FREE_DEFAULT_MODEL)) model.value = GEMINI_DEFAULT_MODEL
 
 watch(provider, (next) => {
   setAIProvider(next)
-  model.value = next === 'muse' ? META_DEFAULT_MODEL : GEMINI_DEFAULT_MODEL
+  model.value = next === 'free' ? FREE_DEFAULT_MODEL : next === 'muse' ? META_DEFAULT_MODEL : GEMINI_DEFAULT_MODEL
 })
 
 const saveApiKey = () => {

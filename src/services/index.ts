@@ -19,7 +19,7 @@ export const GEMINI_IMAGE_PRO_MODEL = 'gemini-3-pro-image'
 // với header Authorization: Bearer <key>.
 // Lưu ý: chưa chắc api.meta.ai cho gọi trực tiếp từ trình duyệt (CORS);
 // nếu bị chặn, lỗi mạng sẽ báo rõ là có thể cần proxy/server.
-export type AIProvider = 'gemini' | 'muse'
+export type AIProvider = 'free' | 'gemini' | 'muse'
 export const AI_PROVIDER_STORAGE_KEY = 'pptist_ai_provider'
 export const META_API_KEY_STORAGE_KEY = 'pptist_meta_api_key'
 export const META_DEFAULT_MODEL = 'muse-spark-1.3'
@@ -27,10 +27,12 @@ export const META_API_BASE = 'https://api.meta.ai/v1'
 
 export const getAIProvider = (): AIProvider => {
   try {
-    return localStorage.getItem(AI_PROVIDER_STORAGE_KEY) === 'muse' ? 'muse' : 'gemini'
+    const saved = localStorage.getItem(AI_PROVIDER_STORAGE_KEY)
+    if (saved === 'muse' || saved === 'gemini' || saved === 'free') return saved
+    return 'free'
   }
   catch {
-    return 'gemini'
+    return 'free'
   }
 }
 
@@ -43,7 +45,7 @@ export const setAIProvider = (provider: AIProvider): void => {
   }
 }
 
-export const getTextProviderName = (): string => getAIProvider() === 'muse' ? 'Muse' : 'Gemini'
+export const getTextProviderName = (): string => getAIProvider() === 'muse' ? 'Muse' : getAIProvider() === 'free' ? 'AI miễn phí' : 'Gemini'
 
 export const getMetaApiKey = (): string => {
   try {
@@ -413,6 +415,58 @@ export const mapGeminiTextError = (err: any): string => {
   return msg || 'Gọi Gemini thất bại, vui lòng thử lại'
 }
 
+
+// --- AI miễn phí không cần key (Pollinations Classic API) ---
+// POST https://text.pollinations.ai/openai tương thích OpenAI, không cần
+// đăng ký/key. Giới hạn phía dịch vụ: lượt dùng theo IP, prompt tối đa
+// khoảng 16.000 ký tự và câu trả lời bị giới hạn độ dài, nên prompt dài
+// được cắt gọn và dàn ý dùng bản rút gọn (xem buildOutlinePrompt).
+const POLLINATIONS_API_URL = 'https://text.pollinations.ai/openai'
+export const FREE_DEFAULT_MODEL = 'pollinations-free'
+
+const pollinationsGenerateText = async (
+  prompt: string,
+  opts: { systemInstruction?: string; temperature?: number } = {},
+): Promise<string> => {
+  const system = opts.systemInstruction || ''
+  const budget = 15000 - system.length
+  const trimmedPrompt = prompt.length > budget
+    ? prompt.slice(0, Math.floor(budget * 0.7)) + '\n...[đã cắt bớt cho AI miễn phí]...\n' + prompt.slice(-Math.floor(budget * 0.3))
+    : prompt
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 120000)
+  let res: Response
+  try {
+    res = await fetch(POLLINATIONS_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: [
+          ...(system ? [{ role: 'system', content: system }] : []),
+          { role: 'user', content: trimmedPrompt },
+        ],
+        temperature: opts.temperature ?? 0.7,
+      }),
+      signal: controller.signal,
+    })
+  }
+  catch (err: any) {
+    if (err?.name === 'AbortError') throw new Error('AI miễn phí phản hồi quá lâu (hơn 120 giây), vui lòng thử lại')
+    throw new Error('Không gọi được AI miễn phí (mất mạng hoặc dịch vụ tạm ngưng) — thử lại sau, hoặc chọn Gemini/Muse trong Cài đặt')
+  }
+  finally {
+    clearTimeout(timer)
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    if (res.status === 402 || res.status === 429) throw new Error('AI miễn phí đã hết lượt dùng tạm thời — đợi ít phút rồi thử lại, hoặc nhập key Gemini trong Cài đặt để dùng tiếp')
+    throw new Error(data?.error?.message || `AI miễn phí lỗi HTTP ${res.status}, vui lòng thử lại`)
+  }
+  const text = data?.choices?.[0]?.message?.content || ''
+  if (!text.trim()) throw new Error('AI miễn phí không trả về nội dung, vui lòng thử lại')
+  return text
+}
+
 const requireApiKey = (): string => {
   const key = getGeminiApiKey()
   if (!key) throw new Error('Chưa nhập key Gemini. Mở menu ☰ → AIPPT để nhập key.')
@@ -420,7 +474,7 @@ const requireApiKey = (): string => {
 }
 
 // Key của nhà cung cấp AI đang chọn (Gemini mặc định, Muse nếu đã chọn).
-export const getTextProviderKey = (): string => getAIProvider() === 'muse' ? getMetaApiKey() : getGeminiApiKey()
+export const getTextProviderKey = (): string => getAIProvider() === 'free' ? 'free' : getAIProvider() === 'muse' ? getMetaApiKey() : getGeminiApiKey()
 
 // Thông báo khi chưa nhập key của nhà cung cấp đang chọn.
 export const getMissingTextKeyMessage = (): string => getAIProvider() === 'muse'
@@ -430,7 +484,9 @@ export const getMissingTextKeyMessage = (): string => getAIProvider() === 'muse'
 // Thông báo chung khi gọi AI sinh chữ thất bại, theo nhà cung cấp đang chọn.
 export const getTextGenFailedMessage = (): string => getAIProvider() === 'muse'
   ? 'Gọi Muse thất bại, vui lòng thử lại'
-  : 'Gọi Gemini thất bại, vui lòng thử lại'
+  : getAIProvider() === 'free'
+    ? 'Gọi AI miễn phí thất bại, vui lòng thử lại'
+    : 'Gọi Gemini thất bại, vui lòng thử lại'
 
 // Sinh chữ bằng nhà cung cấp đang chọn. Muse luôn dùng model mặc định
 // muse-spark-1.3 (model Gemini trong settings không gọi được qua Meta API).
@@ -441,6 +497,9 @@ const generateText = (
   model: string,
   opts: { systemInstruction?: string; temperature?: number } = {},
 ): Promise<string> => {
+  if (getAIProvider() === 'free') {
+    return pollinationsGenerateText(prompt, opts)
+  }
   if (getAIProvider() === 'muse') {
     const key = getMetaApiKey()
     if (!key) throw new Error('Chưa nhập key Muse (Meta). Mở menu ☰ → Cài đặt để nhập key.')
@@ -492,7 +551,7 @@ Chỉ trả về dàn ý dạng markdown, đúng cấu trúc sau, KHÔNG thêm l
 ...
 Quy tắc dàn ý:
 - Mạch bài: mở đầu thu hút -> vấn đề/bối cảnh -> nội dung chính -> hành động/kết luận.
-- Gồm 4-5 chương, mỗi chương 2-3 mục, mỗi mục 2-4 ý chính.
+- Gồm ${getAIProvider() === 'free' ? '3 chương, mỗi chương 2 mục, mỗi mục 2-3 ý chính' : '4-5 chương, mỗi chương 2-3 mục, mỗi mục 2-4 ý chính'}.
 - Tiêu đề bài và tên chương/mục ngắn gọn (dưới 12 từ), cụ thể và có quan điểm — tránh tên chung chung kiểu "Giới thiệu chung", "Tổng quan", "Kết luận".
 - Mỗi ý chính là một câu ngắn (dưới 20 từ), diễn đạt một khẳng định cụ thể, không phải câu đệm.`
 }
@@ -517,7 +576,7 @@ Chỉ trả về dàn ý dạng markdown, đúng cấu trúc sau, KHÔNG thêm l
 ...
 Quy tắc dàn ý:
 - Mạch bài: mở đầu thu hút -> vấn đề/bối cảnh -> nội dung chính -> hành động/kết luận.
-- Gồm 4-5 chương, mỗi chương 2-3 mục, mỗi mục 2-4 ý chính.
+- Gồm ${getAIProvider() === 'free' ? '3 chương, mỗi chương 2 mục, mỗi mục 2-3 ý chính' : '4-5 chương, mỗi chương 2-3 mục, mỗi mục 2-4 ý chính'}.
 - Tiêu đề bài và tên chương/mục ngắn gọn (dưới 12 từ), cụ thể và có quan điểm — tránh tên chung chung kiểu "Giới thiệu chung", "Tổng quan", "Kết luận".
 - Mỗi ý chính là một câu ngắn (dưới 20 từ), diễn đạt một khẳng định cụ thể, không phải câu đệm.
 - Chỉ dùng thông tin có trong văn bản dưới đây, không bịa thêm số liệu, ngày tháng, tên riêng hay trích dẫn.
