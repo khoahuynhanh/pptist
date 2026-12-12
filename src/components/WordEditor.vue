@@ -8,6 +8,50 @@
       <button class="btn primary" @click="saveFile">Tải DOCX</button>
     </header>
     <div class="word-tabs"><span class="tab active">Văn bản chưa đặt tên ×</span><span class="tab-plus">+</span></div>
+    <div class="ribbon">
+      <div class="ribbon-group">
+        <div class="ribbon-row">
+          <select v-model="fontName" @change="cmd('font-family', fontName)"><option>Arial</option><option>Calibri</option><option>Times New Roman</option><option>Courier New</option></select>
+          <select v-model="fontSize" @change="cmd('font-size', fontSize)"><option v-for="n in [8,9,10,11,12,14,16,18,20,24,28,32,36,48]" :key="n">{{ n }}</option></select>
+          <button title="Tăng cỡ chữ" @click="bumpSize(2)">A⁺</button>
+          <button title="Giảm cỡ chữ" @click="bumpSize(-2)">A⁻</button>
+          <button title="Đổi hoa/thường" @click="cmd('change-case')">Aa</button>
+          <button title="Xóa định dạng" @click="cmd('clear-formatting')">A⌫</button>
+        </div>
+        <div class="ribbon-row">
+          <button class="b" title="Đậm" @click="cmd('bold')">B</button>
+          <button class="i" title="Nghiêng" @click="cmd('italic')">I</button>
+          <button class="u" title="Gạch chân" @click="cmd('underline')">U</button>
+          <button class="s" title="Gạch ngang" @click="cmd('strikethrough')">ab</button>
+          <button title="Chỉ số dưới" @click="cmd('subscript')">x₂</button>
+          <button title="Chỉ số trên" @click="cmd('superscript')">x²</button>
+          <label class="color-btn" title="Màu chữ">A<input type="color" v-model="textColor" @input="cmd('text-color', textColor)" /></label>
+          <label class="color-btn hl" title="Tô sáng">A<input type="color" v-model="highlight" @input="cmd('highlight', highlight)" /></label>
+        </div>
+        <div class="ribbon-label">Font chữ</div>
+      </div>
+      <div class="ribbon-group">
+        <div class="ribbon-row">
+          <button title="Danh sách dấu chấm" @click="cmd('bullet-list')">☰•</button>
+          <button title="Danh sách đánh số" @click="cmd('numbered-list')">☰1</button>
+          <button title="Danh sách nhiều cấp" @click="cmd('multilevel-list')">☰↳</button>
+          <button title="Giảm thụt lề" @click="cmd('outdent')">⇤</button>
+          <button title="Tăng thụt lề" @click="cmd('indent')">⇥</button>
+          <button title="Sắp xếp" @click="cmd('sort')">A↓Z</button>
+          <button title="Hiện ký tự ẩn" @click="cmd('show-hide')">¶</button>
+        </div>
+        <div class="ribbon-row">
+          <button title="Căn trái" @click="cmd('align-left')">☰</button>
+          <button title="Căn giữa" @click="cmd('align-center')">≡</button>
+          <button title="Căn phải" @click="cmd('align-right')">☰</button>
+          <button title="Căn đều" @click="cmd('align-justify')">☰</button>
+          <button title="Giãn dòng" @click="cmd('line-spacing')">↕</button>
+          <label class="color-btn" title="Màu nền đoạn">▦<input type="color" v-model="shading" @input="cmd('paragraph-shading', shading)" /></label>
+          <button title="Đường viền" @click="cmd('borders')">▢</button>
+        </div>
+        <div class="ribbon-label">Đoạn văn</div>
+      </div>
+    </div>
     <div ref="toolbarRef" class="word-toolbar"></div>
     <div class="word-main">
       <aside class="word-pages">
@@ -44,6 +88,19 @@ let superdoc: any = null
 const status = ref('Đang tải trình soạn thảo văn bản…')
 const pageCount = ref(1)
 const activePage = ref(1)
+const fontName = ref('Calibri')
+const fontSize = ref(12)
+const textColor = ref('#ff0000')
+const highlight = ref('#ffff00')
+const shading = ref('#dbeafe')
+const cmd = async (id: string, value?: any) => {
+  try {
+    const handle = superdoc?.ui?.commands?.get(id)
+    if (!handle) { message.info('Chức năng này đang được bổ sung'); return }
+    await handle.executeAsync(value)
+  } catch { message.info('Chức năng này đang được bổ sung') }
+}
+const bumpSize = (d: number) => { fontSize.value = Math.max(8, Number(fontSize.value) + d); cmd('font-size', fontSize.value) }
 const pageHeight = () => Math.max(600, (editorRef.value?.clientWidth || 900) * 0.72)
 const refreshPages = () => {
   const el = editorRef.value; if (!el) return
@@ -134,6 +191,18 @@ onBeforeUnmount(() => { if (superdoc?.destroy) superdoc.destroy() })
 .btn{border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:600;height:30px;padding:0 14px;border-radius:6px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center}
 .btn.primary{background:#2563eb;color:#fff;border-color:#2563eb}
 .word-toolbar{background:#fff;border-bottom:1px solid #d7dee8}
+.ribbon{display:flex;gap:0;background:#fff;border-bottom:1px solid #d7dee8;padding:6px 14px 2px}
+.ribbon-group{padding:0 18px;border-right:1px solid #e2e8f0}
+.ribbon-group:first-child{padding-left:0}
+.ribbon-row{display:flex;align-items:center;gap:4px;margin-bottom:4px}
+.ribbon-row button,.ribbon-row select{height:28px;border:1px solid transparent;background:transparent;border-radius:5px;cursor:pointer;font-size:14px;padding:0 7px;color:#334155}
+.ribbon-row select{border-color:#cbd5e1;background:#fff}
+.ribbon-row button:hover{background:#eff6ff;border-color:#bfdbfe}
+.ribbon-row .b{font-weight:800}.ribbon-row .i{font-style:italic}.ribbon-row .u{text-decoration:underline}.ribbon-row .s{text-decoration:line-through}
+.color-btn{position:relative;height:28px;padding:0 7px;display:inline-flex;align-items:center;cursor:pointer;border-radius:5px;font-weight:700;color:#2563eb}
+.color-btn.hl{background:#fef08a}
+.color-btn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.ribbon-label{text-align:center;font-size:11px;color:#64748b;padding:2px 0 4px}
 .word-editor{flex:1;overflow:auto;min-width:0}
 .word-status{position:absolute;inset:120px 0 0;display:flex;align-items:center;justify-content:center;color:#475569;font-weight:600;pointer-events:none}
 .credit{margin:0;padding:6px 20px;font-size:11px;color:#64748b;background:#fff}
