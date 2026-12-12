@@ -241,11 +241,11 @@ onBeforeUnmount(() => { if (superdoc?.destroy) superdoc.destroy() })
 .ribbon-row.big b{font-size:24px;font-weight:400}
 .ribbon-row label{font-size:12px;color:#475569;display:flex;align-items:center;gap:5px}
 .ribbon-row input[type=number]{width:52px;height:26px;border:1px solid #cbd5e1;border-radius:5px;padding:0 6px}
-.ribbon{display:flex;gap:0;background:#fff;border-bottom:1px solid #d7dee8;padding:8px 14px 2px;width:100%;box-sizing:border-box}
-.ribbon-group{flex:1;padding:0 28px;border-right:1px solid #e2e8f0;display:flex;flex-direction:column;align-items:center}
+.ribbon{display:flex;gap:0;background:#f8fafc;border-bottom:1px solid #d7dee8;padding:8px 14px 2px;width:100%;box-sizing:border-box}
+.ribbon-group{flex:0 0 auto;padding:0 20px;border-right:1px solid #e2e8f0;display:flex;flex-direction:column}
 .ribbon-group:first-child{padding-left:0}
-.ribbon-row{display:flex;align-items:center;gap:10px;margin-bottom:6px;justify-content:center;flex-wrap:wrap}
-.ribbon-row button,.ribbon-row select{height:32px;border:1px solid transparent;background:transparent;border-radius:5px;cursor:pointer;font-size:15px;padding:0 10px;color:#334155}
+.ribbon-row{display:flex;align-items:center;gap:3px;margin-bottom:5px}
+.ribbon-row button,.ribbon-row select{height:30px;border:1px solid transparent;background:transparent;border-radius:5px;cursor:pointer;font-size:14px;padding:0 8px;color:#334155}
 .ribbon-row select{border-color:#cbd5e1;background:#fff}
 .ribbon-row button:hover{background:#eff6ff;border-color:#bfdbfe}
 .ribbon-row .b{font-weight:800}.ribbon-row .i{font-style:italic}.ribbon-row .u{text-decoration:underline}.ribbon-row .s{text-decoration:line-through}
