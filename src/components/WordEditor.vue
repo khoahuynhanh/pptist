@@ -8,7 +8,43 @@
       <button class="btn primary" @click="saveFile">Tải DOCX</button>
     </header>
     <div class="word-tabs"><span class="tab active">Văn bản chưa đặt tên ×</span><span class="tab-plus">+</span></div>
-    <div class="ribbon">
+    <div class="ribbon-tabs">
+      <span :class="{active: ribbonTab==='home'}" @click="ribbonTab='home'">Trang chủ</span>
+      <span :class="{active: ribbonTab==='insert'}" @click="ribbonTab='insert'">Chèn</span>
+      <span :class="{active: ribbonTab==='layout'}" @click="ribbonTab='layout'">Bố cục</span>
+    </div>
+    <div class="ribbon" v-if="ribbonTab==='insert'">
+      <div class="ribbon-group"><div class="ribbon-row big">
+        <button @click="cmd('insert-table')"><b>▦</b><span>Bảng</span></button>
+        <label class="big-btn"><b>🖼</b><span>Hình ảnh</span><input type="file" accept="image/*" hidden @change="insertImage" /></label>
+        <button @click="cmd('insert-shape')"><b>⬟</b><span>Hình khối</span></button>
+        <button @click="cmd('insert-icon')"><b>✦</b><span>Biểu tượng</span></button>
+      </div><div class="ribbon-label">Chèn</div></div>
+    </div>
+    <div class="ribbon" v-if="ribbonTab==='layout'">
+      <div class="ribbon-group"><div class="ribbon-row big">
+        <button @click="cmd('page-margins')"><b>▭</b><span>Lề trang</span></button>
+        <button @click="cmd('page-orientation')"><b>▯</b><span>Hướng giấy</span></button>
+        <button @click="cmd('page-size')"><b>▱</b><span>Khổ giấy</span></button>
+        <button @click="cmd('columns')"><b>☰</b><span>Cột</span></button>
+        <button @click="cmd('page-break')"><b>↵</b><span>Ngắt trang</span></button>
+        <button @click="cmd('line-numbers')"><b>№</b><span>Số dòng</span></button>
+      </div><div class="ribbon-label">Thiết lập trang</div></div>
+      <div class="ribbon-group"><div class="ribbon-row">
+        <label>Thụt trái <input type="number" v-model="indentLeft" @change="cmd('indent-left', indentLeft)" /> cm</label>
+        <label>Trước <input type="number" v-model="spaceBefore" @change="cmd('space-before', spaceBefore)" /> pt</label>
+      </div><div class="ribbon-row">
+        <label>Thụt phải <input type="number" v-model="indentRight" @change="cmd('indent-right', indentRight)" /> cm</label>
+        <label>Sau <input type="number" v-model="spaceAfter" @change="cmd('space-after', spaceAfter)" /> pt</label>
+      </div><div class="ribbon-label">Đoạn văn</div></div>
+      <div class="ribbon-group"><div class="ribbon-row big">
+        <button @click="cmd('position')"><b>⌖</b><span>Vị trí</span></button>
+        <button @click="cmd('wrap-text')"><b>◐</b><span>Quấn chữ</span></button>
+        <button @click="cmd('bring-forward')"><b>⬒</b><span>Đưa lên</span></button>
+        <button @click="cmd('send-backward')"><b>⬓</b><span>Đưa xuống</span></button>
+      </div><div class="ribbon-label">Sắp xếp</div></div>
+    </div>
+    <div class="ribbon" v-if="ribbonTab==='home'">
       <div class="ribbon-group">
         <div class="ribbon-row">
           <select v-model="fontName" @change="cmd('font-family', fontName)"><option>Arial</option><option>Calibri</option><option>Times New Roman</option><option>Courier New</option></select>
@@ -93,6 +129,13 @@ const fontSize = ref(12)
 const textColor = ref('#ff0000')
 const highlight = ref('#ffff00')
 const shading = ref('#dbeafe')
+const ribbonTab = ref('home')
+const indentLeft = ref(0); const indentRight = ref(0)
+const spaceBefore = ref(0); const spaceAfter = ref(8)
+const insertImage = async (e: Event) => {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (file) await cmd('insert-image', file)
+}
 const cmd = async (id: string, value?: any) => {
   try {
     const handle = superdoc?.ui?.commands?.get(id)
@@ -191,6 +234,13 @@ onBeforeUnmount(() => { if (superdoc?.destroy) superdoc.destroy() })
 .btn{border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:600;height:30px;padding:0 14px;border-radius:6px;cursor:pointer;font-size:13px;display:inline-flex;align-items:center}
 .btn.primary{background:#2563eb;color:#fff;border-color:#2563eb}
 .word-toolbar{background:#fff;border-bottom:1px solid #d7dee8}
+.ribbon-tabs{display:flex;gap:22px;background:#fff;padding:8px 14px 0;font-size:14px}
+.ribbon-tabs span{cursor:pointer;padding-bottom:7px;color:#475569}
+.ribbon-tabs span.active{color:#2563eb;font-weight:700;border-bottom:2px solid #2563eb}
+.ribbon-row.big button,.big-btn{display:flex;flex-direction:column;align-items:center;gap:3px;height:auto;padding:7px 12px;cursor:pointer;border-radius:6px;font-size:12px;color:#334155}
+.ribbon-row.big b{font-size:24px;font-weight:400}
+.ribbon-row label{font-size:12px;color:#475569;display:flex;align-items:center;gap:5px}
+.ribbon-row input[type=number]{width:52px;height:26px;border:1px solid #cbd5e1;border-radius:5px;padding:0 6px}
 .ribbon{display:flex;gap:0;background:#fff;border-bottom:1px solid #d7dee8;padding:6px 14px 2px}
 .ribbon-group{padding:0 18px;border-right:1px solid #e2e8f0}
 .ribbon-group:first-child{padding-left:0}
