@@ -1,6 +1,7 @@
 <template>
   <div class="brand-intro" v-if="visible">
     <div class="glow glow-a"></div><div class="glow glow-b"></div><div class="glow glow-c"></div>
+    <nav class="topnav"><div class="brand"><span class="brand-mark">P</span>PPTist <em>Tiếng Việt</em></div><div class="nav-links"><span>Tính năng</span><span>Mẫu slide</span><span>AI miễn phí</span></div><button class="nav-cta" @click="close">Dùng ngay</button></nav>
     <div class="hero">
       <div class="badge">AI MIỄN PHÍ · KHÔNG CẦN KEY</div>
       <h1>Tạo slide <span>đẹp như phim</span><br />chỉ bằng một câu lệnh</h1>
@@ -32,7 +33,7 @@
 
 <script lang="ts" setup>
 import { ref } from 'vue'
-const KEY = 'pptist-vi-brand-intro-v2'
+const KEY = 'pptist-vi-brand-intro-v3'
 const visible = ref(!localStorage.getItem(KEY))
 const close = () => { localStorage.setItem(KEY, '1'); visible.value = false }
 </script>
@@ -43,7 +44,17 @@ const close = () => { localStorage.setItem(KEY, '1'); visible.value = false }
 .glow-a{width:420px;height:420px;background:#22c55e;top:-120px;right:8%}
 .glow-b{width:300px;height:300px;background:#facc15;bottom:-100px;left:30%;opacity:.35}
 .glow-c{width:220px;height:220px;background:#06b6d4;top:45%;left:-80px;opacity:.3}
-.hero{position:relative;z-index:2}
+.topnav{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:22px 7vw}
+.brand{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:800}.brand em{font-style:normal;color:#a3e635}
+.brand-mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#facc15,#fb923c);color:#431407;display:flex;align-items:center;justify-content:center;font-weight:900}
+.nav-links{display:flex;gap:34px;opacity:.82;font-weight:600}.nav-links span{cursor:pointer}.nav-links span:hover{opacity:1;color:#fde047}
+.nav-cta{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;font-weight:700;padding:11px 24px;border-radius:999px;cursor:pointer;backdrop-filter:blur(6px)}
+.nav-cta:hover{background:#facc15;color:#431407;border-color:#facc15}
+.hero{position:relative;z-index:2;animation:rise .7s ease both}
+.mock{animation:floaty 5s ease-in-out infinite}
+@keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@keyframes floaty{0%,100%{transform:perspective(1200px) rotateY(-7deg) rotateX(2deg) translateY(0)}50%{transform:perspective(1200px) rotateY(-7deg) rotateX(2deg) translateY(-14px)}}
+@media(max-width:900px){.nav-links{display:none}}
 .badge{display:inline-block;padding:8px 16px;border:1px solid rgba(250,204,21,.6);border-radius:999px;color:#fde047;font-weight:800;letter-spacing:.14em;font-size:12px;background:rgba(250,204,21,.1)}
 h1{font-size:clamp(42px,5.2vw,76px);line-height:1.04;margin:24px 0 18px;letter-spacing:-.02em}
 h1 span{background:linear-gradient(90deg,#a3e635,#facc15,#fb923c);-webkit-background-clip:text;background-clip:text;color:transparent}
