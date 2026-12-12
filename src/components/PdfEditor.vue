@@ -47,7 +47,7 @@
 
 <script lang="ts" setup>
 import { ref, nextTick } from 'vue'
-import { message } from 'ant-design-vue'
+import message from '@/utils/message'
 defineEmits<{ (e: 'home'): void }>()
 const fileName = ref(''); const status = ref('Chưa mở file PDF.')
 const pageCount = ref(0); const current = ref(1)
