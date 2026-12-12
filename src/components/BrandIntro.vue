@@ -1,60 +1,74 @@
 <template>
   <div class="brand-intro" v-if="visible">
-    <div class="card">
-      <div class="logo">P</div>
-      <h1>PPTist Tiếng Việt</h1>
-      <p class="tagline">Tạo slide tiếng Việt bằng AI miễn phí, không cần key</p>
-      <div class="features">
-        <div><strong>AI tạo slide</strong><span>Nhập chủ đề, có dàn ý và slide ngay</span></div>
-        <div><strong>Sửa thiết kế một chạm</strong><span>Phối màu, căn lề, làm đẹp tức thì</span></div>
-        <div><strong>Lưu tự động</strong><span>Bài được giữ trong trình duyệt và Drive</span></div>
+    <div class="glow glow-a"></div><div class="glow glow-b"></div><div class="glow glow-c"></div>
+    <div class="hero">
+      <div class="badge">AI MIỄN PHÍ · KHÔNG CẦN KEY</div>
+      <h1>Tạo slide <span>đẹp như phim</span><br />chỉ bằng một câu lệnh</h1>
+      <p class="tagline">PPTist Tiếng Việt tự viết nội dung, phối màu, căn bố cục và sửa thiết kế cho chủ — mở lên là làm, không cần cài đặt.</p>
+      <div class="actions">
+        <button class="start" @click="close">Bắt đầu tạo slide →</button>
+        <div class="proof"><strong>3 tính năng AI</strong><span>tạo slide · sửa thiết kế · viết lại nội dung</span></div>
       </div>
-      <button class="start" @click="close">Bắt đầu tạo slide</button>
+      <div class="features">
+        <div><b>✦</b><strong>AI tạo slide</strong><span>Nhập chủ đề, có dàn ý và slide ngay</span></div>
+        <div><b>◆</b><strong>Sửa thiết kế một chạm</strong><span>5 tông màu đẹp, bấm là đổi</span></div>
+        <div><b>●</b><strong>Lưu tự động</strong><span>Giữ bài trong trình duyệt và Drive</span></div>
+      </div>
       <p class="credit">Phát triển dựa trên PPTist của pipipi-pikachu · Giấy phép AGPL-3.0</p>
+    </div>
+    <div class="mock" aria-hidden="true">
+      <div class="mock-bar"><i></i><i></i><i></i><span>PPTist Tiếng Việt</span></div>
+      <div class="mock-slide">
+        <div class="mock-kicker">BÁO CÁO KINH DOANH</div>
+        <div class="mock-title">Doanh thu<br />tăng <em>128%</em></div>
+        <div class="mock-chart"><i style="height:32%"></i><i style="height:48%"></i><i style="height:66%"></i><i style="height:92%"></i></div>
+        <div class="mock-pill">AI đã sửa thiết kế ✓</div>
+      </div>
+      <div class="mock-card card-a">✦ AI đang tạo slide…</div>
+      <div class="mock-card card-b">Tông màu: Xanh lá tươi</div>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 import { ref } from 'vue'
-
-const KEY = 'pptist-vi-brand-intro-seen'
+const KEY = 'pptist-vi-brand-intro-v2'
 const visible = ref(!localStorage.getItem(KEY))
-const close = () => {
-  localStorage.setItem(KEY, '1')
-  visible.value = false
-}
+const close = () => { localStorage.setItem(KEY, '1'); visible.value = false }
 </script>
 
 <style lang="scss" scoped>
-.brand-intro {
-  position: fixed; inset: 0; z-index: 9999;
-  display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, #052e16, #14532d 55%, #16a34a);
-  padding: 20px;
-}
-.card {
-  max-width: 560px; width: 100%; text-align: center; color: #fff;
-  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25);
-  border-radius: 24px; padding: 40px 32px; backdrop-filter: blur(8px);
-}
-.logo {
-  width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 20px;
-  background: #facc15; color: #14532d; font-size: 42px; font-weight: 800;
-  display: flex; align-items: center; justify-content: center;
-}
-h1 { font-size: 36px; margin: 0 0 8px; }
-.tagline { font-size: 18px; opacity: .92; margin: 0 0 28px; }
-.features { display: grid; gap: 12px; text-align: left; margin-bottom: 28px; }
-.features div {
-  background: rgba(255,255,255,.12); border-radius: 14px; padding: 14px 16px;
-  display: flex; flex-direction: column; gap: 2px;
-}
-.features span { opacity: .85; font-size: 14px; }
-.start {
-  border: 0; cursor: pointer; background: #facc15; color: #14532d;
-  font-size: 17px; font-weight: 700; padding: 14px 34px; border-radius: 999px;
-}
-.start:hover { background: #fde047; }
-.credit { margin: 22px 0 0; font-size: 12px; opacity: .7; }
+.brand-intro{position:fixed;inset:0;z-index:9999;overflow:auto;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:48px;padding:56px 7vw;color:#fff;background:radial-gradient(1000px 600px at 85% 10%,#166534 0,transparent 60%),radial-gradient(800px 500px at 0 100%,#713f12 0,transparent 55%),linear-gradient(135deg,#02120a,#052e16 55%,#0a3d24)}
+.glow{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;pointer-events:none}
+.glow-a{width:420px;height:420px;background:#22c55e;top:-120px;right:8%}
+.glow-b{width:300px;height:300px;background:#facc15;bottom:-100px;left:30%;opacity:.35}
+.glow-c{width:220px;height:220px;background:#06b6d4;top:45%;left:-80px;opacity:.3}
+.hero{position:relative;z-index:2}
+.badge{display:inline-block;padding:8px 16px;border:1px solid rgba(250,204,21,.6);border-radius:999px;color:#fde047;font-weight:800;letter-spacing:.14em;font-size:12px;background:rgba(250,204,21,.1)}
+h1{font-size:clamp(42px,5.2vw,76px);line-height:1.04;margin:24px 0 18px;letter-spacing:-.02em}
+h1 span{background:linear-gradient(90deg,#a3e635,#facc15,#fb923c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tagline{font-size:19px;line-height:1.6;opacity:.88;max-width:560px;margin:0 0 32px}
+.actions{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-bottom:40px}
+.start{border:0;cursor:pointer;background:linear-gradient(90deg,#facc15,#fb923c);color:#431407;font-size:18px;font-weight:800;padding:17px 36px;border-radius:999px;box-shadow:0 16px 40px rgba(249,115,22,.4);transition:transform .15s}
+.start:hover{transform:translateY(-2px) scale(1.02)}
+.proof{display:flex;flex-direction:column}.proof span{opacity:.75;font-size:13px}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.features div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:5px;backdrop-filter:blur(6px)}
+.features b{color:#facc15;font-size:20px}.features span{opacity:.78;font-size:13px;line-height:1.45}
+.credit{margin:26px 0 0;font-size:12px;opacity:.55}
+.mock{position:relative;z-index:2;transform:perspective(1200px) rotateY(-7deg) rotateX(2deg)}
+.mock-bar{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-bottom:0;border-radius:20px 20px 0 0;padding:13px 18px;font-size:13px;font-weight:700}
+.mock-bar i{width:11px;height:11px;border-radius:50%;background:#f87171}.mock-bar i:nth-child(2){background:#facc15}.mock-bar i:nth-child(3){background:#4ade80}
+.mock-bar span{margin-left:10px;opacity:.85}
+.mock-slide{position:relative;background:linear-gradient(140deg,#f0fdf4,#dcfce7 55%,#fef9c3);color:#14532d;border-radius:0 0 20px 20px;padding:44px;min-height:430px;box-shadow:0 40px 90px rgba(0,0,0,.5);overflow:hidden}
+.mock-kicker{font-weight:800;letter-spacing:.22em;font-size:12px;color:#16a34a}
+.mock-title{font-size:58px;font-weight:900;line-height:1.05;margin:16px 0 30px;letter-spacing:-.02em}
+.mock-title em{font-style:normal;color:#ea580c}
+.mock-chart{display:flex;align-items:flex-end;gap:14px;height:130px}
+.mock-chart i{flex:1;border-radius:12px 12px 4px 4px;background:linear-gradient(180deg,#4ade80,#16a34a)}
+.mock-chart i:last-child{background:linear-gradient(180deg,#facc15,#f97316)}
+.mock-pill{position:absolute;right:28px;top:34px;background:#14532d;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;font-weight:700}
+.mock-card{position:absolute;background:#fff;color:#14532d;font-weight:700;font-size:14px;padding:13px 18px;border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.35)}
+.card-a{left:-34px;bottom:74px}.card-b{right:-18px;bottom:-20px}
+@media(max-width:900px){.brand-intro{grid-template-columns:1fr;padding:40px 24px}.mock{display:none}.features{grid-template-columns:1fr}}
 </style>
