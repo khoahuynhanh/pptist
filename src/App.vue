@@ -1,4 +1,5 @@
 <template>
+  <BrandIntro />
   <template v-if="slides.length">
     <Screen v-if="screening" />
     <Editor v-else-if="_isPC" />
@@ -69,6 +70,7 @@ import Mobile from './views/Mobile/index.vue'
 import FullscreenSpin from '@/components/FullscreenSpin.vue'
 import Modal from '@/components/Modal.vue'
 import Button from '@/components/Button.vue'
+import BrandIntro from '@/components/BrandIntro.vue'
 
 const _isPC = isPC()
 
