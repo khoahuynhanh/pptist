@@ -13,7 +13,7 @@
 <div class="preview">
 <div class="phead"><span>● PPTist Tiếng Việt 16:9</span><b>✦ AI đã tối ưu bố cục</b></div>
 <div class="slide"><small>BÁO CÁO KINH DOANH</small><h2>Doanh thu tăng +128%</h2><p>Tổng hợp kết quả quý IV và mục tiêu mở rộng.</p><div class="chart"><i style="height:30%"></i><i style="height:48%"></i><i style="height:78%"></i><i style="height:96%"></i></div><div class="q"><span>Q1</span><span>Q2</span><span>Q3</span><span>Q4</span></div></div>
-<div class="tones"><span>5 tông màu đẹp · Xanh Cobalt</span><button class="act">Cobalt</button><button>Da trời</button><button>Dương nhạt</button><button>Indigo</button><button>Băng</button></div>
+<div class="tones"><span>5 tông màu đẹp · {{ toneName }}</span><button v-for="t in tones" :key="t.name" :class="{act:toneName===t.name}" @click="toneName=t.name">{{ t.name }}</button></div>
 </div>
 </div>
 </section>
@@ -48,6 +48,8 @@
 import { ref } from 'vue'
 const emit = defineEmits<{ (e:'choose', app:'slide'|'word'|'sheet'|'pdf'|'tools'): void }>()
 const prompt = ref('')
+const toneName = ref('Cobalt')
+const tones = [{name:'Cobalt'},{name:'Da trời'},{name:'Dương nhạt'},{name:'Indigo'},{name:'Băng'}]
 const choose = (a:'slide'|'word'|'sheet'|'pdf'|'tools') => emit('choose', a)
 const tpl = (k:string) => { localStorage.setItem('office-template', k); emit('choose','slide') }
 const create = () => { if(prompt.value.trim()) localStorage.setItem('office-ai-prompt', prompt.value.trim()); emit('choose','slide') }
