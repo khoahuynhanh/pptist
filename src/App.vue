@@ -2,7 +2,8 @@
   <BrandIntro v-if="appMode === 'home'" @choose="appMode = $event" />
   <WordEditor v-else-if="appMode === 'word'" @home="appMode = 'home'" />
   <SheetEditor v-else-if="appMode === 'sheet'" @home="appMode = 'home'" />
-  <PdfEditor v-else-if="appMode === 'pdf'" @home="appMode = 'home'" />
+  <PdfLanding v-else-if="appMode === 'pdf'" @home="appMode = 'home'" @open="appMode = 'pdfapp'" />
+  <PdfEditor v-else-if="appMode === 'pdfapp'" @home="appMode = 'pdf'" />
   <ToolsEditor v-else-if="appMode === 'tools'" @home="appMode = 'home'" />
   <template v-if="slides.length">
     <Screen v-if="screening" />
@@ -78,10 +79,11 @@ import BrandIntro from '@/components/BrandIntro.vue'
 import WordEditor from '@/components/WordEditor.vue'
 import SheetEditor from '@/components/SheetEditor.vue'
 import PdfEditor from '@/components/PdfEditor.vue'
+import PdfLanding from '@/components/PdfLanding.vue'
 import ToolsEditor from '@/components/ToolsEditor.vue'
 
 const _isPC = isPC()
-const appMode = ref<'home' | 'slide' | 'word' | 'sheet' | 'pdf' | 'tools'>('home')
+const appMode = ref<'home' | 'slide' | 'word' | 'sheet' | 'pdf' | 'pdfapp' | 'tools'>('home')
 window.addEventListener('office-go-home', () => { appMode.value = 'home' })
 
 const slidesStore = useSlidesStore()
