@@ -13,7 +13,7 @@
 <button v-for="t in tools" :key="t[0]" @click="$emit('open')"><span>{{t[1]}}</span><h3>{{t[0]}}</h3><p>{{t[2]}}</p></button>
 </div>
 </section>
-<footer><span>Phát triển dựa trên PPTist và SuperDoc · Giấy phép AGPL-3.0</span><span>Office Tiếng Việt</span></footer>
+<footer><span>Huỳnh Anh Khoa</span><span>Office Tiếng Việt</span></footer>
 </div>
 </template>
 <script lang="ts" setup>

@@ -41,7 +41,7 @@
 <div><span>●</span><div><h3>Lưu tự động mọi lúc</h3><p>Giữ bài trình bày trong trình duyệt và đồng bộ Google Drive.</p></div><b>DRIVE &amp; WEB</b></div>
 </div></div>
 </section>
-<footer><span>Phát triển dựa trên PPTist và SuperDoc · Giấy phép AGPL-3.0</span><span>Office Tiếng Việt</span></footer>
+<footer><span>Huỳnh Anh Khoa</span><span>Office Tiếng Việt</span></footer>
 </div>
 </template>
 <script lang="ts" setup>
