@@ -5,7 +5,7 @@
     <div class="hero">
       <div class="badge">AI MIỄN PHÍ · KHÔNG CẦN KEY</div>
       <h1>Slide và văn bản <span>đẹp như phim</span><br />chỉ bằng một câu lệnh</h1>
-      <p class="tagline">Office Tiếng Việt gồm trình tạo slide và trình soạn văn bản chuẩn Word, có AI miễn phí không cần key — mở lên là làm, không cần cài đặt.</p>
+      <p class="tagline">Office Tiếng Việt gồm Slide, Văn bản, Bảng tính, PDF và Công cụ, có AI miễn phí không cần key — mở lên là làm, không cần cài đặt.</p>
       <div class="actions">
         <button class="start" @click="choose('slide')">🎞 Tạo slide</button>
         <button class="start word" @click="choose('word')">📄 Soạn văn bản</button>
@@ -15,10 +15,10 @@
         <div class="proof"><strong>3 tính năng AI</strong><span>tạo slide · sửa thiết kế · viết lại nội dung</span></div>
       </div>
       <div class="templates">
-        <button @click="choose('slide')">📊 Mẫu báo cáo</button>
-        <button @click="choose('slide')">🛍 Mẫu bán hàng</button>
-        <button @click="choose('slide')">🎓 Mẫu giáo dục</button>
-        <button @click="choose('slide')">🚀 Mẫu khởi nghiệp</button>
+        <button @click="chooseTemplate('report')">📊 Mẫu báo cáo</button>
+        <button @click="chooseTemplate('sales')">🛍 Mẫu bán hàng</button>
+        <button @click="chooseTemplate('education')">🎓 Mẫu giáo dục</button>
+        <button @click="chooseTemplate('startup')">🚀 Mẫu khởi nghiệp</button>
       </div>
       <div class="features">
         <div><b>✦</b><strong>AI tạo slide</strong><span>Nhập chủ đề, có dàn ý và slide ngay</span></div>
@@ -44,6 +44,7 @@
 <script lang="ts" setup>
 const emit = defineEmits<{ (e: 'choose', app: 'slide' | 'word' | 'sheet' | 'pdf' | 'tools'): void }>()
 const choose = (app: 'slide' | 'word' | 'sheet' | 'pdf' | 'tools') => emit('choose', app)
+const chooseTemplate = (key: string) => { localStorage.setItem('office-template', key); emit('choose', 'slide') }
 </script>
 
 <style lang="scss" scoped>

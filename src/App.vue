@@ -224,6 +224,28 @@ const syncCloudOnStartup = async (draft: AutosaveDraft | undefined) => {
   }
 }
 
+watch(appMode, mode => {
+  if (mode !== 'slide') return
+  const key = localStorage.getItem('office-template')
+  if (!key) return
+  localStorage.removeItem('office-template')
+  const data: Record<string, [string, string[]][]> = {
+    report: [['BÁO CÁO KINH DOANH', ['Kết quả nổi bật', 'Doanh thu tăng 128%', 'Kế hoạch quý tới']], ['KẾT QUẢ', ['Doanh thu', 'Chi phí', 'Lợi nhuận']], ['KẾ HOẠCH', ['Mục tiêu', 'Hành động', 'Thời hạn']]],
+    sales: [['SẢN PHẨM NỔI BẬT', ['Ưu đãi hôm nay', 'Giảm 30%', 'Đặt hàng ngay']], ['LỢI ÍCH', ['Chất lượng cao', 'Giá tốt', 'Bảo hành rõ ràng']], ['ĐẶT HÀNG', ['Hotline', 'Website', 'Địa chỉ']]],
+    education: [['BÀI HỌC HÔM NAY', ['Mục tiêu bài học', 'Kiến thức chính', 'Bài tập']], ['NỘI DUNG', ['Khái niệm', 'Ví dụ', 'Thực hành']], ['TỔNG KẾT', ['Điều đã học', 'Câu hỏi', 'Bài về nhà']]],
+    startup: [['DỰ ÁN KHỞI NGHIỆP', ['Vấn đề', 'Giải pháp', 'Thị trường']], ['GIẢI PHÁP', ['Sản phẩm', 'Khách hàng', 'Doanh thu']], ['KÊU GỌI ĐẦU TƯ', ['Nhu cầu vốn', 'Kế hoạch', 'Liên hệ']]],
+  }
+  const pages = data[key] || data.report
+  slidesStore.setSlides(pages.map(([title, lines]) => ({
+    id: nanoid(10),
+    background: { type: 'solid', color: '#052e16' },
+    elements: [
+      { id: nanoid(10), type: 'text', left: 70, top: 60, width: 860, height: 90, rotate: 0, content: `<p style="font-size:44px"><strong>${title}</strong></p>`, defaultFontName: 'Arial', defaultColor: '#facc15' },
+      { id: nanoid(10), type: 'text', left: 70, top: 190, width: 760, height: 300, rotate: 0, content: lines.map(l => `<p style="font-size:28px">• ${l}</p>`).join(''), defaultFontName: 'Arial', defaultColor: '#ffffff', lineHeight: 1.6 },
+    ],
+  })) as any)
+})
+
 onMounted(async () => {
   if (isAudienceMode) {
     slidesStore.setSlides([{
