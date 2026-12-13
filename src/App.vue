@@ -1,7 +1,8 @@
 <template>
   <BrandIntro v-if="appMode === 'home'" @choose="appMode = $event" />
-  <SlideLanding v-else-if="appMode === 'slide'" @home="appMode = 'home'" @open="appMode = 'slideapp'" />
-  <WordEditor v-else-if="appMode === 'word'" @home="appMode = 'home'" />
+  <SlideLanding v-else-if="appMode === 'slide'" @home="appMode = 'home'" @open="appMode = 'slideapp' | 'wordapp'" />
+  <WordLanding v-else-if="appMode === 'word'" @home="appMode = 'home'" @open="appMode = 'wordapp'" />
+  <WordEditor v-else-if="appMode === 'wordapp'" @home="appMode = 'word'" />
   <SheetEditor v-else-if="appMode === 'sheet'" @home="appMode = 'home'" />
   <PdfLanding v-else-if="appMode === 'pdf'" @home="appMode = 'home'" @open="appMode = 'pdfapp'" />
   <PdfEditor v-else-if="appMode === 'pdfapp'" @home="appMode = 'pdf'" />
@@ -82,10 +83,11 @@ import SheetEditor from '@/components/SheetEditor.vue'
 import PdfEditor from '@/components/PdfEditor.vue'
 import PdfLanding from '@/components/PdfLanding.vue'
 import SlideLanding from '@/components/SlideLanding.vue'
+import WordLanding from '@/components/WordLanding.vue'
 import ToolsEditor from '@/components/ToolsEditor.vue'
 
 const _isPC = isPC()
-const appMode = ref<'home' | 'slide' | 'word' | 'sheet' | 'pdf' | 'pdfapp' | 'slideapp' | 'tools'>('home')
+const appMode = ref<'home' | 'slide' | 'word' | 'sheet' | 'pdf' | 'pdfapp' | 'slideapp' | 'wordapp' | 'tools'>('home')
 window.addEventListener('office-go-home', () => { appMode.value = 'home' })
 
 const slidesStore = useSlidesStore()
@@ -228,7 +230,7 @@ const syncCloudOnStartup = async (draft: AutosaveDraft | undefined) => {
   }
 }
 
-watch(appMode, mode => { if(mode==='slide' && localStorage.getItem('office-template')){ appMode.value='slideapp' as any; return }
+watch(appMode, mode => { if(mode==='slide' && localStorage.getItem('office-template')){ appMode.value='slideapp' | 'wordapp' as any; return }
   if (mode !== 'slide') return
   const key = localStorage.getItem('office-template')
   if (!key) return
