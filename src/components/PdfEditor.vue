@@ -23,14 +23,14 @@
     <div class="pdf-main">
       <aside class="pdf-pages">
         <div class="pages-title">Trang</div>
-        <div v-for="n in pageCount" :key="n" class="thumb" draggable="true" :class="{ active: current === n }" @click="current = n; renderPage()" @dragstart="dragPage = n" @dragover.prevent @drop="dropPage(n)">
+        <div v-for="n in pageCount" :key="n" class="thumb" draggable="true" :class="{ active: current === n }" @click="current = n; renderPage()" @dragstart="dragPage = n" @dragover.prevent @drop="dropPage(n)" @contextmenu.prevent="thumbMenu(n)">
           <canvas :ref="el => setThumb(el, n)"></canvas><span>{{ String(n).padStart(2, '0') }}</span>
         </div>
         <p v-if="!pageCount" class="hint">Mở file PDF để xem trang</p>
       </aside>
       <section class="pdf-view">
         <div class="page-wrap"><canvas ref="canvasRef"></canvas>
-<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode}" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px'}" @click="clickText(t)" @mousedown="startDrag($event,t)">{{ t.shown }}</div>
+<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode}" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px'}" @click="clickText(t)" @mousedown="startDrag($event,t)" @contextmenu.prevent="linkMenu(t)">{{ t.shown }}</div>
 </div>
         <p v-if="!pageCount" class="empty">📕<br />Mở file PDF hoặc tạo PDF từ ảnh<br /><small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small></p>
         <div v-if="pageCount" class="pager">
@@ -226,6 +226,20 @@ const startDrag = (e:MouseEvent,t:any) => {
 }
 const addPage = () => edit(async (doc) => { const pages=doc.getPages(); const size=pages.length?pages[current.value-1].getSize():{width:595,height:842}; doc.insertPage(current.value,[size.width,size.height]); current.value+=1 })
 const deletePage = () => { if(!bytes){message.info('Chủ mở file PDF trước ạ');return} if(pageCount.value<=1){message.info('PDF chỉ còn 1 trang ạ');return} if(!confirm('Xóa trang '+current.value+'?'))return; edit(async(doc)=>{ doc.removePage(current.value-1); if(current.value>1) current.value-=1 }) }
+const thumbMenu = (n:number) => { current.value=n; renderPage(); const c=prompt('Trang '+n+': gõ 1 = Thêm trang, 2 = Xóa trang','1'); if(c==='1') addPage(); else if(c==='2') deletePage() }
+const linkMenu = (t:any) => {
+  const old = t.link || ''
+  const url = prompt(old ? 'Sửa link cho dòng text này' : 'Gắn link cho dòng text này — gõ hoặc dán link', old || 'https://')
+  if(url===null) return
+  t.link=url
+  edit(async(doc,w)=>{
+    const page=doc.getPages()[current.value-1]
+    const annot=doc.context.flateStream('',{Type:'Annot',Subtype:'Link',Rect:[t.pdfX,t.pdfY-2,t.pdfX+t.pdfW,t.pdfY+t.pdfSize],Border:[0,0,0],A:{Type:'Action',S:'URI',URI:w.PDFLib.PDFString.of(url)}})
+    const ref=doc.context.register(annot)
+    const existing=page.node.Annots()
+    if(existing) existing.push(ref); else page.node.set(w.PDFLib.PDFName.of('Annots'),doc.context.obj([ref]))
+  })
+}
 const download = () => { if (bytes) downloadBytes(bytes, fileName.value || 'tai-lieu.pdf') }
 const askAi = async () => {
   if (!pdfDoc) { message.info('Chủ mở file PDF trước ạ'); return }
