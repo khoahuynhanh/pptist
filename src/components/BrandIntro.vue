@@ -91,5 +91,16 @@ h1 span{background:linear-gradient(90deg,#a3e635,#facc15,#fb923c);-webkit-backgr
 .mock-pill{position:absolute;right:28px;top:34px;background:#14532d;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;font-weight:700}
 .mock-card{position:absolute;background:#fff;color:#14532d;font-weight:700;font-size:14px;padding:13px 18px;border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.35)}
 .card-a{left:-34px;bottom:74px}.card-b{right:-18px;bottom:-20px}
-@media(max-width:900px){.brand-intro{grid-template-columns:1fr;padding:40px 24px}.mock{display:none}.features{grid-template-columns:1fr}}
+@media(max-width:900px){
+  .brand-intro{grid-template-columns:1fr;padding:104px 22px 44px;align-items:start}
+  .mock{display:none}.features{grid-template-columns:1fr}
+  .topnav{padding:16px 20px;background:rgba(3,7,18,.72);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.08)}
+  .brand{font-size:17px}.brand-mark{width:34px;height:34px}
+  .nav-cta{padding:9px 16px}
+  .badge{margin-top:8px}
+  .hero h1{font-size:42px;line-height:1.12}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .start{justify-content:center;padding:15px 10px;font-size:15px}
+  .proof{grid-column:1/-1}
+}
 </style>
