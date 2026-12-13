@@ -17,8 +17,8 @@
       <button @click="extractText">T Trích xuất chữ</button>
       <label class="ribbon-btn">🖼 Ảnh → PDF<input type="file" accept="image/*" multiple hidden @change="imagesToPdf" /></label>
       <button @click="signPdf">✍ Ký tên</button>
-      <button @click="editText">T Chỉnh sửa text</button>
-      <button @click="addLink">🔗 Tạo link</button>
+      <button :class="{active:editMode}" @click="toggleEdit">T Chỉnh sửa text</button><button @click="addTextBox">+ Thêm text</button>
+      <button @click="addLink">🔗 Tạo link</button><button @click="addPage">+ Thêm trang</button><button @click="deletePage">🗑 Xóa trang</button>
     </div>
     <div class="pdf-main">
       <aside class="pdf-pages">
@@ -29,7 +29,9 @@
         <p v-if="!pageCount" class="hint">Mở file PDF để xem trang</p>
       </aside>
       <section class="pdf-view">
-        <canvas ref="canvasRef"></canvas>
+        <div class="page-wrap"><canvas ref="canvasRef"></canvas>
+<div v-for="t in textItems" :key="t.id" class="text-box" :class="{editing:editMode}" :style="{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',fontSize:t.size+'px'}" @click="clickText(t)" @mousedown="startDrag($event,t)">{{ t.shown }}</div>
+</div>
         <p v-if="!pageCount" class="empty">📕<br />Mở file PDF hoặc tạo PDF từ ảnh<br /><small>Gộp, tách, xoay, đánh số trang, đóng dấu mờ, trích xuất chữ, ký tên</small></p>
         <div v-if="pageCount" class="pager">
           <button @click="go(-1)">‹</button><span>{{ current }} / {{ pageCount }}</span><button @click="go(1)">›</button>
@@ -55,6 +57,7 @@ const fileName = ref(''); const status = ref('Chưa mở file PDF.')
 const pageCount = ref(0); const current = ref(1)
 const canvasRef = ref<HTMLCanvasElement>()
 const aiPrompt = ref(''); const aiBusy = ref(false); const aiResult = ref('')
+const editMode = ref(false); const textItems = ref<any[]>([])
 let bytes: Uint8Array | null = null
 let pdfDoc: any = null
 let dragPage = 0
@@ -86,6 +89,11 @@ const renderPage = async () => {
   const viewport = page.getViewport({ scale: 1.4 })
   const canvas = canvasRef.value; canvas.width = viewport.width; canvas.height = viewport.height
   await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
+  const content = await page.getTextContent()
+  textItems.value = content.items.filter((i:any)=>i.str.trim()).map((i:any,idx:number)=>{
+    const tr = i.transform; const size = Math.hypot(tr[2],tr[3]) * 1.4
+    return { id:'t'+idx, text:i.str, shown:'', x:tr[4]*1.4, y:viewport.height - tr[5]*1.4 - size, w:Math.max(i.width*1.4,20), h:size*1.25, size, pdfX:tr[4], pdfY:tr[5], pdfW:i.width, pdfSize:Math.hypot(tr[2],tr[3]), added:false }
+  })
 }
 const renderThumbs = async () => {
   for (let n = 1; n <= Math.min(pageCount.value, 30); n++) {
@@ -186,6 +194,38 @@ const dropPage = async (target: number) => {
   ;(await out.copyPages(src, order)).forEach((p: any) => out.addPage(p))
   current.value = target; await saveBytes(out); message.success('Đã di chuyển trang')
 }
+const toggleEdit = () => { editMode.value = !editMode.value; message.info(editMode.value ? 'Bấm vào dòng text để sửa, kéo để di chuyển' : 'Đã tắt chỉnh sửa text') }
+const applyText = async (t:any, newText:string) => {
+  await edit(async (doc,w)=>{
+    const font = await doc.embedFont(w.PDFLib.StandardFonts.Helvetica)
+    const page = doc.getPages()[current.value-1]
+    if(!t.added) page.drawRectangle({ x:t.pdfX-1, y:t.pdfY-2, width:t.pdfW+4, height:t.pdfSize*1.35, color:w.PDFLib.rgb(1,1,1) })
+    const safe = newText.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D')
+    page.drawText(safe, { x:t.pdfX, y:t.pdfY, size:t.pdfSize, font, color:w.PDFLib.rgb(0,0,0) })
+  })
+}
+const clickText = async (t:any) => {
+  if(!editMode.value || t.dragged) return
+  const v = prompt('Sửa dòng text này', t.text); if(v===null || v===t.text) return
+  t.text=v; await applyText(t,v)
+}
+const addTextBox = async () => {
+  if(!bytes){ message.info('Chủ mở file PDF trước ạ'); return }
+  const v = prompt('Nhập text thêm vào PDF','Nội dung mới'); if(!v) return
+  editMode.value=true
+  const t={ id:'a'+Date.now(), text:v, shown:v, x:80, y:80, w:220, h:24, size:16, pdfX:57, pdfY:750, pdfW:160, pdfSize:14, added:true }
+  textItems.value.push(t); message.info('Kéo text tới chỗ muốn, thả chuột là lưu vào PDF')
+}
+const startDrag = (e:MouseEvent,t:any) => {
+  if(!editMode.value) return
+  const sx=e.clientX-t.x, sy=e.clientY-t.y; t.dragged=false
+  const move=(ev:MouseEvent)=>{ t.x=ev.clientX-sx; t.y=ev.clientY-sy; t.dragged=true }
+  const up=async()=>{ document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
+    if(t.dragged){ const pageH=canvasRef.value?.height||0; t.pdfX=t.x/1.4; t.pdfY=(pageH-t.y-t.h)/1.4; await applyText(t,t.text); setTimeout(()=>t.dragged=false,50) } }
+  document.addEventListener('mousemove',move); document.addEventListener('mouseup',up)
+}
+const addPage = () => edit(async (doc) => { const pages=doc.getPages(); const size=pages.length?pages[current.value-1].getSize():{width:595,height:842}; doc.insertPage(current.value,[size.width,size.height]); current.value+=1 })
+const deletePage = () => { if(!bytes){message.info('Chủ mở file PDF trước ạ');return} if(pageCount.value<=1){message.info('PDF chỉ còn 1 trang ạ');return} if(!confirm('Xóa trang '+current.value+'?'))return; edit(async(doc)=>{ doc.removePage(current.value-1); if(current.value>1) current.value-=1 }) }
 const download = () => { if (bytes) downloadBytes(bytes, fileName.value || 'tai-lieu.pdf') }
 const askAi = async () => {
   if (!pdfDoc) { message.info('Chủ mở file PDF trước ạ'); return }
@@ -223,7 +263,7 @@ const askAi = async () => {
 .thumb.active{border-color:#dc2626}.thumb canvas{max-width:100%}
 .hint{font-size:12px;color:#94a3b8}
 .pdf-view{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:24px}
-.pdf-view canvas{background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.18);max-width:100%}
+.page-wrap{position:relative;display:inline-block}.text-box{position:absolute;color:transparent;white-space:nowrap;overflow:hidden}.text-box.editing{outline:1px dashed rgba(220,38,38,.55);cursor:move;background:rgba(254,226,226,.25);color:#111}.pdf-ribbon button.active{background:#dc2626;color:#fff}.pdf-view canvas{background:#fff;box-shadow:0 8px 30px rgba(15,23,42,.18);max-width:100%}
 .empty{text-align:center;color:#64748b;font-size:20px;line-height:1.7;margin-top:15vh}
 .empty small{font-size:13px}
 .pager{display:flex;gap:14px;align-items:center;margin-top:14px;background:#fff;border:1px solid #e2e8f0;border-radius:999px;padding:6px 14px}
