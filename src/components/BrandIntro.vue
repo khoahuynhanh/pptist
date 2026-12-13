@@ -1,7 +1,7 @@
 <template>
 <div class="home">
 <section class="hero-wrap">
-<nav class="topnav"><div class="brand"><span>P</span>Office Tiếng Việt</div><div class="links"><a>Bộ công cụ</a><a>Kho mẫu</a><a>AI miễn phí</a></div><button class="open" @click="choose('slide')">Mở ứng dụng</button></nav>
+<nav class="topnav"><div class="brand"><span>P</span>Office Tiếng Việt</div><div class="links"><a href="#bo-cong-cu">Bộ công cụ</a><a href="#kho-mau">Kho mẫu</a><a href="#ai-mien-phi">AI miễn phí</a></div><button class="open" @click="choose('slide')">Mở ứng dụng</button></nav>
 <div class="hero">
 <div>
 <div class="badge">✦ AI MIỄN PHÍ · KHÔNG CẦN API KEY</div>
@@ -17,7 +17,7 @@
 </div>
 </div>
 </section>
-<section class="apps">
+<section class="apps" id="bo-cong-cu">
 <div class="head"><div><small>✦ 5 ỨNG DỤNG TRONG MỘT</small><h2>Mở trình duyệt là làm việc ngay</h2></div><p>Đủ bộ công cụ văn phòng Tiếng Việt, không cần cài phần mềm hay đăng ký tài khoản phức tạp.</p></div>
 <div class="bento">
 <button class="card main" @click="choose('slide')"><span class="icon">▣</span><b>CHỦ LỰC · AI</b><h3>Tạo slide</h3><p>Trình soạn thảo PPTist Tiếng Việt chuẩn 16:9. Nhập câu lệnh để AI tạo dàn ý, đổi bố cục và đồng bộ màu sắc toàn bài.</p><strong>Bắt đầu tạo slide →</strong></button>
@@ -28,14 +28,14 @@
 <button class="card" @click="choose('tools')"><span class="icon">⚙</span><h3>Công cụ</h3><p>Bộ tiện ích chuyển đổi định dạng và tối ưu tệp văn phòng.</p></button>
 </div></div>
 </section>
-<section class="lower">
+<section class="lower" id="kho-mau">
 <div><small class="eye">KHO MẪU SLIDE</small><h2>Mẫu bố cục sẵn, bấm là dùng</h2><div class="tpls">
 <button @click="tpl('report')"><i class="t1"></i><span>Mẫu báo cáo ↗</span></button>
 <button @click="tpl('sales')"><i class="t2"></i><span>Mẫu bán hàng ↗</span></button>
 <button @click="tpl('education')"><i class="t3"></i><span>Mẫu giáo dục ↗</span></button>
 <button @click="tpl('startup')"><i class="t4"></i><span>Mẫu khởi nghiệp ↗</span></button>
 </div></div>
-<div><small class="eye">TÍNH NĂNG CỐT LÕI</small><h2>3 tính năng AI miễn phí</h2><div class="feats">
+<div id="ai-mien-phi"><small class="eye">TÍNH NĂNG CỐT LÕI</small><h2>3 tính năng AI miễn phí</h2><div class="feats">
 <div><span>✦</span><div><h3>AI tạo slide từ câu lệnh</h3><p>Nhập chủ đề bất kỳ, AI tự động lập dàn ý và dàn trang 16:9.</p></div><b>KHÔNG CẦN KEY</b></div>
 <div><span>◆</span><div><h3>Sửa thiết kế một chạm</h3><p>5 tông màu đẹp mắt, bấm là đổi đồng bộ toàn bài.</p></div><b>5 TÔNG MÀU</b></div>
 <div><span>●</span><div><h3>Lưu tự động mọi lúc</h3><p>Giữ bài trình bày trong trình duyệt và đồng bộ Google Drive.</p></div><b>DRIVE &amp; WEB</b></div>
@@ -57,7 +57,7 @@ const create = () => { if(prompt.value.trim()) localStorage.setItem('office-ai-p
 .hero-wrap{background:#091540;color:#fff;padding:0 32px 64px;background-image:linear-gradient(rgba(56,189,248,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.08) 1px,transparent 1px);background-size:48px 48px}
 .topnav{max-width:1152px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:20px 0}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800}.brand span{width:36px;height:36px;border-radius:10px;background:#0037b0;display:flex;align-items:center;justify-content:center}
-.links{display:flex;gap:30px;color:#cbd5e1;font-size:14px}
+.links{display:flex;gap:30px;font-size:14px}.links a{color:#cbd5e1;text-decoration:none;cursor:pointer}.links a:hover{color:#38bdf8}
 .open{border:0;background:#38bdf8;color:#091540;font-weight:800;padding:11px 22px;border-radius:999px;cursor:pointer}
 .hero{max-width:1152px;margin:40px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
 .badge{display:inline-block;border:1px solid #253d8f;color:#38bdf8;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.1em}
