@@ -11,7 +11,7 @@
 <div class="quick"><span>Thử nhanh:</span><button @click="tpl('report')">Báo cáo quý IV</button><button @click="tpl('sales')">Kế hoạch bán hàng</button><button @click="tpl('education')">Bài giảng</button><button @click="tpl('startup')">Pitch Deck</button></div>
 </div>
 <div class="preview">
-<div class="phead"><span>● Không gian làm việc hợp nhất</span><b>✓ Miễn phí · Không cần key</b></div><img class="heroimg" src="https://lh3.googleusercontent.com/aida/ALJJyrCo-gM7sdMAndJullhctfNmwkX62kG6GY4p8ixthvYO9v8NkIq01lZziaPCaFt4jG7tR0mE5vQsuCHsHJGjg1PsL6pS0VkdItbk7uGNQBclGfp-H0AS9OLumdyfYi2m_esyagRTepc7r-8Zzbx_RRO72nR0ldseNa00h1ARXIXeD-DeEx1uAJJcM2LYPqyDfIGQALJtC3_b7-PyvTEGKoSEuvspxWIMXC32c4CTJHyD9Yiu4UkCz-zpMug" alt="Office Tiếng Việt"/>
+<div class="phead"><span>● Không gian làm việc hợp nhất</span><b>✓ Miễn phí · Không cần key</b></div>
 <div class="slide"><small>BÁO CÁO KINH DOANH</small><h2>Doanh thu tăng +128%</h2><p>Tổng hợp kết quả quý IV và mục tiêu mở rộng.</p><div class="chart"><i style="height:30%"></i><i style="height:48%"></i><i style="height:78%"></i><i style="height:96%"></i></div><div class="q"><span>Q1</span><span>Q2</span><span>Q3</span><span>Q4</span></div></div>
 <div class="tones"><span>5 tông màu đẹp · {{ toneName }}</span><button v-for="t in tones" :key="t.name" :class="{act:toneName===t.name}" @click="toneName=t.name">{{ t.name }}</button></div>
 </div>
@@ -20,12 +20,12 @@
 <section class="apps" id="bo-cong-cu">
 <div class="head"><div><small>✦ 4 ỨNG DỤNG CỐT LÕI</small><h2>Chọn công cụ bạn cần, mở lên là làm ngay</h2></div><p>Đủ bộ công cụ văn phòng Tiếng Việt, không cần cài phần mềm hay đăng ký tài khoản phức tạp.</p></div>
 <div class="bento">
-<button class="card main" @click="choose('slide')"><span class="icon">▣</span><b>CHỦ LỰC · AI</b><h3>Tạo Slide (PPTist)</h3><p>Trình soạn thảo PPTist Tiếng Việt chuẩn 16:9. Nhập câu lệnh để AI tạo dàn ý, đổi bố cục và đồng bộ màu sắc toàn bài.</p><strong>Bắt đầu tạo slide →</strong></button>
+<button class="card main" @click="choose('slide')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v3M8 21l4-2 4 2M7 12l3-3 2 2 4-4"/></svg></span><b>CHỦ LỰC · AI</b><h3>Tạo Slide (PPTist)</h3><p>Trình soạn thảo PPTist Tiếng Việt chuẩn 16:9. Nhập câu lệnh để AI tạo dàn ý, đổi bố cục và đồng bộ màu sắc toàn bài.</p><strong>Bắt đầu tạo slide →</strong></button>
 <div class="grid">
-<button class="card" @click="choose('word')"><span class="icon">▤</span><h3>Soạn Văn Bản (Word)</h3><p>Soạn thảo tài liệu SuperDoc mượt mà, viết lại câu văn bằng AI.</p></button>
-<button class="card" @click="choose('sheet')"><span class="icon">▦</span><h3>Bảng Tính (Excel)</h3><p>Xử lý số liệu, hàm tính toán và biểu đồ trực quan ngay trên web.</p></button>
-<button class="card" @click="choose('pdf')"><span class="icon">▧</span><h3>Xử Lý PDF</h3><p>Gộp, tách trang, nén dung lượng và ký tài liệu nhanh chóng.</p></button>
-<button class="card" @click="choose('tools')"><span class="icon">⚙</span><h3>Công cụ</h3><p>Bộ tiện ích chuyển đổi định dạng và tối ưu tệp văn phòng.</p></button>
+<button class="card" @click="choose('word')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4M9 12h6M9 16h6"/></svg></span><h3>Soạn Văn Bản (Word)</h3><p>Soạn thảo tài liệu SuperDoc mượt mà, viết lại câu văn bằng AI.</p></button>
+<button class="card" @click="choose('sheet')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></svg></span><h3>Bảng Tính (Excel)</h3><p>Xử lý số liệu, hàm tính toán và biểu đồ trực quan ngay trên web.</p></button>
+<button class="card" @click="choose('pdf')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/><path d="M9 17v-6h2a2 2 0 0 1 0 4H9"/></svg></span><h3>Xử Lý PDF</h3><p>Gộp, tách trang, nén dung lượng và ký tài liệu nhanh chóng.</p></button>
+<button class="card" @click="choose('tools')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></span><h3>Công cụ</h3><p>Bộ tiện ích chuyển đổi định dạng và tối ưu tệp văn phòng.</p></button>
 </div></div>
 </section>
 <section class="lower" id="kho-mau">
@@ -86,7 +86,7 @@ const create = () => { if(prompt.value.trim()) localStorage.setItem('office-ai-p
 .bento{display:grid;grid-template-columns:1fr 2fr;gap:16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .card{text-align:left;border:1px solid #c4c5d7;background:#fff;border-radius:16px;padding:24px;cursor:pointer;color:#1a1b23}
 .card.main{background:#0037b0;color:#fff;display:flex;flex-direction:column}.card.main b{color:#38bdf8;font-size:11px;letter-spacing:.1em;margin-top:16px}
-.icon{display:inline-flex;width:42px;height:42px;align-items:center;justify-content:center;background:#e6f3ff;color:#0037b0;border-radius:11px;font-size:20px}
+.icon svg{width:24px;height:24px}.icon{display:inline-flex;width:42px;height:42px;align-items:center;justify-content:center;background:#e6f3ff;color:#0037b0;border-radius:11px;font-size:20px}
 .card.main .icon{background:rgba(255,255,255,.16);color:#fff}
 .card h3{font-size:20px;margin:14px 0 8px}.card p{color:#434655;line-height:1.6}.card.main p{color:#dbeafe}.card strong{margin-top:auto;padding-top:24px}
 .lower{display:grid;grid-template-columns:1fr 1fr;gap:52px;padding-top:0}
