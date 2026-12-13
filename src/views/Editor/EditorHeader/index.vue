@@ -145,7 +145,7 @@
       <div class="menu-item" v-tooltip="'AI tạo PPT'" @click="openAIPPTDialog(); mainMenuVisible = false">
         <span class="text ai">AI</span>
       </div>
-      <div class="menu-item" v-tooltip="'AI sửa thiết kế một chạm (giữ Alt: toàn bài)'" @click="fixDesign($event.altKey)">
+      <div class="menu-item" v-tooltip="'AI thiết kế lại toàn bài, giữ nguyên nội dung'" @click="fixDesign(true)">
         <i-icon-park-outline:magic class="icon" />
       </div>
       <div class="menu-item" v-tooltip="'Xuất'" @click="setDialogForExport('pptx')">

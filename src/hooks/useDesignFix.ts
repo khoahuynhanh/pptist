@@ -73,9 +73,10 @@ export default () => {
         anyEl.content = restyleHtml(anyEl.content || '', isTitle ? palette.title : palette.body, isTitle ? 44 : 22, palette.accent)
         anyEl.lineHeight = isTitle ? 1.15 : 1.45
         anyEl.paragraphSpace = isTitle ? 6 : 10
-        // Căn lề trái đều cho khối chữ nội dung nằm sát mép.
-        if (!isTitle && el.left < margin && el.width < W * 0.92) el.left = margin
-        if (isTitle && el.left < margin) el.left = margin
+        // Thiết kế lại bố cục, giữ nguyên nội dung:
+        // tiêu đề trên cùng, nội dung dưới tiêu đề, căn lề đều.
+        if (isTitle) { el.left = margin; el.top = Math.round(H * 0.08); el.width = W - margin * 2 }
+        else { el.left = margin; if (el.top < H * 0.24) el.top = Math.round(H * 0.26); el.width = Math.min(el.width, W - margin * 2) }
       }
       else if (el.type === 'shape') {
         const anyEl = el as any
