@@ -74,8 +74,8 @@ const create = () => { if(prompt.value.trim()) localStorage.setItem('office-ai-p
 .slide h2{font-size:34px;margin:10px 0 6px}.slide p{color:#434655;margin:0}
 .chart{display:flex;align-items:flex-end;gap:16px;height:140px;margin-top:20px}.chart i{flex:1;background:#e8e7f3;border-radius:5px 5px 0 0}.chart i:nth-child(2){background:#dce5ff}.chart i:nth-child(3){background:#1d4ed8}.chart i:nth-child(4){background:#0037b0}
 .q{display:flex;gap:16px;color:#64748b;font-size:12px}.q span{flex:1;text-align:center}
-.tones{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px;color:#cbd5e1;font-size:13px}
-.tones button{border:1px solid #253d8f;background:transparent;color:#e2e8f0;padding:7px 12px;border-radius:999px;cursor:pointer}.tones button.act{background:#38bdf8;color:#091540;font-weight:800}
+.tones{display:flex;gap:6px;flex-wrap:nowrap;align-items:center;margin-top:16px;color:#cbd5e1;font-size:13px}
+.tones button{border:1px solid #253d8f;background:transparent;color:#e2e8f0;padding:6px 10px;font-size:12px;white-space:nowrap;border-radius:999px;cursor:pointer}.tones button.act{background:#38bdf8;color:#091540;font-weight:800}
 .apps,.lower{max-width:1152px;margin:0 auto;padding:60px 32px}
 .head{display:flex;justify-content:space-between;gap:40px;align-items:end;margin-bottom:28px}
 .head small,.eye{color:#0037b0;font-weight:800;letter-spacing:.1em;font-size:12px}
