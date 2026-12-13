@@ -199,7 +199,7 @@ const applyText = async (t:any, newText:string) => {
   await edit(async (doc,w)=>{
     const font = await doc.embedFont(w.PDFLib.StandardFonts.Helvetica)
     const page = doc.getPages()[current.value-1]
-    if(!t.added) page.drawRectangle({ x:t.pdfX-1, y:t.pdfY-2, width:t.pdfW+4, height:t.pdfSize*1.35, color:w.PDFLib.rgb(1,1,1) })
+    page.drawRectangle({ x:(t.origX??t.pdfX)-1, y:(t.origY??t.pdfY)-2, width:t.pdfW+4, height:t.pdfSize*1.35, color:w.PDFLib.rgb(1,1,1) })
     const safe = newText.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D')
     page.drawText(safe, { x:t.pdfX, y:t.pdfY, size:t.pdfSize, font, color:w.PDFLib.rgb(0,0,0) })
   })
@@ -214,11 +214,11 @@ const addTextBox = async () => {
   const v = prompt('Nhập text thêm vào PDF','Nội dung mới'); if(!v) return
   editMode.value=true
   const t={ id:'a'+Date.now(), text:v, shown:v, x:80, y:80, w:220, h:24, size:16, pdfX:57, pdfY:750, pdfW:160, pdfSize:14, added:true }
-  textItems.value.push(t); message.info('Kéo text tới chỗ muốn, thả chuột là lưu vào PDF')
+  textItems.value.push(t); await applyText(t,v); message.info('Đã lưu text, kéo để di chuyển')
 }
 const startDrag = (e:MouseEvent,t:any) => {
   if(!editMode.value) return
-  const sx=e.clientX-t.x, sy=e.clientY-t.y; t.dragged=false
+  const sx=e.clientX-t.x, sy=e.clientY-t.y; t.dragged=false; t.origX=t.pdfX; t.origY=t.pdfY
   const move=(ev:MouseEvent)=>{ t.x=ev.clientX-sx; t.y=ev.clientY-sy; t.dragged=true }
   const up=async()=>{ document.removeEventListener('mousemove',move); document.removeEventListener('mouseup',up)
     if(t.dragged){ const pageH=canvasRef.value?.height||0; t.pdfX=t.x/1.4; t.pdfY=(pageH-t.y-t.h)/1.4; await applyText(t,t.text); setTimeout(()=>t.dragged=false,50) } }
