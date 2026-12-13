@@ -23,12 +23,23 @@ const stripTags = (html: string): string => html.replace(/<[^>]+>/g, '').trim()
 
 // Đổi màu/cỡ chữ trong HTML nội dung: gỡ style color/font-size cũ rồi bọc
 // toàn bộ trong span mới, giữ nguyên đậm/nghiêng/gạch chân.
-const restyleHtml = (html: string, color: string, fontSize?: number): string => {
+const restyleHtml = (html: string, color: string, fontSize?: number, accent = '#16a34a'): string => {
   const cleaned = html
     .replace(/color\s*:[^;"']+;?/gi, '')
     .replace(/font-size\s*:[^;"']+;?/gi, '')
   const size = fontSize ? `font-size:${fontSize}px;` : ''
-  return `<span style="color:${color};${size}">${cleaned}</span>`
+  // Phân tích nội dung: số liệu và phần trăm là ý chính -> đậm, to, màu nhấn.
+  // Câu đầu mỗi đoạn là ý chính -> đậm. Phần còn lại là phụ -> nhỏ, không đậm.
+  let first = true
+  const highlighted = cleaned.replace(/(\d[\d.,]*\s*(?:%|triệu|tỷ|nghìn|k|đ)?)/gi,
+    `<strong style="color:${accent};font-size:1.25em">$1</strong>`)
+  const paragraphed = highlighted.replace(/<p([^>]*)>(.*?)<\/p>/gi, (_m, attrs, inner) => {
+    const plain = inner.replace(/<[^>]+>/g, '').trim()
+    if (!plain) return `<p${attrs}>${inner}</p>`
+    if (first) { first = false; return `<p${attrs}><strong>${inner}</strong></p>` }
+    return `<p${attrs}><span style="font-size:0.92em">${inner}</span></p>`
+  })
+  return `<span style="color:${color};${size}">${paragraphed}</span>`
 }
 
 export default () => {
@@ -59,7 +70,7 @@ export default () => {
         const isTitle = titleEl && el.id === titleEl.id
         const anyEl = el as any
         anyEl.defaultColor = isTitle ? palette.title : palette.body
-        anyEl.content = restyleHtml(anyEl.content || '', isTitle ? palette.title : palette.body, isTitle ? 40 : undefined)
+        anyEl.content = restyleHtml(anyEl.content || '', isTitle ? palette.title : palette.body, isTitle ? 44 : 22, palette.accent)
         anyEl.lineHeight = isTitle ? 1.15 : 1.45
         anyEl.paragraphSpace = isTitle ? 6 : 10
         // Căn lề trái đều cho khối chữ nội dung nằm sát mép.
