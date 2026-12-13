@@ -18,7 +18,7 @@
 </template>
 <script lang="ts" setup>
 defineEmits<{ (e:'home'):void; (e:'open'):void }>()
-const tools=[['PDF sang Word','▤','Giữ nguyên định dạng đoạn văn, phông chữ và bảng biểu.'],['PDF sang Slide','▣','Biến tài liệu PDF thành slide để chỉnh sửa ngay.'],['PDF sang Bảng tính','▦','Trích xuất bảng số liệu sang Excel.'],['Ảnh / Word sang PDF','▧','Tạo PDF chuẩn in ấn từ DOC, JPG hoặc PNG.'],['Gộp nhiều tệp PDF','⑃','Ghép nhiều tài liệu thành một tệp hoàn chỉnh.'],['Tách trang PDF','✂','Trích xuất từng trang hoặc chia nhỏ tài liệu.'],['Xoay & Đổi thứ tự','↻','Kéo thả sắp xếp, xoay ngang hoặc xóa trang.'],['Chỉnh sửa & Ghi chú','✎','Thêm văn bản, đánh dấu và chèn hình ảnh.'],['Nén dung lượng PDF','⇣','Giảm kích thước tệp, giữ độ nét.'],['Ký tên & Đóng dấu','✒','Vẽ chữ ký, chèn ngày ký và điền biểu mẫu.'],['Đặt mật khẩu PDF','⚿','Khóa quyền xem và sao chép an toàn.'],['Tóm tắt PDF bằng AI','✦','Đọc hiểu tài liệu dài, rút gọn ý chính.']]
+const tools=[['PDF sang Word','article','Giữ nguyên định dạng đoạn văn, phông chữ và bảng biểu.'],['PDF sang Slide','slideshow','Biến tài liệu PDF thành slide để chỉnh sửa ngay.'],['PDF sang Bảng tính','table_chart','Trích xuất bảng số liệu sang Excel.'],['Ảnh / Word sang PDF','image','Tạo PDF chuẩn in ấn từ DOC, JPG hoặc PNG.'],['Gộp nhiều tệp PDF','call_merge','Ghép nhiều tài liệu thành một tệp hoàn chỉnh.'],['Tách trang PDF','content_cut','Trích xuất từng trang hoặc chia nhỏ tài liệu.'],['Xoay & Đổi thứ tự','rotate_right','Kéo thả sắp xếp, xoay ngang hoặc xóa trang.'],['Chỉnh sửa & Ghi chú','edit_note','Thêm văn bản, đánh dấu và chèn hình ảnh.'],['Nén dung lượng PDF','compress','Giảm kích thước tệp, giữ độ nét.'],['Ký tên & Đóng dấu','draw','Vẽ chữ ký, chèn ngày ký và điền biểu mẫu.'],['Đặt mật khẩu PDF','lock','Khóa quyền xem và sao chép an toàn.'],['Tóm tắt PDF bằng AI','auto_awesome','Đọc hiểu tài liệu dài, rút gọn ý chính.']]
 </script>
 <style lang="scss" scoped>
 .landing{position:fixed;inset:0;z-index:9500;overflow:auto;background:#faf8ff;color:#1a1b23;font-family:'Segoe UI',Arial,sans-serif}
@@ -39,7 +39,7 @@ const tools=[['PDF sang Word','▤','Giữ nguyên định dạng đoạn văn, 
 .tools h2{font-size:32px;margin:8px 0 26px}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .grid button{text-align:left;border:1px solid #c4c5d7;background:#fff;border-radius:24px;padding:24px;min-height:180px;cursor:pointer;color:#1a1b23}
-.grid button:hover{border-color:#0037b0}.grid span{display:inline-flex;width:40px;height:40px;align-items:center;justify-content:center;background:#dce1ff;color:#0037b0;border-radius:12px;font-size:20px}.grid h3{margin:14px 0 8px}.grid p{color:#434655;line-height:1.55}
+.grid button:hover{border-color:#0037b0}.grid .material-symbols-outlined{font-family:"Material Symbols Outlined";display:inline-flex;width:40px;height:40px;align-items:center;justify-content:center;background:#dce1ff;color:#0037b0;border-radius:12px;font-size:20px}.grid h3{margin:14px 0 8px}.grid p{color:#434655;line-height:1.55}
 footer{background:#091540;color:#b8c7f0;display:flex;justify-content:space-between;padding:18px 32px;font-size:12px}
 @media(max-width:900px){.hero-wrap{padding:0 20px 44px}.links{display:none}.hero{grid-template-columns:1fr}.hero h1{font-size:38px}.grid{grid-template-columns:1fr}.tools{padding:44px 20px}footer{flex-direction:column;gap:6px}}
 </style>
