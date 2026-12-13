@@ -53,7 +53,7 @@ const tpl = (k:string) => { localStorage.setItem('office-template', k); emit('ch
 const create = () => { if(prompt.value.trim()) localStorage.setItem('office-ai-prompt', prompt.value.trim()); emit('choose','slide') }
 </script>
 <style lang="scss" scoped>
-.home{position:fixed;inset:0;z-index:9999;overflow:auto;background:#faf8ff;color:#1a1b23;font-family:Arial,sans-serif}
+.home{position:fixed;inset:0;z-index:9999;overflow:auto;background:#faf8ff;color:#1a1b23;font-family:'Segoe UI',Arial,sans-serif}
 .hero-wrap{background:#091540;color:#fff;padding:0 32px 64px;background-image:linear-gradient(rgba(56,189,248,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.08) 1px,transparent 1px);background-size:48px 48px}
 .topnav{max-width:1152px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:20px 0}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800}.brand span{width:36px;height:36px;border-radius:10px;background:#0037b0;display:flex;align-items:center;justify-content:center}
@@ -61,7 +61,7 @@ const create = () => { if(prompt.value.trim()) localStorage.setItem('office-ai-p
 .open{border:0;background:#38bdf8;color:#091540;font-weight:800;padding:11px 22px;border-radius:999px;cursor:pointer}
 .hero{max-width:1152px;margin:40px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
 .badge{display:inline-block;border:1px solid #253d8f;color:#38bdf8;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.1em}
-.hero h1{font-size:54px;line-height:1.12;font-weight:500;margin:22px 0 16px}.hero h1 span{color:#38bdf8}
+.hero h1{font-size:54px;line-height:1.12;font-weight:700;letter-spacing:-.01em;margin:22px 0 16px}.hero h1 span{color:#38bdf8}
 .hero p{color:#cbd5e1;line-height:1.6;font-size:17px}
 .prompt{display:flex;background:#11225e;border:1px solid #253d8f;border-radius:999px;padding:6px;margin-top:26px}
 .prompt input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;padding:0 16px}
