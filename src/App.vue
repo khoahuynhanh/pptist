@@ -1,6 +1,6 @@
 <template>
   <BrandIntro v-if="appMode === 'home'" @choose="appMode = $event" />
-  <SlideLanding v-else-if="appMode === 'slide'" @home="appMode = 'home'" @open="appMode = 'slideapp' | 'wordapp'" />
+  <SlideLanding v-else-if="appMode === 'slide'" @home="appMode = 'home'" @open="appMode = 'slideapp'" />
   <WordLanding v-else-if="appMode === 'word'" @home="appMode = 'home'" @open="appMode = 'wordapp'" />
   <WordEditor v-else-if="appMode === 'wordapp'" @home="appMode = 'word'" />
   <SheetEditor v-else-if="appMode === 'sheet'" @home="appMode = 'home'" />
