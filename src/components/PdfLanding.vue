@@ -10,7 +10,7 @@
 <section class="tools" id="pdf-tools">
 <small class="eye">12 CÔNG CỤ CHUYÊN BIỆT</small><h2>Mọi thao tác PDF bạn cần</h2>
 <div class="grid">
-<button v-for="t in tools" :key="t[0]" @click="$emit('open')"><span>{{t[1]}}</span><h3>{{t[0]}}</h3><p>{{t[2]}}</p></button>
+<button v-for="t in tools" :key="t[0]" @click="$emit('open')"><span class="material-symbols-outlined">{{t[1]}}</span><h3>{{t[0]}}</h3><p>{{t[2]}}</p></button>
 </div>
 </section>
 <footer><span>Huỳnh Anh Khoa</span><span>Office Tiếng Việt</span></footer>
