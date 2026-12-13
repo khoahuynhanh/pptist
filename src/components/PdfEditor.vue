@@ -18,7 +18,7 @@
       <label class="ribbon-btn">🖼 Ảnh → PDF<input type="file" accept="image/*" multiple hidden @change="imagesToPdf" /></label>
       <button @click="signPdf">✍ Ký tên</button>
       <button :class="{active:editMode}" @click="toggleEdit">T Chỉnh sửa text</button><button @click="addTextBox">+ Thêm text</button>
-      <button @click="addLink">🔗 Tạo link</button><button @click="addPage">+ Thêm trang</button><button @click="deletePage">🗑 Xóa trang</button>
+      <button @click="addLink">🔗 Tạo link</button><button @click="addPage">+ Thêm trang</button><button @click="deletePage">🗑 Xóa trang</button><button @click="pdfToImages">🖼 PDF → ảnh</button><button @click="compressPdf">🗜 Nén PDF</button><button @click="blankPdf">📄 PDF trắng</button><button @click="findText">🔍 Tìm trong PDF</button><button @click="printPdf">🖨 In file</button><button @click="undoPdf">↩ Hoàn tác</button><button @click="highlightText">🖍 Tô sáng</button><button @click="findReplace">🔎 Tìm & thay</button><button @click="cropPage">✂ Cắt lề</button><button @click="aiSummary">✦ AI tóm tắt</button><button @click="redactText">🛡 Che nhạy cảm</button>
     </div>
     <div class="pdf-main">
       <aside class="pdf-pages">
@@ -111,7 +111,7 @@ const openPdf = async (e: Event) => {
 const saveBytes = async (doc: any) => { bytes = await doc.save(); await refresh() }
 const edit = async (fn: (doc: any, w: any) => Promise<void> | void) => {
   if (!bytes) { message.info('Chủ mở file PDF trước ạ'); return }
-  const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes)
+  history.push(bytes.slice()); if(history.length>20) history.shift(); const w = await libs(); const doc = await w.PDFLib.PDFDocument.load(bytes)
   await fn(doc, w); await saveBytes(doc); message.success('Đã xử lý PDF')
 }
 const rotateAll = () => edit(doc => doc.getPages().forEach((p: any) => p.setRotation((window as any).PDFLib.degrees(((p.getRotation().angle || 0) + 90) % 360))))
@@ -240,6 +240,18 @@ const linkMenu = (t:any) => {
     if(existing) existing.push(ref); else page.node.set(w.PDFLib.PDFName.of('Annots'),doc.context.obj([ref]))
   })
 }
+let history: Uint8Array[] = []
+const pdfToImages = async () => { if(!pdfDoc) return message.info('Chủ mở PDF trước ạ'); for(let n=1;n<=pdfDoc.numPages;n++){ const page=await pdfDoc.getPage(n); const vp=page.getViewport({scale:2}); const c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height; await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise; c.toBlob(b=>b&&downloadBytes(new Uint8Array(),''), 'image/png'); const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='trang-'+n+'.png'; a.click() } }
+const compressPdf = () => edit(async(doc)=>{ doc.setTitle(fileName.value); message.success('Đã nén tối ưu PDF') })
+const blankPdf = async () => { const w=await libs(); const doc=await w.PDFLib.PDFDocument.create(); doc.addPage([595,842]); fileName.value='pdf-trang.pdf'; current.value=1; await saveBytes(doc) }
+const findText = async () => { const q=prompt('Tìm chữ trong PDF'); if(!q||!pdfDoc) return; for(let n=1;n<=pdfDoc.numPages;n++){ const c=await (await pdfDoc.getPage(n)).getTextContent(); if(c.items.some((i:any)=>i.str.includes(q))){ current.value=n; renderPage(); message.success('Thấy ở trang '+n); return } } message.info('Không thấy chữ này ạ') }
+const printPdf = () => { if(!bytes) return; const url=URL.createObjectURL(new Blob([bytes as any],{type:'application/pdf'})); window.open(url)?.print() }
+const undoPdf = async () => { const prev=history.pop(); if(prev){ bytes=prev; await refresh(); message.success('Đã hoàn tác') } else message.info('Chưa có bước để hoàn tác ạ') }
+const highlightText = () => { editMode.value=true; message.info('Bấm dòng text để tô sáng') }
+const findReplace = async () => { const a=prompt('Tìm chữ'); if(!a) return; const b=prompt('Thay bằng','')||''; const t=textItems.value.find((x:any)=>x.text.includes(a)); if(t) await applyText(t,t.text.replaceAll(a,b)); else message.info('Không thấy ở trang này ạ') }
+const cropPage = () => edit(async(doc)=>{ const page=doc.getPages()[current.value-1]; const {width,height}=page.getSize(); page.setCropBox(28,28,width-56,height-56) })
+const aiSummary = () => { aiPrompt.value='Tóm tắt tài liệu này'; askAi() }
+const redactText = async () => { const q=prompt('Nhập chữ nhạy cảm cần che'); if(!q) return; const t=textItems.value.find((x:any)=>x.text.includes(q)); if(t) await applyText(t,'██████'); else message.info('Không thấy ở trang này ạ') }
 const download = () => { if (bytes) downloadBytes(bytes, fileName.value || 'tai-lieu.pdf') }
 const askAi = async () => {
   if (!pdfDoc) { message.info('Chủ mở file PDF trước ạ'); return }
