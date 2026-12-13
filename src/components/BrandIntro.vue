@@ -7,7 +7,7 @@
 <div class="badge">⚡ BỘ OFFICE TRỰC TUYẾN · AI MIỄN PHÍ</div>
 <h1>Bộ Office Tiếng Việt<br/>tất cả trong một<br/><span>ngay trên trình duyệt</span></h1>
 <p>Tạo bài thuyết trình Slide, soạn thảo văn bản Word, xử lý bảng tính Excel và chỉnh sửa PDF chuyên nghiệp. Mở lên là dùng ngay, không cần cài đặt hay API key.</p>
-<div class="prompt"><input v-model="prompt" placeholder="Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="create"/><button @click="create">✦ Tạo slide ngay</button></div>
+<div class="prompt"><input v-model="prompt" placeholder="Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="create"/><button @click="create">✦ Tạo Slide (PPTist) ngay</button></div>
 <div class="quick"><span>Thử nhanh:</span><button @click="tpl('report')">Báo cáo quý IV</button><button @click="tpl('sales')">Kế hoạch bán hàng</button><button @click="tpl('education')">Bài giảng</button><button @click="tpl('startup')">Pitch Deck</button></div>
 </div>
 <div class="preview">
@@ -18,13 +18,13 @@
 </div>
 </section>
 <section class="apps" id="bo-cong-cu">
-<div class="head"><div><small>✦ 5 ỨNG DỤNG TRONG MỘT</small><h2>Mở trình duyệt là làm việc ngay</h2></div><p>Đủ bộ công cụ văn phòng Tiếng Việt, không cần cài phần mềm hay đăng ký tài khoản phức tạp.</p></div>
+<div class="head"><div><small>✦ 4 ỨNG DỤNG CỐT LÕI</small><h2>Chọn công cụ bạn cần, mở lên là làm ngay</h2></div><p>Đủ bộ công cụ văn phòng Tiếng Việt, không cần cài phần mềm hay đăng ký tài khoản phức tạp.</p></div>
 <div class="bento">
-<button class="card main" @click="choose('slide')"><span class="icon">▣</span><b>CHỦ LỰC · AI</b><h3>Tạo slide</h3><p>Trình soạn thảo PPTist Tiếng Việt chuẩn 16:9. Nhập câu lệnh để AI tạo dàn ý, đổi bố cục và đồng bộ màu sắc toàn bài.</p><strong>Bắt đầu tạo slide →</strong></button>
+<button class="card main" @click="choose('slide')"><span class="icon">▣</span><b>CHỦ LỰC · AI</b><h3>Tạo Slide (PPTist)</h3><p>Trình soạn thảo PPTist Tiếng Việt chuẩn 16:9. Nhập câu lệnh để AI tạo dàn ý, đổi bố cục và đồng bộ màu sắc toàn bài.</p><strong>Bắt đầu tạo slide →</strong></button>
 <div class="grid">
-<button class="card" @click="choose('word')"><span class="icon">▤</span><h3>Soạn văn bản</h3><p>Soạn thảo tài liệu SuperDoc mượt mà, viết lại câu văn bằng AI.</p></button>
-<button class="card" @click="choose('sheet')"><span class="icon">▦</span><h3>Bảng tính</h3><p>Xử lý số liệu, hàm tính toán và biểu đồ trực quan ngay trên web.</p></button>
-<button class="card" @click="choose('pdf')"><span class="icon">▧</span><h3>Xử lý PDF</h3><p>Gộp, tách trang, nén dung lượng và ký tài liệu nhanh chóng.</p></button>
+<button class="card" @click="choose('word')"><span class="icon">▤</span><h3>Soạn Văn Bản (Word)</h3><p>Soạn thảo tài liệu SuperDoc mượt mà, viết lại câu văn bằng AI.</p></button>
+<button class="card" @click="choose('sheet')"><span class="icon">▦</span><h3>Bảng Tính (Excel)</h3><p>Xử lý số liệu, hàm tính toán và biểu đồ trực quan ngay trên web.</p></button>
+<button class="card" @click="choose('pdf')"><span class="icon">▧</span><h3>Xử Lý PDF</h3><p>Gộp, tách trang, nén dung lượng và ký tài liệu nhanh chóng.</p></button>
 <button class="card" @click="choose('tools')"><span class="icon">⚙</span><h3>Công cụ</h3><p>Bộ tiện ích chuyển đổi định dạng và tối ưu tệp văn phòng.</p></button>
 </div></div>
 </section>
