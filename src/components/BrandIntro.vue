@@ -4,9 +4,9 @@
 <nav class="topnav"><div class="brand"><span>P</span>Office Tiếng Việt</div><div class="links"><a href="#bo-cong-cu">Bộ công cụ</a><a href="#kho-mau">Kho mẫu</a><a href="#ai-mien-phi">AI miễn phí</a></div><button class="open" @click="choose('slide')">Mở ứng dụng</button></nav>
 <div class="hero">
 <div>
-<div class="badge">✦ AI MIỄN PHÍ · KHÔNG CẦN API KEY</div>
-<h1>Biến ý tưởng thành<br/>slide chuyên nghiệp<br/><span>trong 10 giây</span></h1>
-<p>Bộ công cụ văn phòng Tiếng Việt gồm Slide, Văn bản, Bảng tính, PDF và Tiện ích. Mở lên là làm ngay trên trình duyệt, không cần cài đặt.</p>
+<div class="badge">⚡ BỘ OFFICE TRỰC TUYẾN · AI MIỄN PHÍ</div>
+<h1>Bộ Office Tiếng Việt<br/>tất cả trong một<br/><span>ngay trên trình duyệt</span></h1>
+<p>Tạo bài thuyết trình Slide, soạn thảo văn bản Word, xử lý bảng tính Excel và chỉnh sửa PDF chuyên nghiệp. Mở lên là dùng ngay, không cần cài đặt hay API key.</p>
 <div class="prompt"><input v-model="prompt" placeholder="Báo cáo tăng trưởng doanh thu quý IV" @keydown.enter="create"/><button @click="create">✦ Tạo slide ngay</button></div>
 <div class="quick"><span>Thử nhanh:</span><button @click="tpl('report')">Báo cáo quý IV</button><button @click="tpl('sales')">Kế hoạch bán hàng</button><button @click="tpl('education')">Bài giảng</button><button @click="tpl('startup')">Pitch Deck</button></div>
 </div>
