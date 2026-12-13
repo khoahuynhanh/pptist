@@ -4,7 +4,7 @@
     <nav class="topnav"><div class="brand"><span class="brand-mark">P</span>Office <em>Tiếng Việt</em></div><div class="nav-links"><span>Tính năng</span><span>Mẫu slide</span><span>AI miễn phí</span></div><button class="nav-cta" @click="choose('slide')">Dùng ngay</button></nav>
     <div class="hero">
       <div class="badge">AI MIỄN PHÍ · KHÔNG CẦN KEY</div>
-      <h1>Slide và văn bản <span>đẹp như phim</span><br />chỉ bằng một câu lệnh</h1>
+      <h1>Biến ý tưởng thành<br />slide chuyên nghiệp<br /><span>trong 10 giây</span></h1>
       <p class="tagline">Office Tiếng Việt gồm Slide, Văn bản, Bảng tính, PDF và Công cụ, có AI miễn phí không cần key — mở lên là làm, không cần cài đặt.</p>
       <div class="actions">
         <button class="start" @click="choose('slide')">🎞 Tạo slide</button>
@@ -48,14 +48,14 @@ const chooseTemplate = (key: string) => { localStorage.setItem('office-template'
 </script>
 
 <style lang="scss" scoped>
-.brand-intro{position:fixed;inset:0;z-index:9999;overflow:auto;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:48px;padding:56px 7vw;color:#fff;background:radial-gradient(1100px 650px at 85% 8%,rgba(212,175,55,.28) 0,transparent 58%),radial-gradient(850px 520px at 0 100%,rgba(20,184,166,.22) 0,transparent 55%),linear-gradient(135deg,#030712,#0b1220 52%,#111827)}
+.brand-intro{position:fixed;inset:0;z-index:9999;overflow:auto;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:48px;padding:56px 7vw;color:#fff;background:#091540;background-image:linear-gradient(rgba(56,189,248,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.07) 1px,transparent 1px);background-size:56px 56px}
 .glow{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;pointer-events:none}
 .glow-a{width:420px;height:420px;background:#22c55e;top:-120px;right:8%}
 .glow-b{width:300px;height:300px;background:#facc15;bottom:-100px;left:30%;opacity:.35}
 .glow-c{width:220px;height:220px;background:#06b6d4;top:45%;left:-80px;opacity:.3}
 .topnav{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:22px 7vw}
-.brand{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:800}.brand em{font-style:normal;color:#d4af37}
-.brand-mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#f6d365,#d4af37);color:#111827;display:flex;align-items:center;justify-content:center;font-weight:900}
+.brand{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:800}.brand em{font-style:normal;color:#38bdf8}
+.brand-mark{width:38px;height:38px;border-radius:11px;background:#0037b0;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900}
 .nav-links{display:flex;gap:34px;opacity:.82;font-weight:600}.nav-links span{cursor:pointer}.nav-links span:hover{opacity:1;color:#fde047}
 .nav-cta{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;font-weight:700;padding:11px 24px;border-radius:999px;cursor:pointer;backdrop-filter:blur(6px)}
 .nav-cta:hover{background:#facc15;color:#431407;border-color:#facc15}
