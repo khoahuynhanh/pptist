@@ -1,7 +1,7 @@
 <template>
 <div class="home">
 <section class="hero-wrap">
-<nav class="topnav"><div class="brand"><span>P</span>Office Tiếng Việt</div><div class="links"><a href="#bo-cong-cu">Bộ công cụ</a><a href="#kho-mau">Kho mẫu</a><a href="#ai-mien-phi">AI miễn phí</a></div><button class="open" @click="choose('slide')">Mở ứng dụng</button></nav>
+<nav class="topnav"><div class="brand"><span>P</span>Office Tiếng Việt</div><div class="links"><a href="#bo-cong-cu">Bộ công cụ</a><a href="#kho-mau">Tiện ích</a><a href="#ai-mien-phi">AI miễn phí</a></div><button class="open" @click="choose('slide')">Mở ứng dụng</button></nav>
 <div class="hero">
 <div>
 <div class="badge">⚡ BỘ OFFICE TRỰC TUYẾN · AI MIỄN PHÍ</div>
@@ -11,7 +11,7 @@
 <div class="quick"><span>Thử nhanh:</span><button @click="tpl('report')">Báo cáo quý IV</button><button @click="tpl('sales')">Kế hoạch bán hàng</button><button @click="tpl('education')">Bài giảng</button><button @click="tpl('startup')">Pitch Deck</button></div>
 </div>
 <div class="preview">
-<div class="phead"><span>● PPTist Tiếng Việt 16:9</span><b>✦ AI đã tối ưu bố cục</b></div>
+<div class="phead"><span>● Không gian làm việc hợp nhất</span><b>✓ Miễn phí · Không cần key</b></div><img class="heroimg" src="https://lh3.googleusercontent.com/aida/ALJJyrCo-gM7sdMAndJullhctfNmwkX62kG6GY4p8ixthvYO9v8NkIq01lZziaPCaFt4jG7tR0mE5vQsuCHsHJGjg1PsL6pS0VkdItbk7uGNQBclGfp-H0AS9OLumdyfYi2m_esyagRTepc7r-8Zzbx_RRO72nR0ldseNa00h1ARXIXeD-DeEx1uAJJcM2LYPqyDfIGQALJtC3_b7-PyvTEGKoSEuvspxWIMXC32c4CTJHyD9Yiu4UkCz-zpMug" alt="Office Tiếng Việt"/>
 <div class="slide"><small>BÁO CÁO KINH DOANH</small><h2>Doanh thu tăng +128%</h2><p>Tổng hợp kết quả quý IV và mục tiêu mở rộng.</p><div class="chart"><i style="height:30%"></i><i style="height:48%"></i><i style="height:78%"></i><i style="height:96%"></i></div><div class="q"><span>Q1</span><span>Q2</span><span>Q3</span><span>Q4</span></div></div>
 <div class="tones"><span>5 tông màu đẹp · {{ toneName }}</span><button v-for="t in tones" :key="t.name" :class="{act:toneName===t.name}" @click="toneName=t.name">{{ t.name }}</button></div>
 </div>
@@ -70,7 +70,7 @@ const create = () => { if(prompt.value.trim()) localStorage.setItem('office-ai-p
 .prompt button{border:0;background:#38bdf8;color:#091540;font-weight:800;padding:13px 20px;border-radius:999px;cursor:pointer;white-space:nowrap}
 .quick{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;color:#cbd5e1;font-size:13px}
 .quick button{border:1px solid #253d8f;background:transparent;color:#e2e8f0;padding:7px 12px;border-radius:999px;cursor:pointer}
-.preview{background:#11225e;border:1px solid #253d8f;border-radius:22px;padding:18px}
+.heroimg{width:100%;border-radius:14px;display:block}.preview{background:#11225e;border:1px solid #253d8f;border-radius:22px;padding:18px}
 .phead{display:flex;justify-content:space-between;color:#cbd5e1;font-size:13px;margin-bottom:14px}.phead b{color:#38bdf8;border:1px solid #253d8f;padding:6px 10px;border-radius:999px}
 .slide{background:#fff;color:#1a1b23;border-radius:14px;padding:26px}.slide small{color:#0037b0;font-weight:800;letter-spacing:.1em}
 .slide h2{font-size:34px;margin:10px 0 6px}.slide p{color:#434655;margin:0}
