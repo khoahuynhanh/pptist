@@ -62,33 +62,33 @@ const chooseTemplate = (key: string) => { localStorage.setItem('office-template'
 .hero{position:relative;z-index:2;animation:rise .7s ease both}
 .mock{animation:floaty 5s ease-in-out infinite}
 @keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
-@keyframes floaty{0%,100%{transform:perspective(1200px) rotateY(-7deg) rotateX(2deg) translateY(0)}50%{transform:perspective(1200px) rotateY(-7deg) rotateX(2deg) translateY(-14px)}}
+@keyframes floaty{0%,100%{transform:none;max-width:100% translateY(0)}50%{transform:none;max-width:100% translateY(-14px)}}
 @media(max-width:900px){.nav-links{display:none}}
 .badge{display:inline-block;padding:8px 16px;border:1px solid rgba(250,204,21,.6);border-radius:999px;color:#fde047;font-weight:800;letter-spacing:.14em;font-size:12px;background:rgba(250,204,21,.1)}
 h1{font-size:clamp(42px,5.2vw,76px);line-height:1.04;margin:24px 0 18px;letter-spacing:-.02em}
 h1 span{background:linear-gradient(90deg,#a3e635,#facc15,#fb923c);-webkit-background-clip:text;background-clip:text;color:transparent}
 .tagline{font-size:19px;line-height:1.6;opacity:.88;max-width:560px;margin:0 0 32px}
 .actions{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-bottom:40px}
-.start{border:0;cursor:pointer;background:linear-gradient(90deg,#facc15,#fb923c);color:#431407;font-size:18px;font-weight:800;padding:17px 36px;border-radius:999px;box-shadow:0 16px 40px rgba(249,115,22,.4);transition:transform .15s}
-.start:hover{transform:translateY(-2px) scale(1.02)}.start.word{background:linear-gradient(90deg,#60a5fa,#2563eb);color:#fff;box-shadow:0 16px 40px rgba(37,99,235,.4)}.start.sheet{background:linear-gradient(90deg,#4ade80,#16a34a);color:#fff;box-shadow:0 16px 40px rgba(22,163,74,.4)}.start.pdf{background:linear-gradient(90deg,#f87171,#dc2626);color:#fff;box-shadow:0 16px 40px rgba(220,38,38,.4)}.start.tools{background:linear-gradient(90deg,#a78bfa,#7c3aed);color:#fff;box-shadow:0 16px 40px rgba(124,58,237,.4)}
+.start{border:0;cursor:pointer;background:#38bdf8;color:#091540;font-size:16px;font-weight:800;padding:15px 28px;border-radius:999px;transition:transform .15s}
+.start:hover{transform:translateY(-2px) scale(1.02)}.start.word{background:#1d4ed8;color:#fff}.start.sheet{background:#fff;color:#091540}.start.pdf{background:#11225e;color:#fff;border:1px solid #253d8f}.start.tools{background:transparent;color:#38bdf8;border:1px solid #253d8f}
 .proof{display:flex;flex-direction:column}.proof span{opacity:.75;font-size:13px}
 .templates{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:16px}.templates button{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.09);color:#fff;padding:9px 14px;border-radius:999px;cursor:pointer;font-weight:600}.templates button:hover{background:rgba(255,255,255,.2)}
 .features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .features div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:5px;backdrop-filter:blur(6px)}
 .features b{color:#facc15;font-size:20px}.features span{opacity:.78;font-size:13px;line-height:1.45}
 .credit{margin:26px 0 0;font-size:12px;opacity:.55}
-.mock{position:relative;z-index:2;transform:perspective(1200px) rotateY(-7deg) rotateX(2deg)}
+.mock{position:relative;z-index:2;transform:none;max-width:100%}
 .mock-bar{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-bottom:0;border-radius:20px 20px 0 0;padding:13px 18px;font-size:13px;font-weight:700}
 .mock-bar i{width:11px;height:11px;border-radius:50%;background:#f87171}.mock-bar i:nth-child(2){background:#facc15}.mock-bar i:nth-child(3){background:#4ade80}
 .mock-bar span{margin-left:10px;opacity:.85}
-.mock-slide{position:relative;background:linear-gradient(140deg,#f0fdf4,#dcfce7 55%,#fef9c3);color:#14532d;border-radius:0 0 20px 20px;padding:44px;min-height:430px;box-shadow:0 40px 90px rgba(0,0,0,.5);overflow:hidden}
-.mock-kicker{font-weight:800;letter-spacing:.22em;font-size:12px;color:#16a34a}
+.mock-slide{position:relative;background:#fff;color:#1a1b23;border-radius:0 0 20px 20px;padding:44px;min-height:430px;box-shadow:0 40px 90px rgba(0,0,0,.5);overflow:hidden}
+.mock-kicker{font-weight:800;letter-spacing:.22em;font-size:12px;color:#0037b0}
 .mock-title{font-size:58px;font-weight:900;line-height:1.05;margin:16px 0 30px;letter-spacing:-.02em}
-.mock-title em{font-style:normal;color:#ea580c}
+.mock-title em{font-style:normal;color:#0037b0}
 .mock-chart{display:flex;align-items:flex-end;gap:14px;height:130px}
-.mock-chart i{flex:1;border-radius:12px 12px 4px 4px;background:linear-gradient(180deg,#4ade80,#16a34a)}
-.mock-chart i:last-child{background:linear-gradient(180deg,#facc15,#f97316)}
-.mock-pill{position:absolute;right:28px;top:34px;background:#14532d;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;font-weight:700}
+.mock-chart i{flex:1;border-radius:12px 12px 4px 4px;background:#dce5ff}
+.mock-chart i:last-child{background:#0037b0}
+.mock-pill{position:absolute;right:28px;top:34px;background:#0037b0;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;font-weight:700}
 .mock-card{position:absolute;background:#fff;color:#14532d;font-weight:700;font-size:14px;padding:13px 18px;border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.35)}
 .card-a{left:-34px;bottom:74px}.card-b{right:-18px;bottom:-20px}
 @media(max-width:900px){
@@ -100,7 +100,7 @@ h1 span{background:linear-gradient(90deg,#a3e635,#facc15,#fb923c);-webkit-backgr
   .badge{margin-top:8px}
   .hero h1{font-size:42px;line-height:1.12}
   .actions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .start{justify-content:center;padding:15px 10px;font-size:15px}
+  .start{border:0;cursor:pointer;background:#38bdf8;color:#091540;font-size:16px;font-weight:800;padding:15px 28px;border-radius:999px;transition:transform .15s}
   .proof{grid-column:1/-1}
 }
 </style>
