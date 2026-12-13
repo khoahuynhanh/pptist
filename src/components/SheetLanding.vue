@@ -38,8 +38,8 @@ const tools=[['Sổ tính trống','＋','Lưới ô chuẩn · Tự do'],['Qu�
 .tools{max-width:1152px;margin:0 auto;padding:60px 32px}.eye{color:#0037b0;font-weight:800;font-size:12px;letter-spacing:.1em}
 .tools h2{font-size:32px;margin:8px 0 26px}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.grid button{text-align:left;border:1px solid #c4c5d7;background:#fff;border-radius:16px;padding:22px;cursor:pointer;color:#1a1b23}
-.grid button:hover{border-color:#0037b0}.grid span{font-size:24px}.grid h3{margin:14px 0 8px}.grid p{color:#434655;line-height:1.55}
+.grid button{text-align:left;border:1px solid #c4c5d7;background:#fff;border-radius:24px;padding:24px;min-height:180px;cursor:pointer;color:#1a1b23}
+.grid button:hover{border-color:#0037b0}.grid span{display:inline-flex;width:40px;height:40px;align-items:center;justify-content:center;background:#dce1ff;color:#0037b0;border-radius:12px;font-size:20px}.grid h3{margin:14px 0 8px}.grid p{color:#434655;line-height:1.55}
 footer{background:#091540;color:#b8c7f0;display:flex;justify-content:space-between;padding:18px 32px;font-size:12px}
 @media(max-width:900px){.hero-wrap{padding:0 20px 44px}.links{display:none}.hero{grid-template-columns:1fr}.hero h1{font-size:38px}.grid{grid-template-columns:1fr}.tools{padding:44px 20px}footer{flex-direction:column;gap:6px}}
 </style>
