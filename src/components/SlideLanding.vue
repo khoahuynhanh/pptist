@@ -4,7 +4,7 @@
 <nav class="topnav"><button class="brand" @click="$emit('home')"><span>P</span>Office Tiếng Việt</button><div class="links"><a href="#pdf-tools">Bộ công cụ</a><a href="#pdf-tools">Kho mẫu</a><a href="#pdf-tools">AI miễn phí</a></div><button class="open" @click="$emit('open')">Mở ứng dụng</button></nav>
 <div class="hero">
 <div><div class="badge">🎞 POWERPOINT TRỰC TUYẾN · PPTIST</div><h1>Thiết kế bài thuyết trình PowerPoint <span>chuẩn 16:9</span></h1><p>Khởi tạo bản trình bày trống, dùng AI tạo dàn ý từ câu lệnh hoặc mở trực tiếp tệp .pptx có sẵn — đầy đủ hiệu ứng chuyển slide và ghi chú thuyết trình.</p></div>
-<div class="drop" @click="$emit('open')"><b>Bản trình bày gần đây</b><div class="box"><div class="up">⬆</div><h3>Báo cáo doanh thu Q4.pptx</h3><p>12 slide · Chỉnh sửa 5 phút trước</p><button>Bản trình bày trống</button></div><small>✓ Xử lý cục bộ trên trình duyệt · Không lưu trữ máy chủ</small></div>
+<div class="drop"><b>Mở file có sẵn</b><div class="box"><div class="up">⬆</div><h3>Mở file PPTX</h3><p>{{msg||'Chọn file .pptx trên máy để mở và sửa'}}</p><label class="open-file">📂 Mở file PPTX<input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden @change="openPptx" /></label><button @click="$emit('open')">Bản trình bày trống</button></div><small>✓ Xử lý cục bộ trên trình duyệt · Không lưu trữ máy chủ</small></div>
 </div>
 </section>
 <section class="tools" id="pdf-tools">
@@ -17,7 +17,11 @@
 </div>
 </template>
 <script lang="ts" setup>
-defineEmits<{ (e:'home'):void; (e:'open'):void }>()
+import { ref } from 'vue'
+import { openPptxFile } from '@/utils/importPptxDeck'
+const emit=defineEmits<{ (e:'home'):void; (e:'open'):void }>()
+const msg=ref('')
+async function openPptx(ev:Event){const f=(ev.target as HTMLInputElement).files?.[0];if(!f)return;msg.value='Đang mở '+f.name+'…';try{await openPptxFile(f);emit('open')}catch(e){msg.value='Không mở được file này, hãy chọn file .pptx hợp lệ.'}}
 const tools=[['Bản trình bày trống','＋','Màn rộng 16:9 · Tự do'],['Báo cáo kinh doanh','📊','12 slide · Biểu đồ số liệu'],['Bài giảng giáo dục','🎓','16 slide · Bố cục 3 cột'],['Pitch Deck khởi nghiệp','🚀','10 slide · So sánh giải pháp'],['AI tạo slide','✦','Nhập câu lệnh, AI tạo dàn ý và slide'],['Sửa thiết kế một chạm','◆','5 tông màu, bấm là đổi toàn bài'],['Hiệu ứng chuyển slide','▶','Chuyển tiếp và hoạt hình mượt'],['Xuất PPTX / PDF','⬇','Xuất file chuẩn, không watermark']]
 </script>
 <style lang="scss" scoped>
@@ -34,7 +38,7 @@ const tools=[['Bản trình bày trống','＋','Màn rộng 16:9 · Tự do'],[
 .drop{background:#11225e;border:1px solid #253d8f;border-radius:22px;padding:20px;cursor:pointer}
 .box{border:2px dashed #253d8f;background:#091540;border-radius:16px;padding:36px;text-align:center;margin:16px 0}
 .up{width:56px;height:56px;margin:0 auto;border-radius:50%;background:#11225e;color:#38bdf8;display:flex;align-items:center;justify-content:center;font-size:24px}
-.box button{border:0;background:#38bdf8;color:#091540;font-weight:800;padding:13px 24px;border-radius:999px;cursor:pointer}
+.open-file{display:inline-block;background:#38bdf8;color:#091540;font-weight:800;padding:13px 24px;border-radius:999px;cursor:pointer;margin-right:8px}.box button{border:0;background:#38bdf8;color:#091540;font-weight:800;padding:13px 24px;border-radius:999px;cursor:pointer}
 .tools{max-width:1152px;margin:0 auto;padding:60px 32px}.eye{color:#0037b0;font-weight:800;font-size:12px;letter-spacing:.1em}
 .tools h2{font-size:32px;margin:8px 0 26px}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}

@@ -10,6 +10,7 @@
       <button class="btn ai" @click="showAi = !showAi">✦ AI tạo slide</button>
       <button class="btn" @click="save(true)">💾 Lưu</button>
       <button class="btn" @click="exportJson">⬇ JSON</button>
+      <label class="btn file-btn">📂 Mở PPTX<input type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden @change="importPptx" /></label>
       <label class="btn file-btn">⬆ Nhập JSON<input type="file" accept=".json,application/json" hidden @change="importJson" /></label>
       <button class="btn" @click="printPdf">🖨 In / PDF</button>
       <button class="btn" :disabled="pptxBusy" @click="exportPptx">{{ pptxBusy ? 'Đang xuất…' : '⬇ PPTX' }}</button>
@@ -115,7 +116,7 @@
           <label>Font chữ
             <select v-model="selected.fontFamily"><option v-for="f in fonts" :key="f" :value="f">{{ f }}</option></select>
           </label>
-          <label>Cỡ chữ {{ selected.fontSize }}px<input type="range" min="12" max="96" v-model.number="selected.fontSize" /></label>
+          <label>Cỡ chữ (px)<input type="number" min="8" max="200" :value="selected.fontSize" @keydown.enter.prevent.stop="commitFontSize" @change="commitFontSize" /></label><label><input type="range" min="12" max="96" v-model.number="selected.fontSize" /></label>
           <div class="row">
             <button class="btn" :class="{ on: selected.bold }" @click="selected.bold = !selected.bold"><b>B</b></button>
             <button class="btn" :class="{ on: selected.italic }" @click="selected.italic = !selected.italic"><i>I</i></button>
@@ -179,6 +180,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { openPptxFile } from '@/utils/importPptxDeck'
 
 defineEmits<{ home: [] }>()
 
@@ -633,6 +635,8 @@ function exportJson() {
   a.click()
   URL.revokeObjectURL(a.href)
 }
+function commitFontSize(ev: Event) { ev.preventDefault(); ev.stopPropagation(); const v=Number((ev.target as HTMLInputElement).value); if(selected.value && Number.isFinite(v) && v>0) selected.value.fontSize=Math.min(200,Math.max(8,Math.round(v))) }
+async function importPptx(ev: Event) { const f=(ev.target as HTMLInputElement).files?.[0]; if(!f) return; try { const deck=await openPptxFile(f); const parsed=normalize(deck.slides); if(parsed){pushHistory();slides.value=parsed;deckTitle.value=deck.title;cur.value=0;selId.value='';flash('Đã mở '+f.name)} } catch { flash('Không mở được file PPTX này.') } }
 function importJson(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]
   if (!file) return
