@@ -452,7 +452,7 @@ async function openTextFile(ev: Event) {
   }).catch(() => flash('Không đọc được file này.'))
 }
 
-// --- Mở DOCX thật: tự đọc OOXML bằng JSZip (không SuperDoc/mammoth) ---
+// --- Mở DOCX thật: tự đọc OOXML bằng JSZip ---
 const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 async function importDocx(file: File) {
   const el = editor(); if (!el) return
@@ -600,7 +600,7 @@ function printPdf() {
   window.setTimeout(() => window.print(), 150)
 }
 
-// --- Xuất DOCX đơn giản (tự dựng OOXML, không dùng SuperDoc) ---
+// --- Xuất DOCX đơn giản (tự dựng OOXML) ---
 const escXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 let exportImages = new Map<HTMLImageElement, { rid: string; w: number; h: number }>()
 let exportLinks = new Map<string, string>()
