@@ -21,7 +21,7 @@
       @focus="$event => handleFocus($event)"
       @blur="$event => handleBlur($event)"
       @change="$event => emit('change', $event)"
-      @keydown.enter.prevent.stop="$event => emit('enter', $event)"
+      @keydown.enter="$event => emit('enter', $event)"
       @keydown.backspace="$event => emit('backspace', $event)"
     />
     <span class="suffix">
