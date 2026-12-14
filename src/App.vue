@@ -9,6 +9,7 @@
   <PdfLanding v-else-if="appMode === 'pdf'" @home="appMode = 'home'" @open="appMode = 'pdfapp'" />
   <PdfEditor v-else-if="appMode === 'pdfapp'" @home="appMode = 'pdf'" />
   <ToolsEditor v-else-if="appMode === 'tools'" @home="appMode = 'home'" />
+  <BanTinAI v-else-if="appMode === 'bantin'" @home="appMode = 'home'" />
   <template v-if="slides.length">
     <Screen v-if="screening" />
     <Editor v-else-if="_isPC" />
@@ -89,9 +90,10 @@ import SlideEditorNew from '@/components/SlideEditorNew.vue'
 import WordLanding from '@/components/WordLanding.vue'
 import SheetLanding from '@/components/SheetLanding.vue'
 import ToolsEditor from '@/components/ToolsEditor.vue'
+import BanTinAI from '@/components/BanTinAI.vue'
 
 const _isPC = isPC()
-const appMode = ref<'home' | 'slide' | 'word' | 'sheet' | 'pdf' | 'pdfapp' | 'slideapp' | 'wordapp' | 'sheetapp' | 'tools'>('home')
+const appMode = ref<'home' | 'slide' | 'word' | 'sheet' | 'pdf' | 'pdfapp' | 'slideapp' | 'wordapp' | 'sheetapp' | 'tools' | 'bantin'>('home')
 window.addEventListener('office-go-home', () => { appMode.value = 'home' })
 
 const slidesStore = useSlidesStore()
