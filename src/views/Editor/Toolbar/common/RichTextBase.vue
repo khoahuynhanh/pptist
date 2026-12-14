@@ -340,7 +340,7 @@ const fontSizeOptions = [
 const sizeText = ref('')
 const sizePopoverVisible = ref(false)
 watch(() => richTextAttrs.value.fontsize, (size) => { sizeText.value = size }, { immediate: true })
-const commitSizeText = (event?: Event) => { event?.preventDefault(); event?.stopPropagation();
+const commitSizeText = () => {
   const size = normalizeFontSize(sizeText.value)
   if (!size) { sizeText.value = richTextAttrs.value.fontsize; return }
   sizeText.value = size
