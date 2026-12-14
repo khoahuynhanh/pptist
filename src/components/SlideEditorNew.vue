@@ -12,6 +12,7 @@
       <button class="btn" @click="exportJson">⬇ JSON</button>
       <label class="btn file-btn">⬆ Nhập JSON<input type="file" accept=".json,application/json" hidden @change="importJson" /></label>
       <button class="btn" @click="printPdf">🖨 In / PDF</button>
+      <button class="btn" :disabled="pptxBusy" @click="exportPptx">{{ pptxBusy ? 'Đang xuất…' : '⬇ PPTX' }}</button>
       <button class="btn primary" @click="startPresent">▶ Trình chiếu</button>
     </header>
 
@@ -89,6 +90,12 @@
         <h3>Slide</h3>
         <label>Tên slide<input v-model="slide.title" /></label>
         <label>Màu nền <input type="color" v-model="slide.bg" /></label>
+        <label>Hiệu ứng chuyển slide
+          <select v-model="slide.transition">
+            <option v-for="t in transitions" :key="t.value" :value="t.value">{{ t.label }}</option>
+          </select>
+        </label>
+        <button class="btn wide" @click="applyTransitionAll">Áp hiệu ứng cho toàn bài</button>
         <div class="swatches"><button v-for="c in palette" :key="c" :style="{ background: c }" @click="slide.bg = c"></button></div>
         <label>Bố cục nhanh
           <select @change="applyLayout(($event.target as HTMLSelectElement).value)">
@@ -140,7 +147,7 @@
     </main>
 
     <div v-if="present" class="present" @click="presentNext">
-      <div class="canvas present-canvas" :style="{ background: slide.bg }">
+      <div :key="cur + slide.transition" class="canvas present-canvas" :class="'trans-' + slide.transition" :style="{ background: slide.bg }">
         <div v-for="e in slide.els" :key="e.id" class="el" :style="elStyle(e)">
           <div v-if="e.type === 'text'" class="text-el" :style="textStyle(e)">{{ e.text }}</div>
           <div v-else-if="e.type === 'shape'" class="shape-el" :class="'shape-' + e.shape" :style="{ background: e.fill, borderRadius: e.shape === 'round' ? '18px' : e.shape === 'circle' ? '50%' : '2px' }"></div>
@@ -184,7 +191,8 @@ interface El {
   underline: boolean; align: 'left' | 'center' | 'right'
   rows: string[][]; data: ChartDatum[]; opacity: number; rotate: number
 }
-interface Slide { id: string; title: string; bg: string; notes: string; els: El[] }
+type Transition = 'none' | 'fade' | 'push' | 'wipe' | 'zoom' | 'split'
+interface Slide { id: string; title: string; bg: string; notes: string; transition: Transition; els: El[] }
 
 const W = 960, H = 540
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -213,8 +221,13 @@ function titleEl(text: string, color = '#ffffff'): El {
 function bodyEl(lines: string[], color = '#e2e8f0'): El {
   return mkEl({ text: lines.map(l => '• ' + l).join('\n'), x: 72, y: 190, w: 800, h: 280, fontSize: 28, color })
 }
+const transitions: { value: Transition; label: string }[] = [
+  { value: 'none', label: 'Không hiệu ứng' }, { value: 'fade', label: 'Mờ dần (Fade)' },
+  { value: 'push', label: 'Đẩy ngang (Push)' }, { value: 'wipe', label: 'Lau màn (Wipe)' },
+  { value: 'zoom', label: 'Phóng to (Zoom)' }, { value: 'split', label: 'Tách đôi (Split)' },
+]
 function mkSlide(title: string, bg = '#091540', els: El[] = []): Slide {
-  return { id: uid(), title, bg, notes: '', els }
+  return { id: uid(), title, bg, notes: '', transition: 'fade', els }
 }
 function defaultDeck(): Slide[] {
   return [
@@ -240,6 +253,7 @@ function normalize(raw: unknown): Slide[] | null {
       }))
       const slide = mkSlide(String(s?.title || 'Slide'), String(s?.bg || '#ffffff'), els)
       slide.notes = String(s?.notes || '')
+      if (transitions.some(t => t.value === s?.transition)) slide.transition = s.transition
       return slide
     })
   } catch { return null }
@@ -270,6 +284,7 @@ const aiBusy = ref(false)
 const notice = ref('')
 const savedAt = ref('')
 const shapeKind = ref('rect')
+const pptxBusy = ref(false)
 const canvasRef = ref<HTMLElement | null>(null)
 const undoStack = ref<string[]>([])
 const redoStack = ref<string[]>([])
@@ -594,6 +609,21 @@ async function aiCreate() {
   } finally { aiBusy.value = false }
 }
 
+// --- Hiệu ứng chuyển slide ---
+function applyTransitionAll() {
+  pushHistory()
+  slides.value.forEach(s => { s.transition = slide.value.transition })
+  flash('Đã áp hiệu ứng chuyển slide cho toàn bài.')
+}
+const transitionXml: Record<Transition, string> = {
+  none: '',
+  fade: '<p:transition xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" spd="med" p14:dur="700"><p:fade thruBlk="1"/></p:transition>',
+  push: '<p:transition spd="med"><p:push dir="l"/></p:transition>',
+  wipe: '<p:transition spd="med"><p:wipe dir="l"/></p:transition>',
+  zoom: '<p:transition xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" spd="med" p14:dur="700"><p:zoom thruBlk="1"/></p:transition>',
+  split: '<p:transition spd="med"><p:split orient="horz" dir="out"/></p:transition>',
+}
+
 // --- Xuất / nhập / in / trình chiếu ---
 function exportJson() {
   const blob = new Blob([JSON.stringify({ app: 'Office Tiếng Việt — Slide', title: deckTitle.value, slides: slides.value }, null, 2)], { type: 'application/json' })
@@ -617,6 +647,72 @@ function importJson(ev: Event) {
     flash('Đã nhập bài gồm ' + deck.length + ' slide.')
   }).catch(() => flash('Không đọc được file JSON này.'))
   ;(ev.target as HTMLInputElement).value = ''
+}
+async function exportPptx() {
+  if (pptxBusy.value) return
+  pptxBusy.value = true
+  flash('Đang xuất file PPTX…')
+  try {
+    const [{ default: PptxGenJS }, { default: JSZip }] = await Promise.all([import('pptxgenjs'), import('jszip')])
+    const pptx: any = new PptxGenJS()
+    pptx.layout = 'LAYOUT_WIDE' // 13.33 x 7.5 inch (16:9)
+    pptx.title = deckTitle.value
+    pptx.author = 'Huỳnh Anh Khoa — Office Tiếng Việt'
+    const sx = (v: number) => v / W * 13.333, sy = (v: number) => v / H * 7.5
+    const hex = (c: string) => (c || '#000000').replace('#', '').slice(0, 6).toUpperCase()
+    const shapeMap: Record<string, string> = { rect: 'rect', round: 'roundRect', circle: 'ellipse', triangle: 'triangle', line: 'rect', arrow: 'rightArrow' }
+    for (const s of slides.value) {
+      const sl = pptx.addSlide()
+      sl.background = { color: hex(s.bg) }
+      for (const e of s.els) {
+        const box = { x: sx(e.x), y: sy(e.y), w: Math.max(sx(e.w), 0.1), h: Math.max(sy(e.h), 0.05), rotate: e.rotate || 0, transparency: Math.round((1 - e.opacity) * 100) }
+        try {
+          if (e.type === 'text') {
+            sl.addText(e.text, { ...box, fontSize: Math.max(8, Math.round(e.fontSize * 0.75)), fontFace: e.fontFamily, color: hex(e.color), bold: e.bold, italic: e.italic, underline: e.underline ? { style: 'sng' } : undefined, align: e.align, valign: 'top', margin: 0, lineSpacingMultiple: 1.15 })
+          } else if (e.type === 'shape') {
+            sl.addShape(shapeMap[e.shape] || 'rect', { ...box, fill: { color: hex(e.fill) }, line: { type: 'none' } })
+          } else if (e.type === 'image' && e.src) {
+            sl.addImage(e.src.startsWith('data:') ? { data: e.src, ...box } : { path: e.src, ...box })
+          } else if (e.type === 'table' && e.rows.length) {
+            const rows = e.rows.map((row, r) => row.map(cell => ({
+              text: cell,
+              options: { fontSize: Math.max(9, Math.round(e.fontSize * 0.6)), fontFace: e.fontFamily, bold: r === 0, color: r === 0 ? 'FFFFFF' : hex(e.color), fill: { color: r === 0 ? hex(e.fill) : 'FFFFFF' }, valign: 'middle' },
+            })))
+            sl.addTable(rows, { x: box.x, y: box.y, w: box.w, h: box.h, border: { type: 'solid', color: 'CBD5E1', pt: 1 } })
+          } else if (e.type === 'chart' && e.data.length) {
+            sl.addChart(pptx.ChartType.bar, [{ name: e.text || 'Dữ liệu', labels: e.data.map(d => d.label), values: e.data.map(d => d.value) }],
+              { x: box.x, y: box.y, w: box.w, h: box.h, barDir: 'col', chartColors: [hex(e.fill)], showTitle: !!e.text, title: e.text, titleColor: hex(e.color), titleFontSize: 16, showLegend: false, showValue: true, dataLabelColor: hex(e.color), catAxisLabelColor: hex(e.color), valAxisLabelColor: hex(e.color) })
+          }
+        } catch { /* bỏ qua phần tử lỗi (vd ảnh link hỏng) để file vẫn xuất được */ }
+      }
+      if (s.notes) sl.addNotes(s.notes)
+    }
+    let blob = await pptx.write({ outputType: 'blob' }) as Blob
+    // pptxgenjs không có API hiệu ứng chuyển slide: chèn XML transition vào từng slide trong gói PPTX
+    try {
+      const zip = await JSZip.loadAsync(blob)
+      for (let i = 0; i < slides.value.length; i++) {
+        const xml = transitionXml[slides.value[i].transition]
+        const file = zip.file(`ppt/slides/slide${i + 1}.xml`)
+        if (!xml || !file) continue
+        let text = await file.async('string')
+        if (!text.includes('<p:transition')) {
+          // transition phải nằm sau timing (nếu có) và trước extLst; chèn ngay trước </p:sld> khi không có extLst
+          text = text.includes('<p:extLst>') ? text.replace('<p:extLst>', xml + '<p:extLst>') : text.replace('</p:sld>', xml + '</p:sld>')
+          zip.file(`ppt/slides/slide${i + 1}.xml`, text)
+        }
+      }
+      blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' })
+    } catch { /* giữ file gốc nếu chèn hiệu ứng lỗi */ }
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = (deckTitle.value || 'bai-thuyet-trinh').replace(/[^\p{L}\p{N} -]/gu, '').trim().replace(/\s+/g, '-') + '.pptx'
+    a.click()
+    URL.revokeObjectURL(a.href)
+    flash('Đã xuất PPTX gồm ' + slides.value.length + ' slide (kèm hiệu ứng chuyển slide). Mở bằng PowerPoint để kiểm tra.')
+  } catch (err) {
+    flash('Xuất PPTX thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ') + '. Hãy thử xuất JSON để giữ bản sao.')
+  } finally { pptxBusy.value = false }
 }
 function printPdf() { save(); flash('Trong hộp in, chọn “Lưu dưới dạng PDF”.'); window.setTimeout(() => window.print(), 150) }
 function startPresent() { present.value = true }
@@ -713,6 +809,14 @@ main{flex:1;display:flex;min-height:0}
 .present-bar{display:flex;gap:14px;align-items:center;color:#e2e8f0}
 .present-bar button{padding:9px 16px;border-radius:999px;border:1px solid #334155;background:#0f172a;color:#fff;cursor:pointer}
 .present-notes{color:#94a3b8;margin:0;max-width:900px;text-align:center}
+.trans-fade{animation:transFade .6s ease both}.trans-push{animation:transPush .55s ease both}
+.trans-wipe{animation:transWipe .6s ease both}.trans-zoom{animation:transZoom .55s ease both}
+.trans-split{animation:transSplit .6s ease both}
+@keyframes transFade{from{opacity:0}to{opacity:1}}
+@keyframes transPush{from{opacity:.4;transform:translateX(70px)}to{opacity:1;transform:none}}
+@keyframes transWipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes transZoom{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+@keyframes transSplit{from{clip-path:inset(50% 0 50% 0)}to{clip-path:inset(0 0 0 0)}}
 .print-area{display:none}
 @media(max-width:900px){
   .slides{width:118px;padding:8px}.panel{display:none}.deck-title{min-width:140px}.saved{display:none}

@@ -3,7 +3,7 @@
   <SlideLanding v-else-if="appMode === 'slide'" @home="appMode = 'home'" @open="appMode = 'slideapp'" />
   <SlideEditorNew v-else-if="appMode === 'slideapp'" @home="appMode = 'slide'" />
   <WordLanding v-else-if="appMode === 'word'" @home="appMode = 'home'" @open="appMode = 'wordapp'" />
-  <WordEditor v-else-if="appMode === 'wordapp'" @home="appMode = 'word'" />
+  <WordEditorNew v-else-if="appMode === 'wordapp'" @home="appMode = 'word'" />
   <SheetLanding v-else-if="appMode === 'sheet'" @home="appMode = 'home'" @open="appMode = 'sheetapp'" />
   <SheetEditor v-else-if="appMode === 'sheetapp'" @home="appMode = 'sheet'" />
   <PdfLanding v-else-if="appMode === 'pdf'" @home="appMode = 'home'" @open="appMode = 'pdfapp'" />
@@ -80,7 +80,7 @@ import FullscreenSpin from '@/components/FullscreenSpin.vue'
 import Modal from '@/components/Modal.vue'
 import Button from '@/components/Button.vue'
 import BrandIntro from '@/components/BrandIntro.vue'
-import WordEditor from '@/components/WordEditor.vue'
+import WordEditorNew from '@/components/WordEditorNew.vue'
 import SheetEditor from '@/components/SheetEditor.vue'
 import PdfEditor from '@/components/PdfEditor.vue'
 import PdfLanding from '@/components/PdfLanding.vue'
