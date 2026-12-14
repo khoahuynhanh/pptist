@@ -5,7 +5,7 @@
       <input class="word-title" v-model="docTitle" aria-label="Tên văn bản" />
       <span class="saved">{{ savedAt ? 'Đã lưu ' + savedAt : 'Tự lưu trên trình duyệt' }}</span>
       <span class="spacer"></span>
-      <label class="btn">Mở .txt/.html<input type="file" accept=".txt,.html,.htm,text/plain,text/html" hidden @change="openTextFile" /></label>
+      <label class="btn">📂 Mở DOCX/.txt/.html<input type="file" accept=".docx,.txt,.html,.htm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/html" hidden @change="openTextFile" /></label>
       <button class="btn" @click="save(true)">💾 Lưu</button>
       <button class="btn primary" :disabled="docxBusy" @click="exportDocx">{{ docxBusy ? 'Đang xuất…' : '⬇ Tải DOCX' }}</button>
       <button class="btn" @click="printPdf">🖨 In / PDF</button>
@@ -437,9 +437,11 @@ function goPage(n: number) {
   activePage.value = n
   scrollRef.value?.scrollTo({ top: (n - 1) * paperSize.value[1] * 3.7795 * zoom.value, behavior: 'smooth' })
 }
-function openTextFile(ev: Event) {
+async function openTextFile(ev: Event) {
   const file = (ev.target as HTMLInputElement).files?.[0]
+  ;(ev.target as HTMLInputElement).value = ''
   if (!file) return
+  if (/\.docx$/i.test(file.name)) { await importDocx(file); return }
   file.text().then(text => {
     const el = editor()
     if (!el) return
@@ -448,8 +450,150 @@ function openTextFile(ev: Event) {
     onInput()
     flash('Đã mở file ' + file.name + '.')
   }).catch(() => flash('Không đọc được file này.'))
-  ;(ev.target as HTMLInputElement).value = ''
 }
+
+// --- Mở DOCX thật: tự đọc OOXML bằng JSZip (không SuperDoc/mammoth) ---
+const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+async function importDocx(file: File) {
+  const el = editor(); if (!el) return
+  docxBusy.value = true
+  try {
+    const { default: JSZip } = await import('jszip')
+    const zip = await JSZip.loadAsync(await file.arrayBuffer())
+    const docFile = zip.file('word/document.xml')
+    if (!docFile) throw new Error('không thấy word/document.xml — file không phải DOCX chuẩn')
+    const xml = new DOMParser().parseFromString(await docFile.async('string'), 'application/xml')
+    if (xml.querySelector('parsererror')) throw new Error('XML trong DOCX bị lỗi')
+    // Quan hệ: ảnh + hyperlink
+    const rels = new Map<string, string>()
+    const relFile = zip.file('word/_rels/document.xml.rels')
+    if (relFile) {
+      const relXml = new DOMParser().parseFromString(await relFile.async('string'), 'application/xml')
+      relXml.getElementsByTagName('Relationship').length
+      Array.from(relXml.getElementsByTagName('*')).filter(n => n.localName === 'Relationship').forEach(n => {
+        const id = n.getAttribute('Id'), target = n.getAttribute('Target')
+        if (id && target) rels.set(id, target)
+      })
+    }
+    const mediaCache = new Map<string, string>()
+    async function imageDataUrl(embed: string): Promise<string> {
+      if (mediaCache.has(embed)) return mediaCache.get(embed)!
+      let target = rels.get(embed) || ''
+      if (!target) return ''
+      target = target.replace(/^\//, '')
+      const path = target.startsWith('word/') ? target : 'word/' + target.replace(/^\.\//, '')
+      const mf = zip.file(path) || zip.file(decodeURIComponent(path))
+      if (!mf) return ''
+      const ext = (path.split('.').pop() || 'png').toLowerCase()
+      const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'gif' ? 'image/gif' : ext === 'bmp' ? 'image/bmp' : ext === 'webp' ? 'image/webp' : 'image/png'
+      const buf = await mf.async('arraybuffer')
+      let bin = ''; const bytes = new Uint8Array(buf)
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+      const url = `data:${mime};base64,${btoa(bin)}`
+      mediaCache.set(embed, url); return url
+    }
+    const attr = (n: Element, name: string) => n.getAttribute('w:' + name) || n.getAttribute(name) || ''
+    const child = (n: Element, name: string) => Array.from(n.children).find(c => c.localName === name)
+    const descendants = (n: Element, name: string) => Array.from(n.getElementsByTagName('*')).filter(c => c.localName === name)
+    async function runHtml(r: Element): Promise<string> {
+      const rPr = child(r, 'rPr')
+      const has = (name: string) => !!rPr && !!child(rPr, name) && attr(child(rPr, name)!, 'val') !== 'false' && attr(child(rPr, name)!, 'val') !== '0'
+      let inner = ''
+      for (const node of Array.from(r.children)) {
+        if (node.localName === 't' || node.localName === 'instrText') inner += escHtml(node.textContent || '')
+        else if (node.localName === 'tab') inner += '&emsp;'
+        else if (node.localName === 'br') inner += attr(node, 'type') === 'page' ? '<span class="page-break"></span>' : '<br/>'
+        else if (node.localName === 'drawing' || node.localName === 'pict') {
+          const blip = descendants(node, 'blip')[0]
+          const embed = blip?.getAttribute('r:embed') || blip?.getAttribute('embed') || ''
+          const extent = descendants(node, 'extent')[0]
+          const cx = Number(extent?.getAttribute('cx') || 0), cy = Number(extent?.getAttribute('cy') || 0)
+          const src = embed ? await imageDataUrl(embed) : ''
+          if (src) inner += `<img src="${src}" alt="Ảnh trong DOCX" style="max-width:100%${cx ? `;width:${Math.round(cx / 9525)}px` : ''}${cy ? `;height:${Math.round(cy / 9525)}px` : ''}"/>`
+        }
+      }
+      if (!inner) return ''
+      const styles: string[] = []
+      const color = rPr && child(rPr, 'color') ? attr(child(rPr, 'color')!, 'val') : ''
+      if (color && color !== 'auto') styles.push('color:#' + color)
+      const sz = rPr && child(rPr, 'sz') ? Number(attr(child(rPr, 'sz')!, 'val')) : 0
+      if (sz) styles.push('font-size:' + sz / 2 + 'pt')
+      const fonts = rPr ? child(rPr, 'rFonts') : undefined
+      const fname = fonts ? (attr(fonts, 'ascii') || attr(fonts, 'hAnsi')) : ''
+      if (fname) styles.push(`font-family:'${fname}'`)
+      const hl = rPr && child(rPr, 'highlight') ? attr(child(rPr, 'highlight')!, 'val') : ''
+      if (hl && hl !== 'none') styles.push('background:' + hl)
+      if (styles.length) inner = `<span style="${styles.join(';')}">${inner}</span>`
+      if (has('b')) inner = `<b>${inner}</b>`
+      if (has('i')) inner = `<i>${inner}</i>`
+      if (has('u')) inner = `<u>${inner}</u>`
+      if (has('strike')) inner = `<s>${inner}</s>`
+      const va = rPr && child(rPr, 'vertAlign') ? attr(child(rPr, 'vertAlign')!, 'val') : ''
+      if (va === 'subscript') inner = `<sub>${inner}</sub>`
+      if (va === 'superscript') inner = `<sup>${inner}</sup>`
+      return inner
+    }
+    async function paraHtml(p: Element): Promise<string> {
+      const pPr = child(p, 'pPr')
+      const styleId = pPr && child(pPr, 'pStyle') ? attr(child(pPr, 'pStyle')!, 'val') : ''
+      const jc = pPr && child(pPr, 'jc') ? attr(child(pPr, 'jc')!, 'val') : ''
+      const align = jc === 'center' ? 'center' : jc === 'right' || jc === 'end' ? 'right' : jc === 'both' || jc === 'justify' ? 'justify' : ''
+      const isList = !!(pPr && child(pPr, 'numPr'))
+      let inner = ''
+      for (const node of Array.from(p.children)) {
+        if (node.localName === 'r') inner += await runHtml(node)
+        else if (node.localName === 'hyperlink') {
+          const rid = node.getAttribute('r:id') || node.getAttribute('id') || ''
+          const href = rels.get(rid) || ''
+          let txt = ''
+          for (const r of Array.from(node.children).filter(c => c.localName === 'r')) txt += await runHtml(r)
+          inner += href ? `<a href="${escHtml(href)}" target="_blank" rel="noopener">${txt || escHtml(href)}</a>` : txt
+        } else if (node.localName === 'bookmarkStart' || node.localName === 'bookmarkEnd' || node.localName === 'pPr') { /* bỏ qua */ }
+      }
+      const tag = /heading1|title/i.test(styleId) ? 'h1' : /heading2/i.test(styleId) ? 'h2' : /heading3/i.test(styleId) ? 'h3' : 'p'
+      const prefix = isList ? '• ' : ''
+      return `<${tag}${align ? ` style="text-align:${align}"` : ''}>${prefix}${inner || '&nbsp;'}</${tag}>`
+    }
+    async function tableHtml(tbl: Element): Promise<string> {
+      let rows = ''
+      for (const tr of Array.from(tbl.children).filter(c => c.localName === 'tr')) {
+        let cells = ''
+        for (const tc of Array.from(tr.children).filter(c => c.localName === 'tc')) {
+          let cell = ''
+          for (const node of Array.from(tc.children)) {
+            if (node.localName === 'p') cell += await paraHtml(node)
+            else if (node.localName === 'tbl') cell += await tableHtml(node)
+          }
+          cells += `<td>${cell || '&nbsp;'}</td>`
+        }
+        rows += `<tr>${cells}</tr>`
+      }
+      return `<table class="doc-table"><tbody>${rows}</tbody></table><p></p>`
+    }
+    const body = descendants(xml.documentElement, 'body')[0]
+    if (!body) throw new Error('DOCX thiếu phần body')
+    let html = '', imgCount = 0, tblCount = 0
+    for (const node of Array.from(body.children)) {
+      if (node.localName === 'p') { const h = await paraHtml(node); imgCount += (h.match(/<img/g) || []).length; html += h }
+      else if (node.localName === 'tbl') { tblCount++; const h = await tableHtml(node); imgCount += (h.match(/<img/g) || []).length; html += h }
+      else if (node.localName === 'sectPr') {
+        const pgSz = child(node, 'pgSz')
+        if (pgSz) {
+          const w = Number(attr(pgSz, 'w')), h = Number(attr(pgSz, 'h'))
+          orientation.value = attr(pgSz, 'orient') === 'landscape' || w > h ? 'landscape' : 'portrait'
+          paper.value = Math.abs(Math.min(w, h) - 8391) < 400 ? 'A5' : Math.abs(Math.min(w, h) - 12240) < 400 ? 'Letter' : 'A4'
+        }
+      }
+    }
+    el.innerHTML = html || '<p></p>'
+    docTitle.value = file.name.replace(/\.docx$/i, '')
+    onInput(); save()
+    flash(`Đã mở DOCX thật "${file.name}": chữ, định dạng cơ bản${tblCount ? `, ${tblCount} bảng` : ''}${imgCount ? `, ${imgCount} ảnh nhúng` : ''}. Layout phức tạp (cột, textbox, header/footer) có thể chưa giữ nguyên.`)
+  } catch (err) {
+    flash('Không mở được DOCX: ' + (err instanceof Error ? err.message : 'lỗi không rõ') + '. File .doc cũ hoặc DOCX có mật khẩu chưa hỗ trợ.')
+  } finally { docxBusy.value = false }
+}
+
 function printPdf() {
   save()
   flash('Trong hộp in, chọn "Lưu dưới dạng PDF", khổ ' + paper.value + '.')
@@ -458,14 +602,16 @@ function printPdf() {
 
 // --- Xuất DOCX đơn giản (tự dựng OOXML, không dùng SuperDoc) ---
 const escXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-interface RunStyle { bold?: boolean; italic?: boolean; underline?: boolean; color?: string; sizePt?: number }
+let exportImages = new Map<HTMLImageElement, { rid: string; w: number; h: number }>()
+let exportLinks = new Map<string, string>()
+interface RunStyle { bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; sub?: boolean; sup?: boolean; color?: string; sizePt?: number; highlight?: string }
 function runsXml(node: Node, style: RunStyle): string {
   if (node.nodeType === Node.TEXT_NODE) {
     const text = node.textContent || ''
     if (!text) return ''
     const props = [
       style.bold ? '<w:b/>' : '', style.italic ? '<w:i/>' : '',
-      style.underline ? '<w:u w:val="single"/>' : '',
+      style.underline ? '<w:u w:val="single"/>' : '', style.strike ? '<w:strike/>' : '', style.sub ? '<w:vertAlign w:val="subscript"/>' : '', style.sup ? '<w:vertAlign w:val="superscript"/>' : '', style.highlight ? `<w:shd w:val="clear" w:fill="${style.highlight}"/>` : '',
       style.color ? `<w:color w:val="${style.color}"/>` : '',
       style.sizePt ? `<w:sz w:val="${Math.round(style.sizePt * 2)}"/>` : '',
       `<w:rFonts w:ascii="${escXml(fontName.value)}" w:hAnsi="${escXml(fontName.value)}"/>`,
@@ -476,13 +622,29 @@ function runsXml(node: Node, style: RunStyle): string {
   const el = node as HTMLElement
   const tag = el.tagName.toLowerCase()
   if (tag === 'br') return '<w:r><w:br/></w:r>'
-  if (tag === 'img') return '' // ảnh chưa nhúng vào DOCX bản đơn giản
   const next: RunStyle = { ...style }
+  if (tag === 'img') {
+    const info = exportImages.get(el as HTMLImageElement)
+    if (!info) return ''
+    const cx = Math.round(info.w * 9525), cy = Math.round(info.h * 9525)
+    return `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${info.rid.replace(/\D/g, '')}" name="Ảnh"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="image"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${info.rid}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`
+  }
+  if (tag === 'a') {
+    const href = el.getAttribute('href') || ''
+    const inner = Array.from(el.childNodes).map(c => runsXml(c, { ...style, underline: true, color: '0563C1' })).join('')
+    const rid = exportLinks.get(href)
+    return rid ? `<w:hyperlink r:id="${rid}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${inner}</w:hyperlink>` : inner
+  }
+  if (tag === 's' || tag === 'strike') next.strike = true
+  if (tag === 'sub') next.sub = true
+  if (tag === 'sup') next.sup = true
   if (tag === 'b' || tag === 'strong') next.bold = true
   if (tag === 'i' || tag === 'em') next.italic = true
   if (tag === 'u') next.underline = true
   const colorMatch = (el.getAttribute('style') || '').match(/color:\s*#([0-9a-fA-F]{6})/)
   if (colorMatch) next.color = colorMatch[1].toUpperCase()
+  const bgMatch = (el.getAttribute('style') || '').match(/background(?:-color)?:\s*#([0-9a-fA-F]{6})/)
+  if (bgMatch) next.highlight = bgMatch[1].toUpperCase()
   const sizeMatch = (el.getAttribute('style') || '').match(/font-size:\s*([\d.]+)pt/)
   if (sizeMatch) next.sizePt = Number(sizeMatch[1])
   return Array.from(el.childNodes).map(c => runsXml(c, next)).join('')
@@ -510,6 +672,43 @@ async function exportDocx() {
   docxBusy.value = true
   try {
     const { default: JSZip } = await import('jszip')
+
+    // Chuẩn bị ảnh nhúng + hyperlink cho DOCX
+    exportImages = new Map(); exportLinks = new Map()
+    const mediaFiles: { name: string; data: ArrayBuffer }[] = []
+    const extraRels: string[] = []
+    let ridSeq = 10, skippedImgs = 0
+    for (const img of Array.from(el.querySelectorAll('img'))) {
+      try {
+        let blob: Blob
+        const src = img.getAttribute('src') || ''
+        if (src.startsWith('data:')) blob = await (await fetch(src)).blob()
+        else blob = await (await fetch(src, { mode: 'cors' })).blob()
+        // WebP/SVG -> PNG qua canvas cho Word đọc được
+        if (!/image\/(png|jpeg|gif|bmp)/.test(blob.type)) {
+          const bmp = await createImageBitmap(blob)
+          const canvas = document.createElement('canvas'); canvas.width = bmp.width; canvas.height = bmp.height
+          canvas.getContext('2d')!.drawImage(bmp, 0, 0)
+          blob = await new Promise<Blob>((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('canvas')), 'image/png'))
+        }
+        const ext = blob.type === 'image/jpeg' ? 'jpg' : blob.type === 'image/gif' ? 'gif' : blob.type === 'image/bmp' ? 'bmp' : 'png'
+        const name = `media/image${mediaFiles.length + 1}.${ext}`
+        mediaFiles.push({ name, data: await blob.arrayBuffer() })
+        const rid = 'rId' + (++ridSeq)
+        extraRels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${name}"/>`)
+        const w = Math.min(img.clientWidth || img.naturalWidth || 480, 620)
+        const h = img.clientHeight || (img.naturalWidth ? Math.round(w * img.naturalHeight / img.naturalWidth) : 320)
+        exportImages.set(img, { rid, w, h })
+      } catch { skippedImgs++ }
+    }
+    for (const a of Array.from(el.querySelectorAll('a[href]'))) {
+      const href = a.getAttribute('href') || ''
+      if (/^https?:\/\//.test(href) && !exportLinks.has(href)) {
+        const rid = 'rId' + (++ridSeq)
+        exportLinks.set(href, rid)
+        extraRels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${escXml(href)}" TargetMode="External"/>`)
+      }
+    }
     const blocks: string[] = []
     const walk = (node: Node) => {
       if (node.nodeType === Node.TEXT_NODE) {
@@ -542,11 +741,12 @@ async function exportDocx() {
 </w:styles>`
     const zip = new JSZip()
     zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`)
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Default Extension="bmp" ContentType="image/bmp"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`)
     zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`)
     zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`)
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${extraRels.join('')}</Relationships>`)
+    mediaFiles.forEach(m => zip.file('word/' + m.name, m.data))
     zip.file('word/document.xml', documentXml)
     zip.file('word/styles.xml', stylesXml)
     const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
@@ -555,7 +755,7 @@ async function exportDocx() {
     a.download = (docTitle.value || 'van-ban').replace(/[^\p{L}\p{N} -]/gu, '').trim().replace(/\s+/g, '-') + '.docx'
     a.click()
     URL.revokeObjectURL(a.href)
-    flash('Đã tải DOCX. Lưu ý bản đơn giản: chữ, định dạng cơ bản và bảng được giữ; ảnh chèn trong văn bản chưa nhúng vào DOCX.')
+    flash(`Đã tải DOCX: chữ, định dạng cơ bản, bảng, ${mediaFiles.length} ảnh nhúng${skippedImgs ? ` (${skippedImgs} ảnh từ link ngoài bị chặn nên bỏ qua)` : ''}.`)
   } catch (err) {
     flash('Xuất DOCX thất bại: ' + (err instanceof Error ? err.message : 'lỗi không rõ'))
   } finally { docxBusy.value = false }
