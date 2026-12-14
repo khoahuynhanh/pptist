@@ -2,15 +2,67 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8">
+    <link rel="icon" href="./favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="renderer" content="webkit">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Office Tiếng Việt - Bộ công cụ văn phòng trực tuyến: Slide, Văn bản, Bảng tính, PDF và tiện ích, kèm AI miễn phí không cần key.">
-    <meta name="author" content="Huỳnh Anh Khoa">
-    <title>Office Tiếng Việt - Slide, Văn bản, Bảng tính, PDF</title>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
-    <script type="module" crossorigin src="./assets/index-C2waILfm.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-PcxBo8M5.css">
-  </head>
+    <meta name="description" content="PPTist - Ứng dụng bản trình bày (slide) trực tuyến, tái hiện phần lớn tính năng thường dùng của Office PowerPoint, chỉnh sửa và trình chiếu PPT trực tuyến, hỗ trợ xuất tệp PPT và tạo PPT bằng AI." />
+    <meta name="keywords" content="pptist,ppt,powerpoint,office powerpoint,ppt trực tuyến,slide,bản trình bày,làm ppt trực tuyến,aippt" />
+    <title>Office Tiếng Việt - Slide & Văn bản AI miễn phí</title>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+    <style>
+      .first-screen-loading {
+        width: 200px;
+        height: 200px;
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        margin-top: -100px;
+        margin-left: -100px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+      }
+      .first-screen-loading-spinner {
+        width: 36px;
+        height: 36px;
+        border: 3px solid #d14424;
+        border-top-color: transparent;
+        border-radius: 50%;
+        box-sizing: border-box;
+        animation: spinner .8s linear infinite;
+      }
+      .first-screen-loading-text {
+        margin-top: 20px;
+        color: #d14424;
+      }
+      @keyframes spinner {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">  <script type="module" crossorigin src="./assets/index-C2waILfm.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-PcxBo8M5.css">
+</head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div class="first-screen-loading">
+        <div class="first-screen-loading-spinner"></div>
+        <div class="first-screen-loading-text">Đang tải, vui lòng đợi ...</div>
+      </div>
+    </div>
   </body>
+
+  <script>
+    document.oncontextmenu = e => e.preventDefault()
+  </script>
 </html>
