@@ -1,6 +1,7 @@
 <template>
   <BrandIntro v-if="appMode === 'home'" @choose="appMode = $event" />
   <SlideLanding v-else-if="appMode === 'slide'" @home="appMode = 'home'" @open="appMode = 'slideapp'" />
+  <SlideEditorNew v-else-if="appMode === 'slideapp'" @home="appMode = 'slide'" />
   <WordLanding v-else-if="appMode === 'word'" @home="appMode = 'home'" @open="appMode = 'wordapp'" />
   <WordEditor v-else-if="appMode === 'wordapp'" @home="appMode = 'word'" />
   <SheetLanding v-else-if="appMode === 'sheet'" @home="appMode = 'home'" @open="appMode = 'sheetapp'" />
@@ -84,6 +85,7 @@ import SheetEditor from '@/components/SheetEditor.vue'
 import PdfEditor from '@/components/PdfEditor.vue'
 import PdfLanding from '@/components/PdfLanding.vue'
 import SlideLanding from '@/components/SlideLanding.vue'
+import SlideEditorNew from '@/components/SlideEditorNew.vue'
 import WordLanding from '@/components/WordLanding.vue'
 import SheetLanding from '@/components/SheetLanding.vue'
 import ToolsEditor from '@/components/ToolsEditor.vue'
