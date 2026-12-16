@@ -80,7 +80,7 @@ const { lockElement, unlockElement } = useLockElement()
 const { copyElement, pasteElement, cutElement } = useCopyAndPasteElement()
 const { selectAllElements } = useSelectElement()
 const { insertImageIntoShape } = useShapeImage()
-const { downloadElementImage } = useDownloadImage()
+const { downloadElementImage, downloadElementVideo } = useDownloadImage()
 const { downloadShapeSvg } = useDownloadShapeSvg()
 const { downloadGroupSvg } = useDownloadGroupSvg()
 const { convertImageToShape } = useConvertImageToShape()
@@ -106,6 +106,8 @@ const contextmenus = (): ContextmenuItem[] => {
   const canDownloadToPC =
     (selected.length === 1 && (selected[0].type === ElementTypes.IMAGE || selected[0].type === ElementTypes.SHAPE)) ||
     (selected.length > 1 && selected.every(el => el.type === ElementTypes.SHAPE))
+  // "Lưu clip về PC": hiện khi chọn đúng 1 clip video.
+  const canDownloadClipToPC = selected.length === 1 && selected[0].type === ElementTypes.VIDEO
 
   return [
     {
@@ -135,6 +137,11 @@ const contextmenus = (): ContextmenuItem[] => {
           downloadElementImage(props.elementInfo, slidesStore.slideIndex + 1)
         }
       },
+    },
+    {
+      text: 'Lưu clip về PC',
+      hide: !canDownloadClipToPC,
+      handler: () => downloadElementVideo(selected[0], slidesStore.slideIndex + 1),
     },
     {
       text: 'Đổi thành shape',
