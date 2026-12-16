@@ -7,7 +7,7 @@
 // - Tên file: ảnh URL ngoài lấy tên gốc từ đường dẫn; còn lại đặt
 //   slide-<số slide>-hinh-<giờ>.png (đuôi đúng định dạng ảnh).
 import { saveAs } from 'file-saver'
-import { ElementTypes, type PPTElement, type PPTImageElement, type PPTShapeElement } from '@/types/slides'
+import { ElementTypes, type PPTElement, type PPTImageElement, type PPTShapeElement, type PPTVideoElement } from '@/types/slides'
 import message from '@/utils/message'
 
 const MIME_EXT: Record<string, string> = {
@@ -42,6 +42,37 @@ const buildFileName = (src: string, mime: string, slideNo: number): string => {
   return `slide-${slideNo}-hinh-${stamp}.${ext}`
 }
 
+const VIDEO_MIME_EXT: Record<string, string> = {
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/ogg': 'ogv',
+  'video/quicktime': 'mov',
+  'video/x-msvideo': 'avi',
+  'video/x-ms-wmv': 'wmv',
+  'video/x-flv': 'flv',
+  'video/mpeg': 'mpeg',
+  'video/3gpp': '3gp',
+  'video/3gpp2': '3g2',
+}
+
+const buildVideoFileName = (src: string, mime: string, slideNo: number, ext?: string): string => {
+  // Clip URL ngoài: giữ tên gốc trong đường dẫn (vd .../12623866_640_360_24fps.mp4).
+  if (!src.startsWith('data:') && !src.startsWith('blob:')) {
+    try {
+      const name = decodeURIComponent(new URL(src, location.href).pathname.split('/').pop() || '')
+      if (name && /\.(mp4|webm|ogv|mov|avi|wmv|flv|mpeg|mpg|3gp|3g2|m4v)$/i.test(name)) return name
+    } catch {
+      // Bỏ qua, dùng tên mặc định bên dưới.
+    }
+  }
+  const cleanExt = (ext || '').replace(/^\./, '').toLowerCase()
+  const finalExt = VIDEO_MIME_EXT[mime] || (/^[a-z0-9]{2,5}$/.test(cleanExt) ? cleanExt : 'mp4')
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+  return `slide-${slideNo}-clip-${stamp}.${finalExt}`
+}
+
 export default function useDownloadImage() {
   const downloadElementImage = async (element: PPTElement, slideNo: number) => {
     let src = ''
@@ -69,7 +100,37 @@ export default function useDownloadImage() {
     }
   }
 
+  // Lưu clip về PC từ menu chuột phải (yêu cầu user 2026-12-16), cùng cách
+  // với lưu hình: clip blob/data (chèn từ PC, nhập PPTX) tải trực tiếp;
+  // clip URL ngoài fetch -> blob rồi tải, CORS chặn thì mở tab mới tự lưu.
+  const downloadElementVideo = async (element: PPTElement, slideNo: number) => {
+    if (element.type !== ElementTypes.VIDEO) return
+    const { src, ext } = element as PPTVideoElement
+    if (!src) {
+      message.error('Clip này không có file để lưu')
+      return
+    }
+    try {
+      const res = await fetch(src)
+      if (!res.ok) throw new Error(`fetch ${res.status}`)
+      const blob = await res.blob()
+      // Link trang xem video (không phải file clip) trả HTML: không lưu nhầm.
+      if ((blob.type || '').startsWith('text/html')) throw new Error('not a video file')
+      const mime = blob.type || mimeFromDataURL(src)
+      saveAs(blob, buildVideoFileName(src, mime, slideNo, ext))
+      message.success('Đã lưu clip về PC')
+    } catch {
+      if (/^https?:\/\//i.test(src)) {
+        window.open(src, '_blank')
+        message.info('Clip ở trang khác nên đã mở tab mới — bấm chuột phải vào clip để lưu')
+      } else {
+        message.error('Không tải được clip này')
+      }
+    }
+  }
+
   return {
     downloadElementImage,
+    downloadElementVideo,
   }
 }
