@@ -28,7 +28,7 @@
 
     <div class="add-element-handler">
       <div class="insert-handler-item group-btn" data-subtool="text" :class="{ 'active': creatingElement?.type === 'text' }" v-tooltip="'Chèn chữ'">
-        <div class="group-btn-main" @click="drawText(); openSubTool('text')"><i-icon-park-outline:font-size class="icon" /></div>
+        <div class="group-btn-main" @click="drawText(); openSubTool('text')"><i-icon-park-outline:font-size class="icon" /><span class="tool-label">Hộp chữ</span></div>
         <span class="arrow" :class="{ 'active': activeSubTool === 'text' }" @click.stop="toggleSubTool('text')"><i-icon-park-outline:down /></span>
       </div>
       <div class="insert-handler-item group-btn" data-subtool="shape" :class="{ 'active': creatingCustomShape || splittingShape || creatingElement?.type === 'shape' }" v-tooltip="'Chèn hình'" :offset="10">
@@ -36,7 +36,7 @@
           <template #content>
             <ShapePool @select="shape => drawShape(shape)" />
           </template>
-          <div class="group-btn-main"><i-icon-park-outline:graphic-design class="icon" /></div>
+          <div class="group-btn-main"><i-icon-park-outline:graphic-design class="icon" /><span class="tool-label">Hình</span></div>
         </Popover>
         
         <span class="arrow" :class="{ 'active': activeSubTool === 'shape' }" @click.stop="toggleSubTool('shape')"><i-icon-park-outline:down /></span>
@@ -46,10 +46,11 @@
       </div>
       <div class="insert-handler-item group-btn" data-subtool="image" v-tooltip="'Chèn ảnh'">
         <FileInput style="height: 100%;" @change="files => insertImageElement(files)">
-          <div class="group-btn-main" @click="openSubTool('image')"><i-icon-park-outline:picture class="icon" /></div>
+          <div class="group-btn-main" @click="openSubTool('image')"><i-icon-park-outline:picture class="icon" /><span class="tool-label">Ảnh</span></div>
         </FileInput>
         <span class="arrow" :class="{ 'active': activeSubTool === 'image' }" @click.stop="toggleSubTool('image')"><i-icon-park-outline:down /></span>
       </div>
+      <Divider type="vertical" class="group-divider" />
       <Popover trigger="click" v-model:value="linePoolVisible" :offset="10">
         <template #content>
           <LinePool @select="line => drawLine(line)" />
@@ -641,6 +642,15 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
     overflow: hidden;
     cursor: pointer;
 
+    // Nhãn chữ cho công cụ chính (Hộp chữ / Hình / Ảnh) để người mới
+    // biết icon nào làm gì mà không cần chờ tooltip; màn hẹp thì ẩn
+    // nhãn để khỏi chật thanh công cụ.
+    .tool-label {
+      font-size: 12px;
+      margin-left: 4px;
+      white-space: nowrap;
+    }
+
     &:not(.group-btn):hover {
       background-color: rgba(37, 99, 235, .08);
     }
@@ -693,6 +703,13 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
         }
       }
     }
+  }
+  // Vạch phân nhóm chức năng trong cụm chèn: [Hộp chữ/Hình/Ảnh] |
+  // [Đường/Biểu đồ/Bảng/Công thức/Media/Ký tự] | [Hợp nhất/Làm mượt].
+  .group-divider {
+    align-self: center;
+    height: 20px;
+    margin: 0 4px;
   }
 }
 .handler-item {
@@ -769,6 +786,10 @@ const openImageLibPanelWithTab = (tab: 'search' | 'ai') => {
   .add-element-handler {
     .insert-handler-item {
       padding: 0 6px;
+    }
+    // Màn hẹp: ẩn nhãn chữ, chỉ giữ icon + tooltip để khỏi chật.
+    .tool-label {
+      display: none;
     }
   }
 }

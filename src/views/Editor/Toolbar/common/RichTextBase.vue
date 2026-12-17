@@ -63,6 +63,36 @@
     </ButtonGroup>
     </div>
 
+    <!-- Màu chữ dời lên ngay sau Font & cỡ chữ (trước đây ở vị trí thứ 3,
+         sau Kiểu dáng) để 2 thứ chỉnh nhiều nhất nằm sát nhau ở đầu panel. -->
+    <div class="sub-group">
+      <div class="sub-title">Màu chữ</div>
+      <div class="row">
+        <Popover trigger="click" class="color-popover">
+          <template #content>
+            <ColorPicker
+              :modelValue="richTextAttrs.color"
+              @update:modelValue="value => emitRichTextCommand('color', value)"
+            />
+          </template>
+          <TextColorButton v-tooltip="'Màu chữ'" :color="richTextAttrs.color">
+            <i-icon-park-outline:text />
+          </TextColorButton>
+        </Popover>
+        <Popover trigger="click" class="color-popover">
+          <template #content>
+            <ColorPicker
+              :modelValue="richTextAttrs.backcolor"
+              @update:modelValue="value => emitRichTextCommand('backcolor', value)"
+            />
+          </template>
+          <TextColorButton v-tooltip="'Tô sáng chữ'" :color="richTextAttrs.backcolor">
+            <i-icon-park-outline:high-light />
+          </TextColorButton>
+        </Popover>
+      </div>
+    </div>
+
     <div class="sub-group">
       <div class="sub-title">Kiểu dáng</div>
 
@@ -132,35 +162,10 @@
     </div>
 
     <div class="sub-group">
-      <div class="sub-title">Màu chữ</div>
-      <div class="row">
-        <Popover trigger="click" class="color-popover">
-          <template #content>
-            <ColorPicker
-              :modelValue="richTextAttrs.color"
-              @update:modelValue="value => emitRichTextCommand('color', value)"
-            />
-          </template>
-          <TextColorButton v-tooltip="'Màu chữ'" :color="richTextAttrs.color">
-            <i-icon-park-outline:text />
-          </TextColorButton>
-        </Popover>
-        <Popover trigger="click" class="color-popover">
-          <template #content>
-            <ColorPicker
-              :modelValue="richTextAttrs.backcolor"
-              @update:modelValue="value => emitRichTextCommand('backcolor', value)"
-            />
-          </template>
-          <TextColorButton v-tooltip="'Tô sáng chữ'" :color="richTextAttrs.backcolor">
-            <i-icon-park-outline:high-light />
-          </TextColorButton>
-        </Popover>
-      </div>
-    </div>
-
-    <div class="sub-group">
-      <div class="sub-title">Công cụ</div>
+      <!-- Nhóm Công cụ (AI / Cọ định dạng / Link) ít dùng nên thu gọn mặc
+           định, bấm tiêu đề để mở; trước đây nó chiếm một hàng dài ở giữa. -->
+      <div class="sub-title collapsible" @click="toolsCollapsed = !toolsCollapsed">{{ toolsCollapsed ? '▸' : '▾' }} Công cụ</div>
+      <div v-show="!toolsCollapsed">
     <ButtonGroup class="row" passive>
       <Popover trigger="click" v-model:value="AIPopoverVisible" class="tool-popover">
         <template #content>
@@ -205,6 +210,7 @@
         ><i-icon-park-outline:link-one /></CheckboxButton>
       </Popover>
     </ButtonGroup>
+      </div>
     </div>
     <Divider :margin="8" />
 
@@ -392,6 +398,8 @@ const orderedListStyleTypeOption = ref(['decimal', 'lower-roman', 'upper-roman',
 const link = ref('')
 const linkPopoverVisible = ref(false)
 const AIPopoverVisible = ref(false)
+// Nhóm Công cụ ít dùng nên thu gọn mặc định.
+const toolsCollapsed = ref(true)
 const isAIWriting = ref(false)
 
 watch(richTextAttrs, () => linkPopoverVisible.value = false)
@@ -513,6 +521,11 @@ const execAI = async (command: string) => {
   margin-bottom: 10px;
   font-weight: 700;
   text-transform: uppercase;
+
+  &.collapsible {
+    cursor: pointer;
+    user-select: none;
+  }
 }
 .font-select {
   flex: 1;

@@ -6,8 +6,12 @@
     </div>
     <Divider :margin="8" />
 
+    <!-- Các nhóm dưới đây thu gọn được (bấm tiêu đề để mở/gập) để panel Kiểu
+         ngắn lại, cuộn ít mới tới Đường viền/Hiệu ứng ở cuối. Mặc định chỉ
+         mở Khoảng cách; Căn lề trong và Chiều cao gập sẵn vì ít dùng. -->
     <div class="group">
-      <div class="group-title">Khoảng cách</div>
+      <div class="group-title collapsible" @click="toggleGroup('spacing')">{{ groupCollapsed.spacing ? '▸' : '▾' }} Khoảng cách</div>
+      <div v-show="!groupCollapsed.spacing">
       <div class="compact-grid">
         <div class="cell">
           <div class="cell-label" title="Khoảng cách dòng">Dòng</div>
@@ -64,12 +68,14 @@
           </Popover>
         </div>
       </div>
+      </div>
     </div>
 
     <Divider :margin="4" />
 
     <div class="group">
-      <div class="group-title">Căn lề trong</div>
+      <div class="group-title collapsible" @click="toggleGroup('inset')">{{ groupCollapsed.inset ? '▸' : '▾' }} Căn lề trong</div>
+      <div v-show="!groupCollapsed.inset">
       <div class="inset-grid">
         <div class="cell">
           <div class="cell-label" title="Lề trên">Trên</div>
@@ -112,11 +118,13 @@
           />
         </div>
       </div>
+      </div>
     </div>
 
     <Divider :margin="4" />
     <div class="group">
-      <div class="group-title">Chiều cao</div>
+      <div class="group-title collapsible" @click="toggleGroup('height')">{{ groupCollapsed.height ? '▸' : '▾' }} Chiều cao</div>
+      <div v-show="!groupCollapsed.height">
       <div class="row">
         <div class="row-label">Cố định:</div>
         <div class="switch-wrapper">
@@ -137,6 +145,7 @@
         <RadioButton value="middle" v-tooltip="'Căn giữa dọc'" class="grow"><i-icon-park-outline:align-text-middle-one /></RadioButton>
         <RadioButton value="bottom" v-tooltip="'Căn dưới'" class="grow"><i-icon-park-outline:align-text-bottom-one /></RadioButton>
       </RadioGroup>
+      </div>
     </div>
     <Divider :margin="4" />
     <ElementOutline />
@@ -174,6 +183,12 @@ const slidesStore = useSlidesStore()
 const { handleElement, handleElementId } = storeToRefs(mainStore)
 
 const { addHistorySnapshot } = useHistorySnapshot()
+
+// Trạng thái gập/mở các nhóm dưới panel Kiểu (mặc định chỉ mở Khoảng cách).
+const groupCollapsed = ref<Record<string, boolean>>({ spacing: false, inset: true, height: true })
+const toggleGroup = (key: string) => {
+  groupCollapsed.value[key] = !groupCollapsed.value[key]
+}
 
 const updateText = (props: Partial<PPTTextElement>) => {
   slidesStore.updateElement({ id: handleElementId.value, props })
@@ -237,6 +252,11 @@ const updateFixedHeight = (fixed: boolean) => {
   margin-bottom: 10px;
   font-weight: 700;
   text-transform: uppercase;
+
+  &.collapsible {
+    cursor: pointer;
+    user-select: none;
+  }
 }
 .row {
   width: 100%;

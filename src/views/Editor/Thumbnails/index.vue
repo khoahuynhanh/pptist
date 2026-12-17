@@ -137,7 +137,7 @@
             v-contextmenu="contextmenusThumbnailItem"
           >
             <div class="label" :class="{ 'offset-left': index >= 99 }">{{ fillDigit(index + 1, 2) }}</div>
-            <ThumbnailSlide class="thumbnail" :slide="element" :size="120" :visible="index < slidesLoadLimit" :slideIndex="index" showMaster />
+            <ThumbnailSlide class="thumbnail" :slide="element" :size="thumbnailSize" :visible="index < slidesLoadLimit" :slideIndex="index" showMaster />
   
             <div class="note-flag" v-if="element.notes && element.notes.length" @click="openNotesPanel()">{{ element.notes.length }}</div>
           </div>
@@ -147,6 +147,8 @@
 
     <div class="page-number">Slide {{slideIndex + 1}} / {{slides.length}}</div>
     </template>
+    <!-- Tay kéo đổi rộng panel: thumbnail to theo (xem thumbnailSize). -->
+    <div class="panel-resize-handle" v-tooltip="'Kéo để đổi rộng panel slide'" @mousedown="startResizePanel"></div>
   </div>
 </template>
 
@@ -173,6 +175,17 @@ import Templates from './Templates.vue'
 import Popover from '@/components/Popover.vue'
 import Draggable from '@/components/Draggable.vue'
 
+const props = withDefaults(defineProps<{
+  // Rộng panel slide trái (px), do Editor/index.vue giữ, kéo tay đổi được.
+  panelWidth?: number
+}>(), {
+  panelWidth: 160,
+})
+
+const emit = defineEmits<{
+  (event: 'update:panelWidth', payload: number): void
+}>()
+
 const mainStore = useMainStore()
 const slidesStore = useSlidesStore()
 const keyboardStore = useKeyboardStore()
@@ -181,6 +194,26 @@ const { slides, slideIndex, currentSlide, masters, defaultLayoutId, defaultLayou
 const { ctrlKeyState, shiftKeyState } = storeToRefs(keyboardStore)
 
 const { slidesLoadLimit } = useLoadSlides()
+
+// Thumbnail to theo rộng panel (trừ số thứ tự + lề), kẹp 120–260px.
+const thumbnailSize = computed(() => Math.min(Math.max(props.panelWidth - 40, 120), 260))
+
+// Kéo mép phải panel để đổi rộng (140–320px); Editor giữ giá trị.
+const startResizePanel = (e: MouseEvent) => {
+  e.preventDefault()
+  const startX = e.pageX
+  const startWidth = props.panelWidth
+  const onMove = (ev: MouseEvent) => {
+    const next = startWidth + (ev.pageX - startX)
+    emit('update:panelWidth', Math.min(Math.max(next, 140), 320))
+  }
+  const onUp = () => {
+    document.removeEventListener('mousemove', onMove)
+    document.removeEventListener('mouseup', onUp)
+  }
+  document.addEventListener('mousemove', onMove)
+  document.addEventListener('mouseup', onUp)
+}
 
 const selectedSlidesIndex = computed(() => [...new Set([..._selectedSlidesIndex.value, slideIndex.value])]
   .filter(index => index >= 0 && index < slides.value.length).sort((a, b) => a - b))
@@ -780,11 +813,26 @@ const applyLayoutToSelectedSlides = (layoutId: string) => {
 
 <style lang="scss" scoped>
 .thumbnails {
+  position: relative;
   border-right: solid 1px $borderColor;
   background-color: #fff;
   display: flex;
   flex-direction: column;
   user-select: none;
+}
+// Tay kéo đổi rộng panel ở mép phải.
+.panel-resize-handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+  z-index: 5;
+
+  &:hover {
+    background-color: rgba($themeColor, .3);
+  }
 }
 .add-slide {
   height: 40px;
@@ -898,7 +946,8 @@ const applyLayoutToSelectedSlides = (layoutId: string) => {
   }
 }
 .label {
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
   color: $textColorSecondary;
   width: 20px;
   cursor: grab;

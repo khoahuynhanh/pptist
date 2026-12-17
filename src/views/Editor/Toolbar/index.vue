@@ -14,7 +14,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore } from '@/store'
 import { ToolbarStates } from '@/types/toolbar'
@@ -49,6 +49,17 @@ const currentTabs = computed(() => allTabs)
 const needsElement = computed(() => {
   return toolbarState.value === ToolbarStates.EL_STYLE
     || toolbarState.value === ToolbarStates.EL_POSITION
+})
+
+// Chọn hộp chữ/hình khi panel đang ở tab cấp slide (Thiết kế/Layout) thì tự
+// chuyển sang tab Kiểu để đổi font/màu ngay — trước đây panel cứ ở yên tab
+// Thiết kế, user phải tự bấm sang Kiểu. Đang ở tab Kiểu/Vị trí thì giữ
+// nguyên, không giành lại tab user đang dùng.
+watch(activeElementIdList, (newList, oldList) => {
+  if (newList.length && !oldList.length
+    && (toolbarState.value === ToolbarStates.SLIDE_DESIGN || toolbarState.value === ToolbarStates.LAYOUT)) {
+    setToolbarState(ToolbarStates.EL_STYLE)
+  }
 })
 
 const currentPanelComponent = computed(() => {
